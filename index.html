@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.66</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.67</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -171,7 +171,8 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 <script>
 /* HØBcad open edition only (added by build/make.py). 1.60: the Press mould and Vacuum bag builds use the same shared cassette plate as the Vacuum table
    when the sidewalls are urethane: one 2 mm plate 1900 x 420, 12 plain holes a board, drop-in pins, four of them with a post into the urethane.
-   ABS sidewalls keep the old one-plate cassette with spacer pins. On the rib mould the plate's middle pair of notches sits over two pegs each side. */
+   ABS sidewalls keep the old one-plate cassette with spacer pins. On the rib mould the plate and top plate drop over six tabs on the two outer long ribs (1.67; before that, four dowel pegs). */
+const LOCUP=14.5;   // a locating tab stands this far above the mould skin: the same reach above the cassette plate as the 25 mm tabs on the vacuum table struts
 function SHARED(p){return !isHP(p)&&p.sidewall!=="ABS";}
 function cassette(p,g){
   const C=cassette0(p,g);if(!SHARED(p))return C;
@@ -182,7 +183,7 @@ function cassette(p,g){
   const dot=(x,y)=>circPts(x,y,2.2,12);
   const pins=N.holes.filter(q=>q[2]==="p").map(q=>({x:q[0]+xm,y:q[1],slot:false,out:Math.abs(q[1])+PL.head/2,ear:dot(q[0]+xm,q[1]),pocket:dot(q[0]+xm,q[1])}));
   const studs=N.holes.filter(q=>q[2]!=="p").map(q=>[q[0]+xm,q[1]]);
-  const pegD=12,a=ST.tab.snug/2-pegD/2-.1,pegY=hw-ST.tab.deep+pegD/2+.1,pegs=[[xm-a,-pegY],[xm+a,-pegY],[xm-a,pegY],[xm+a,pegY]];   // two pegs in each middle notch: against its two ends and its bottom
+  const pegD=12,pegY=hw-ST.tab.deep+.5+p.moT/2,pegs=[];   // 1.67: no loose pegs. The two outer long ribs stand under the plate's notches (inner face 0.5 mm clear of the notch bottom) and carry three locating tabs each, as the struts do on the vacuum table
   const kickR=Math.min(p.tipr,p.tailr);
   return{...C,shared:true,N,corner:false,SP:[],xs,xe,L:PL.L,W:PL.W,pins,studs,plate,pegs,pegD,pegY,pd:PL.d,sd:PL.d,pinH:PL.headH+PL.postH,studH:PL.headH,
     kg:PL.L*PL.W*PL.T*ALU.rho/1e6,topKg:PL.L*PL.W*ST.alTop*ALU.rho/1e6,rMin:Math.ceil(plateR(PL.T)),kickR,grown:false,pinOK:true,inMould:true,clrD:0,yE:0,jE:0,slot:1,below:PL.W/2-176+930};
@@ -584,20 +585,20 @@ function mould(p,g){
   const lab0=(cx[0]+cx[1])/2-xs,labC=(ly[0]+ly[1])/2+W/2;
   /* Tabs on the two outer long ribs come up through slots in the skin and stop just short of its face, so the skin drops on in one place with no screws.
      Notches in the rib tops take the cassette pegs: each peg goes through its hole in the skin and stands in the rib below. */
-  const tabL=40,tabH=skin>=2?skin-.5:0,tabX=tabH?[.12,.37,.63,.88].map(f=>xs+L*f):[],slotL=tabL+p.moBit+.5,slotW=t+.5;
+  const tabL=40,tabH=skin>=2?skin-.5:0,tabXT=tabH?[.12,.37,.63,.88].map(f=>xs+L*f):[],SH=!!(K&&K.shared),locUp=SH?LOCUP:0,tabHB=SH?skin+locUp:tabH,locN=Math.max(4,Math.ceil(locUp-lift-skin+2)),tabX=SH?ST.tab.nAt.map(a=>g.px(K.xs+a)):tabXT,slotL=tabL+p.moBit+.5,slotW=t+.5;
   const pegW=K?K.pegD+.3:0,pegNotch=Math.min(15,Math.floor((H-skin)*.3)),pegLen=pegNotch+skin+cas;
-  const pegs=K&&lay.on?KR.pegs.map(([x,y])=>({x,y,j:ly.findIndex(v=>Math.abs(v-y)<.01)})).filter(q=>q.j>=0&&q.x-xs>pegW&&xe-q.x>pegW):[];
-  const tabsOf=j=>j===0||j===n-1?tabX.map(x=>({x:x-xs,w:tabL,d:-tabH})):[];
+  const pegs=K&&lay.on&&!SH?KR.pegs.map(([x,y])=>({x,y,j:ly.findIndex(v=>Math.abs(v-y)<.01)})).filter(q=>q.j>=0&&q.x-xs>pegW&&xe-q.x>pegW):[];
+  const tabsOf=j=>j===0||j===n-1?tabX.map(x=>({x:x-xs,w:tabL,d:-tabHB})):[],tabsT=j=>j===0||j===n-1?[...tabXT.map(x=>({x:x-xs,w:tabL,d:-tabH})),...(SH?tabX.map(x=>({x:x-xs,w:tabL+10,d:locN})):[])]:[];
   {const sl=cx.map(x=>({x:x-xs,d:ribTop(x)/2+1})),hy=ribTop(xs+lab0);
    for(let j=0;j<n;j++)ribs.push({name:`B-L${j+1} NOSE`,kind:"long",j,mould:"bottom",pts:ribPoly(L,0,x=>ribTop(xs+x),sl,[],w,r,{top:[...tabsOf(j),...pegs.filter(q=>q.j===j).map(q=>({x:q.x-xs,w:pegW,d:pegNotch}))]}),lab:[lab0,hy*.5],th:th(hy)});
    cx.forEach((x,i)=>{const hc=ribTop(x);ribs.push({name:`B-C${i+1}`,kind:"cross",mould:"bottom",pts:ribPoly(W,0,hc,[],ly.map(y=>({x:y+W/2,d:hc/2+1})),w,r),lab:[labC,hc*.25],th:th(hc),h:hc,x});});}
   const topOff=H-zmin+gmin+lift;
   if(press){const yb=x=>Gt(xs+x)-gmin,yt=gmax-gmin+H,sl=cx.map(x=>({x:x-xs,d:(yt-yb(x-xs))/2+1})),hy=yt-yb(lab0);
-    for(let j=0;j<n;j++)ribs.push({name:`T-L${j+1} NOSE`,kind:"long",j,mould:"top",pts:ribPoly(L,yb,yt,[],sl,w,r,{bot:tabsOf(j)}),lab:[lab0,yb(lab0)+hy*.5],th:th(hy)});
+    for(let j=0;j<n;j++)ribs.push({name:`T-L${j+1} NOSE`,kind:"long",j,mould:"top",pts:ribPoly(L,yb,yt,[],sl,w,r,{bot:tabsT(j)}),lab:[lab0,yb(lab0)+hy*.5],th:th(hy)});
     cx.forEach((x,i)=>{const b=yb(x-xs),hc=yt-b;ribs.push({name:`T-C${i+1}`,kind:"cross",mould:"top",pts:ribPoly(W,0,hc,ly.map(y=>({x:y+W/2,d:hc/2+1})),[],w,r),lab:[labC,hc*.75],th:th(hc),h:hc,off:b,x});});}
   /* skins: developed length over the curve, with the tab slots and peg holes at their developed positions */
   const dev=f=>x=>{let s=0,py=f(xs);for(let u=xs;u<x;u+=2){const v=Math.min(x,u+2),y=f(v);s+=Math.hypot(v-u,y-py);py=y;}return s;};
-  const mk=(name,mark,f,holes)=>{const d=dev(f);return{name,mark,l:Math.ceil(d(xe)),w:W,slots:tabH?[0,n-1].flatMap(j=>tabX.map(x=>[d(x),ly[j]])):[],pegs:holes?pegs.map(q=>[d(q.x),q.y]):[]};};
+  const mk=(name,mark,f,holes)=>{const d=dev(f);return{name,mark,l:Math.ceil(d(xe)),w:W,slots:tabHB?[0,n-1].flatMap(j=>(holes||!SH?tabX:[...tabXT,...tabX]).map(x=>[d(x),ly[j]])):[],pegs:holes?pegs.map(q=>[d(q.x),q.y]):[]};};
   const skins=skin>0?[mk("bottom-skin","B-SKIN",surf,1)].concat(press?[mk("top-skin","T-SKIN",Gt,0)]:[]):[];
   /* press load: pressure over the board, and over the whole mould face (a bag or bladder covers all of it) */
   const pa=p.moP*1e5,Ab=polyArea(g.outline)/1e6,Am=L*W/1e6,Fb=pa*Ab,Fm=pa*Am;
@@ -607,7 +608,7 @@ function mould(p,g){
   const nest=nestRibs(ribs,p),nB=nestRibs(ribs.filter(r=>r.mould==="bottom"),p).sheets.length,nT=press?nestRibs(ribs.filter(r=>r.mould==="top"),p).sheets.length:0,hcm=Math.max(...ribs.filter(r=>r.kind==="cross").map(r=>r.h));
   let maxS=0;for(let x=xs;x<=xe;x+=5)maxS=Math.max(maxS,press?topOff+gmax-gmin+H:surf(x)+lift+thick(x));
   const Y1=W/2+90+maxS,Y2=Y1+110+hcm,Ys=Y2+80,Y3=Ys+24+Math.max(W/2,250)+70;
-  return{xs,xe,L,W,cx,ly,surf,ribTop,Gt,thick,zE,topOff,press,ribs,skins,Ab,Am,Fb,Fm,sag,span,span01,bear,nest,nB,nT,w,r,tipN,tipT,K,KR,RX,cas,tsh,lift,tabL,tabH,tabX,slotL,slotW,pegs,pegW,pegNotch,pegLen,Y1,Y2,Ys,Y3,below:Y3+9*30+40};
+  return{xs,xe,L,W,cx,ly,surf,ribTop,Gt,thick,zE,topOff,press,ribs,skins,Ab,Am,Fb,Fm,sag,span,span01,bear,nest,nB,nT,w,r,tipN,tipT,K,KR,RX,cas,tsh,lift,tabL,tabH:tabHB,tabX,SH,locUp,locN,tabXT,slotL,slotW,pegs,pegW,pegNotch,pegLen,Y1,Y2,Ys,Y3,below:Y3+9*30+40};
 }
 /* Shelf nesting of the ribs onto MDF sheets, with room for the cutter between parts. */
 function nestRibs(ribs,p){
@@ -717,7 +718,7 @@ function plateLines(N){const L=[
 function drawPlate(C){
   const{g}=C,N=plateNow(P,g),xm=N.xm,hw=PL.W/2,x0=xm-PL.L/2,x1=xm+PL.L/2;let s="";
   s+=`<rect x="${x0}" y="${-hw}" width="${PL.L}" height="${PL.W}" rx="10" fill="#7f8792" fill-opacity=".5" stroke="#b9bec6" stroke-width="1.2" ${NS}/>`;
-  s+=notchSvg(x0,0,"#b9bec6")+`<text x="${x0+ST.tab.nAt[1]+34}" y="${-hw+15}" font-size="14">${isHP(P)?"notches for the mould tabs, three each side":"the middle notch each side sits over two pegs on the mould"}</text>`;
+  s+=notchSvg(x0,0,"#b9bec6")+`<text x="${x0+ST.tab.nAt[1]+34}" y="${-hw+15}" font-size="14">notches for the mould tabs, three each side</text>`;
   s+=`<path d="${path(g.outline)}Z" fill="#2b2e33" fill-opacity=".85" stroke="var(--board-edge)" stroke-width="1.2" ${NS}/>`+holesSvg(g,"#565b63");
   s+=`<line x1="${xm}" y1="${-hw}" x2="${xm}" y2="${hw}" stroke="#7d828a" stroke-dasharray="10 8" ${NS}/><line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="#7d828a" stroke-dasharray="14 10" ${NS}/>`;
   for(const b of N.others)for(const[u,v]of b.holes)s+=`<circle cx="${u+xm}" cy="${v}" r="${PL.d/2}" fill="#16181b" stroke="#9aa0a8" ${NS}/><text x="${u+xm+4}" y="${v+(v<0?-4:11)}" font-size="9">${esc(b.letter)}</text>`;
@@ -730,7 +731,7 @@ function drawPlate(C){
   {const yT=hw+78+PLn.length*30+70,cy=yT+26+hw;                                  // the top plate belongs to the cassette set-up, so it is drawn here, under the notes
     s+=`<text x="${x0}" y="${yT}" font-size="22">top plate, ${ST.alTop} mm aluminium, ${PL.L} × ${PL.W} mm. One plain sheet with the same six notches, reused for every board</text>`;
     s+=`<g transform="translate(0 ${cy})"><rect x="${x0}" y="${-hw}" width="${PL.L}" height="${PL.W}" rx="10" fill="#c9ced6" stroke="var(--board-edge)" stroke-width="1.5" ${NS}/>`+notchSvg(x0,0,"#555")+`<path d="${path(g.outline)}Z" fill="none" stroke="#7d828a" stroke-dasharray="5 6" ${NS}/></g>`;
-    s+=`<text x="${x0}" y="${cy+hw+30}" font-size="18">dashed: where this board lies under it. ${isHP(P)?"It drops over the same six tabs as the cassette plate.":"It lies on the board; the mould pegs stop level with the cassette plate."} Cut file: top-plate.dxf, cut once.</text>`;}
+    s+=`<text x="${x0}" y="${cy+hw+30}" font-size="18">dashed: where this board lies under it. It drops over the same six tabs as the cassette plate. Cut file: top-plate.dxf, cut once.</text>`;}
   return s;
 }
 function plateDxf(N,g,Z){                                                 // the whole plate: zero at its bottom-left corner, nose end on the left, every board's holes on a layer of their own
@@ -1053,7 +1054,7 @@ function drawMould(C){                                                 // plan o
   M.cx.forEach((x,i)=>s+=`<text x="${x}" y="${-half-7}" text-anchor="middle" font-size="14" style="fill:var(--fg)">C${i+1}</text>`);
   if(M.tabH)for(const j of[0,n-1])for(const x of M.tabX)s+=`<path d="${path(rectPts(x,M.ly[j],M.tabL,T))}Z" fill="var(--accent)"/>`;
   if(K)s+=`<path d="${path(K.plate)}Z" fill="none" stroke="#b9bec6" stroke-dasharray="10 6" ${NS}/>`+K.pegs.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${K.pegD/2}" fill="var(--accent)" stroke="var(--bg)" ${NS}/>`).join("");
-  s+=`<text x="${xs}" y="${half+26}" font-size="18">L and C marks match the labels on the ribs (B- bottom mould${M.press?", T- top mould":""}).${M.tabH?" green bars: skin tabs.":""}${K?` green dots: the four ${K.pegD} mm cassette pegs. dashed: cassette plate.`:""}</text>`;
+  s+=`<text x="${xs}" y="${half+26}" font-size="18">L and C marks match the labels on the ribs (B- bottom mould${M.press?", T- top mould":""}).${M.SH?" green bars: the six locating tabs. dashed: cassette plate. red dots: this board's 12 pins.":(M.tabH?" green bars: skin tabs.":"")+(K?` green dots: the four ${K.pegD} mm cassette pegs. dashed: cassette plate.`:"")}</text>`;if(M.SH)s+=[...K.pins.map(q=>[q.x,q.y]),...K.studs].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4" fill="#e0503a" stroke="var(--bg)" ${NS}/>`).join("");
   s+=`<text x="${xs+8}" y="${half-10}" font-size="18">nose</text><text x="${xe-8}" y="${half-10}" text-anchor="end" font-size="18">tail</text>`;
   /* elevation at true scale: bottom mould, skin, cassette plate, board, top sheet and the top mould when pressing */
   const lb=M.ribs.find(r=>r.mould==="bottom"&&r.kind==="long"),lt=M.ribs.find(r=>r.mould==="top"&&r.kind==="long"),band=(f0,f1,a,b)=>{const u=[],d=[];for(let x=a;x<=b;x+=4){u.push([x,Y1-f1(x)]);d.push([x,Y1-f0(x)]);}return path([...u,...d.reverse()])+"Z";};
@@ -1066,7 +1067,7 @@ function drawMould(C){                                                 // plan o
   if(K)s+=`<path d="${band(zt,x=>zt(x)+M.tsh,Math.max(xs,K.xs),Math.min(xe,K.xe))}" fill="#d5d9df"/>`;
   if(lt){if(P.moSkin>0)s+=`<path d="${band(x=>zt(x)+M.tsh,x=>zt(x)+M.tsh+P.moSkin,xs,xe)}" fill="#6d5a45"/>`;
     s+=`<path d="${path(lt.pts.map(([x,y])=>[xs+x,Y1-M.topOff-y]))}Z" fill="var(--wood)" fill-opacity=".85" stroke="var(--wood-edge)" ${NS}/>`;}
-  s+=`<text x="${xs}" y="${Y1+34}" font-size="20">long rib${lt?"s, bottom and top mould":""} at true scale, board in green${K?", cassette plate under it and top sheet over it in grey":""}</text>`;
+  s+=`<text x="${xs}" y="${Y1+34}" font-size="20">long rib${lt?"s, bottom and top mould":""} at true scale, board in green${K?", cassette plate under it and top "+(M.SH?"plate":"sheet")+" over it in grey":""}${M.SH?". The locating tabs on the outer ribs stand up through both plates":""}</text>`;
   /* cross ribs: the tallest and the middle one of each mould */
   const cr=M.ribs.filter(r=>r.kind==="cross"),bc=cr.filter(r=>r.mould==="bottom"),tc=cr.filter(r=>r.mould==="top");
   const show=[bc.reduce((a,b)=>b.h>a.h?b:a),bc[bc.length>>1]].concat(tc.length?[tc[tc.length>>1]]:[]).filter((r,i,a)=>a.indexOf(r)===i);
@@ -1078,7 +1079,7 @@ function drawMould(C){                                                 // plan o
     for(const[x,y]of sk.slots)s+=`<path d="${path(rectPts(xs+x*k2,sy+(y+W/2)*k2,M.slotL*k2,M.slotW*k2))}Z" fill="#17181a" stroke="var(--accent)" ${NS}/>`;
     for(const[x,y]of sk.pegs)s+=`<circle cx="${xs+x*k2}" cy="${sy+(y+W/2)*k2}" r="${K.pegD/2*k2}" fill="var(--accent)"/>`;
     s+=`<text x="${xs+10}" y="${sy+sk.w*k2-8}" font-size="16">nose</text>`;
-    [sk.slots.length?`${sk.slots.length} slots ${f1(M.slotL)} × ${f1(M.slotW)} mm drop over the rib tabs.`:"",(sk.pegs.length?`${sk.pegs.length} holes Ø${K.pegD} mm take the cassette pegs. `:"")+(M.press?"T-SKIN is the same without the peg holes.":"")].filter(Boolean).forEach((t,i)=>s+=`<text x="${xs}" y="${sy+sk.w*k2+24+i*21}" font-size="16">${t}</text>`);}
+    [sk.slots.length?`${sk.slots.length} slots ${f1(M.slotL)} × ${f1(M.slotW)} mm drop over the rib tabs.`:"",(sk.pegs.length?`${sk.pegs.length} holes Ø${K.pegD} mm take the cassette pegs. `:"")+(M.press?(M.SH?`T-SKIN has ${M.skins[1].slots.length} slots: its own rib tabs, plus six that clear the locating tabs.`:"T-SKIN is the same without the peg holes."):"")].filter(Boolean).forEach((t,i)=>s+=`<text x="${xs}" y="${sy+sk.w*k2+24+i*21}" font-size="16">${t}</text>`);}
   const k=4,rh=26,yb0=sy+190,zy=z=>yb0-z*k,zs=rh+P.moSkin;let dx=xs+(sk?sk.l*k2+80:0);
   const cap=(x0,a,b,c)=>`<text x="${x0}" y="${yb0+30}" font-size="18" style="fill:var(--fg)">${a}</text><text x="${x0}" y="${yb0+52}" font-size="14">${b}</text><text x="${x0}" y="${yb0+70}" font-size="14">${c}</text>`;
   if(M.pegs.length){const c=dx+140,hw=M.pegW/2*k,pr=K.pegD/2*k;
@@ -1092,7 +1093,18 @@ function drawMould(C){                                                 // plan o
     s+=`<path d="M${dx} ${zy(0)}V${zy(rh)}H${c-hw}V${zy(rh+M.tabH)}H${c+hw}V${zy(rh)}H${dx+280}V${zy(0)}Z" fill="var(--wood)" stroke="var(--wood-edge)" ${NS}/>`;
     for(const[a,b]of[[dx,c-sw],[c+sw,dx+280]])s+=`<rect x="${a}" y="${zy(zs)}" width="${b-a}" height="${P.moSkin*k}" fill="#6d5a45"/>`;
     s+=`<line x1="${c-sw}" y1="${zy(zs)}" x2="${c+sw}" y2="${zy(zs)}" stroke="var(--accent)" stroke-dasharray="4 4" ${NS}/>`;
-    s+=cap(dx,`skin tab detail, ×${k}`,`${M.tabL} × ${f1(M.tabH)} mm tab on ribs L1 and L${n},`,`slot ${f1(M.slotL)} × ${f1(M.slotW)}, tab 0.5 mm below the face`);}
+    if(M.SH){const nh=ST.tab.snug/2*k,tb=8;
+      for(const z0 of[zs,zs+M.cas+tb])for(const[a,b]of[[dx+8,c-nh],[c+nh,dx+272]])s+=`<rect x="${a}" y="${zy(z0+2)}" width="${b-a}" height="${2*k}" fill="${z0===zs?"#9aa1ab":"#d5d9df"}"/>`;
+      s+=`<text x="${dx+288}" y="${zy(zs+M.cas+tb+2)+8}" font-size="15">top plate</text><text x="${dx+288}" y="${zy(zs+2)+8}" font-size="15">cassette plate</text>`+(P.moSkin>0?`<text x="${dx+288}" y="${zy(zs)+22}" font-size="15">skin</text>`:"")+`<text x="${dx+288}" y="${zy(rh)+50}" font-size="15">long rib</text>`;
+      s+=cap(dx,`locating tab detail, ×${k}`,`${M.tabL} × ${f1(M.tabH)} mm tab, three on each of ribs L1 and L${n},`,`up through the skin and the notches in both plates`);dx+=450;
+      const k8=8,c8=dx+170,y0=yb0-14,Z=z=>y0-z*k8,R=(x0,x1,z0,z1,fill,ex="")=>`<rect x="${x0}" y="${Z(z1)}" width="${x1-x0}" height="${(z1-z0)*k8}" fill="${fill}" ${ex}/>`,e=c8-PL.out*k8,bt=baseTh(P),zc=PL.T+bt+.6;
+      s+=R(dx,c8-PL.d/2*k8,0,PL.T,"#9aa1ab")+R(c8+PL.d/2*k8,dx+330,0,PL.T,"#9aa1ab");
+      s+=R(dx,e-2.2*k8,PL.T,PL.T+bt,"#2c2e33",`stroke="#8a9099" ${NS}`)+R(e-2.2*k8,e,PL.T,PL.T+2,"#c9ced6");
+      s+=R(dx,e-P.swW*k8,zc,zc+7,"var(--wood)")+R(e-P.swW*k8,e+9*k8,zc,zc+7,"#e0703a",`fill-opacity=".8"`);
+      s+=R(c8-PL.d/2*k8,c8+PL.d/2*k8,0,PL.T,"#f2f3f5")+R(c8-PL.head/2*k8,c8+PL.head/2*k8,PL.T,PL.T+PL.headH,"#f2f3f5",`stroke="#111" ${NS}`)+R(c8-PL.post/2*k8,c8+PL.post/2*k8,PL.T+PL.headH,PL.T+PL.headH+PL.postH,"#f2f3f5",`stroke="#111" ${NS}`);
+      s+=`<text x="${c8+52}" y="${Z(zc+3)}" font-size="15">urethane sidewall</text><text x="${c8+52}" y="${Z(PL.T+.4)}" font-size="15">pin head, against the steel edge</text><text x="${dx+4}" y="${Z(-1.9)}" font-size="15">cassette plate</text><text x="${dx+4}" y="${Z(zc+8)}" font-size="15">core</text>`;
+      s+=cap(dx,`post pin detail, ×${k8}`,`Ø${PL.d} drop-in pin, ${PL.head} mm head ${PL.headH} high, Ø${PL.post} × ${PL.postH} post in the urethane,`,`${PL.out} mm outside the steel edge. The 8 edge pins have no post`);}
+    else s+=cap(dx,`skin tab detail, ×${k}`,`${M.tabL} × ${f1(M.tabH)} mm tab on ribs L1 and L${n},`,`slot ${f1(M.slotL)} × ${f1(M.slotW)}, tab 0.5 mm below the face`);}
   /* press load */
   const N=M.nest,kN=v=>f1(v/1000)+" kN ("+f1(v/9806.65)+" t)",ln=[
     `${BNAME(P.build)}, ${f1(P.moP)} bar (${Math.round(P.moP*14.504)} psi)`,
@@ -1102,7 +1114,7 @@ function drawMould(C){                                                 // plan o
     P.moSkin>0?`Skin sags up to ${M.sag.toFixed(2)} mm between long ribs (ignores cross ribs and the board's own stiffness); ribs ${Math.floor(M.span01)} mm apart keep it under 0.1 mm`:`No skin: the board bears straight on the rib edges`,
     `MDF sheets, ${P.moSheet} × ${T} mm: ${sheetCount(M)}`,
     `Slots ${f1(M.w)} mm wide with ${f1(2*M.r)} mm dogbones`,
-    ...(K?[`The cassette plate and top sheet add ${f1(M.lift)} mm to the stack. They are the same thickness all over, so the rib shapes don't change`]:[])];
+    ...(K?[`The cassette plate and top ${M.SH?"plate":"sheet"} add ${f1(M.lift)} mm to the stack. They are the same thickness all over, so the rib shapes don't change`]:[])];
   ln.forEach((t,i)=>s+=`<text x="${xs}" y="${M.Y3+i*30}" font-size="20"${i<3?' style="fill:var(--fg)"':""}>${esc(t)}</text>`);
   return s;
 }
@@ -1145,13 +1157,13 @@ function kit(p,g){
 function kitSteps(M){
   const K=M.K,n=M.ly.length,m=M.cx.length,sk=P.moSkin>0,S=[];
   S.push(["Stand the cross ribs",`Stand cross ribs B-C1 to B-C${m} on a flat floor or the press bed, slots up, in order, with B-C1 at the nose end.`]);
-  S.push(["Drop in the long ribs",`Press long ribs B-L1 to B-L${n} down into them in order, slots down, the ends marked NOSE at B-C1.${M.tabH?` B-L1 and B-L${n}, with the skin tabs, are the outside pair.`:""}`]);
-  S.push([M.pegs.length?"Lay the skin and press in the pegs":"Lay the skin",(sk?`Lay B-SKIN over the ribs${M.tabH?" so its slots drop over the rib tabs":""}.`:"There is no skin, so the next part sits straight on the ribs.")+(M.pegs.length?` Push the four Ø${K.pegD} mm pegs ${sk?"through the holes in the skin ":""}into the notches in the ribs. They stand ${f1(M.cas)} mm proud, level with the plate.`:"")+" Cover with release film."]);
+  S.push(["Drop in the long ribs",`Press long ribs B-L1 to B-L${n} down into them in order, slots down, the ends marked NOSE at B-C1.${M.tabH?` B-L1 and B-L${n}, with the ${M.SH?"locating":"skin"} tabs, are the outside pair.`:""}`]);
+  S.push(M.SH?["Lay the skin over the tabs",(sk?`Lay B-SKIN over the ribs so its six slots drop over the six locating tabs on the two outer long ribs. The tabs stand ${f1(M.locUp)} mm above the skin.`:`There is no skin. The six locating tabs on the two outer long ribs stand ${f1(M.locUp)} mm above the rib edges.`)+" Cover with release film."]:[M.pegs.length?"Lay the skin and press in the pegs":"Lay the skin",(sk?`Lay B-SKIN over the ribs${M.tabH?" so its slots drop over the rib tabs":""}.`:"There is no skin, so the next part sits straight on the ribs.")+(M.pegs.length?` Push the four Ø${K.pegD} mm pegs ${sk?"through the holes in the skin ":""}into the notches in the ribs. They stand ${f1(M.cas)} mm proud, level with the plate.`:"")+" Cover with release film."]);
   if(K){
-    S.push(["Drop the cassette plate over the pegs",K.shared?`Nose to the nose end. The middle notch in each long side sits over its two pegs. Lay release film on the plate and push this board's 12 pins through it into their holes. The plate lies flat for now and bends to the mould under pressure.`:`Pins up, nose to the nose end. The notch in each long side and the slot in each end sit over the four pegs. The plate lies flat for now and bends to the mould under pressure.`]);
+    S.push([K.shared?"Drop the cassette plate over the tabs":"Drop the cassette plate over the pegs",K.shared?`Nose to the nose end. Its six notches drop over the six tabs: the middle pair is snug and sets the position, the outer pairs leave room to slide as the plate bends. Lay release film on the plate and push this board's 12 pins through it into their holes. The plate lies flat for now and bends to the mould under pressure.`:`Pins up, nose to the nose end. The notch in each long side and the slot in each end sit over the four pegs. The plate lies flat for now and bends to the mould under pressure.`]);
     S.push(["Base and edges between the pins",K.shared?`Lay the base, with its steel edges glued on, face down on the plate inside the 12 pins.`:`Lay the base, with its steel edges on, face down on the plate, inside the ring of short edge pins and between the four tall locating pins.`]);
     S.push([K.shared?"Glass, then the core over the four post pins":"Glass, then the core over the four tall pins",K.shared?`Lay the bottom glass on the base. Lower the core so the four post holes in its urethane edge drop over the four post pins.`:`Lay the bottom glass on the base. ${K.corner?"Lower the core so the holes in the corners of its nose and tail spacer pieces drop over the four tall pins.":"Lower the core so the holes in its four urethane ears drop over the tall pins."}`]);
-    S.push(K.shared?["Top glass, topsheet, then the top plate",`Lay the top glass, then the topsheet, then the aluminium top plate. Nothing is punched: the pins stay below the top of the board.`]:["Top glass, topsheet, then the top sheet",`Lay the top glass, then the topsheet with its punched holes over the tall pins, then the aluminium top sheet with its holes over the same pins.`]);
+    S.push(K.shared?["Top glass, topsheet, then the top plate",`Lay the top glass, then the topsheet, then the aluminium top plate, its notches over the same six tabs. Nothing is punched: the pins stay below the top of the board.`]:["Top glass, topsheet, then the top sheet",`Lay the top glass, then the topsheet with its punched holes over the tall pins, then the aluminium top sheet with its holes over the same pins.`]);
   }else S.push(["Lay up the board",`Base and edges, bottom glass, core, top glass and topsheet, straight onto the ${sk?"skin":"ribs"} over release film.`]);
   S.push(M.press?["Close the press",`Build the top mould the same way from the T- parts${sk?", tape T-SKIN onto its tabs":""}, turn it over onto the stack and line it up with the bottom mould at both ends. Press at ${f1(P.moP)} bar.`]:["The whole mould goes in the bag",`Sand off any sharp edge or burr first. Slide the whole mould, with everything on it, into the bag and pull ${f1(P.moP)} bar of vacuum.`]);
   return S;
@@ -1189,6 +1201,7 @@ function drawSteps(C){                                                 // one pi
     if(has("cross"))for(const r of bots)if(r.kind==="cross")s+=poly((i<2?r.pts:[[0,0],[W,0],[W,r.h],[0,r.h]]).map(([u,v])=>pr(r.x,u-W/2,v)),col("cross"));
     if(has("long"))for(const r of bots)if(r.kind==="long")s+=poly([[M.xs,0],[M.xe,0],...xsm.slice().reverse().map(x=>[x,M.ribTop(x)])].map(([x,z])=>pr(x,M.ly[r.j],z)),col("long"));
     if(has("skin")){if(P.moSkin>0)s+=poly([...xsm.map(x=>pr(x,-W/2,M.surf(x))),...xsm.slice().reverse().map(x=>pr(x,W/2,M.surf(x)))],col("skin"));
+      if(M.SH)for(const j of[0,M.ly.length-1])for(const x of M.tabX)s+=poly([[x-20,M.ribTop(x)],[x+20,M.ribTop(x)],[x+20,M.surf(x)+M.locUp],[x-20,M.surf(x)+M.locUp]].map(([u,z])=>pr(u,M.ly[j],z)),`fill="#e0703a" stroke="#111"`);
       for(const q of M.pegs){const[a,b]=pr(q.x,q.y,zb(q.x));s+=`<circle cx="${a}" cy="${b}" r="5" fill="${i===keys.indexOf("skin")?"var(--accent)":"#c9ced6"}" stroke="var(--bg)" ${NS}/>`;}}
     if(has("plate")){s+=flat(K.plate,zb,col("plate"));for(const q of K.pins){const[a,b]=pr(q.x,q.y,zb(q.x)+K.pinH);s+=`<circle cx="${a}" cy="${b}" r="3.5" fill="#e8eaee" stroke="#111" ${NS}/>`;}}
     if(has("base"))s+=flat(M.RX(pt.base),x=>zb(x)+baseTh(P),col("base"));
@@ -1310,7 +1323,7 @@ function draw(){
 }
 
 /* ───────── 3D view of the mould (three.js, loaded when first opened) ───────── */
-const V3={skin:1,board:1,cas:1,expl:0,yaw:-.62,pitch:.48,dist:0,ready:null,r:null,cam:null,scene:null,cv:null,bar:null,last:null,skins:[],mids:[],tops:[],key:"",tgt:[0,0,0]};
+const V3={skin:1,board:1,cas:1,expl:1,yaw:-.62,pitch:.48,dist:0,ready:null,r:null,cam:null,scene:null,cv:null,bar:null,last:null,skins:[],mids:[],tops:[],key:"",tgt:[0,0,0]};
 function loadThree(){if(V3.ready)return V3.ready;
   V3.ready=new Promise((ok,no)=>{if(window.THREE)return ok();const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";s.onload=()=>window.THREE?ok():no();s.onerror=()=>no();document.head.appendChild(s);});
   V3.ready.catch(()=>{V3.ready=null;});return V3.ready;}
@@ -1343,6 +1356,7 @@ function build3d(M,g){
   for(const r of M.ribs){const tp=r.mould==="top",grp=tp?top:bot,base=tp?M.topOff:0;
     if(r.kind==="long"){const z0=M.ly[r.j]-T/2;put(ext(r.pts,T,(u,v,e)=>[M.xs+u,base+v,z0+e]),tp?matT:matB,tp?top:botLong,1);}
     else{const y0=base+(r.off||0),x0=r.x-T/2;put(ext(r.pts,T,(u,v,e)=>[x0+e,y0+v,u-M.W/2]),tp?matT:matB,tp?topCross:bot,1);}}
+  if(M.SH)for(const j of[0,M.ly.length-1])for(const x of M.tabX){const tb=new T3.BoxGeometry(M.tabL+.8,M.tabH+.8,T+.8);tb.translate(x,M.ribTop(x)+M.tabH/2,M.ly[j]);put(tb,lam(0xe0703a),botLong,1);}   // the six locating tabs, picked out in orange as on the vacuum table
   const band=(f0,f1)=>{const u=[],d=[];for(let x=M.xs;x<=M.xe;x+=6){u.push([x,f1(x)]);d.push([x,f0(x)]);}return ext([...u,...d.reverse()],M.W,(x,y,e)=>[x,y,e-M.W/2]);};
   if(P.moSkin>0){V3.skins.push(put(band(M.ribTop,M.surf),matS,bot));
     if(M.press)V3.skins.push(put(band(x=>M.surf(x)+M.lift+M.thick(x),x=>M.surf(x)+M.lift+M.thick(x)+P.moSkin),matS,top));}
@@ -1359,8 +1373,8 @@ function build3d(M,g){
   if(K){const matA=lam(0xaab0b9),matA2=lam(0xd5d9df,{transparent:true,opacity:.4,depthWrite:false}),matPg=lam(0xe8d9b0),matPn=lam(0xf2f3f5);
     const cyl=(x,y,z0,h,r,mat,grp)=>{const m=new T3.Mesh(new T3.CylinderGeometry(r,r,h,18),mat);m.position.set(x,z0+h/2,y);grp.add(m);};
     sheet(K.plate,M.surf,x=>M.surf(x)+M.cas,matA,casG,1);
-    for(const q of K.pins)cyl(q.x,q.y,M.surf(q.x),M.cas+K.pinH,K.pd/2,matPn,casG);
-    for(const[x,y]of K.studs)cyl(x,y,M.surf(x),M.cas+K.studH,K.sd/2,matPn,casG);
+    if(K.shared){const matHd=lam(0xe0503a);for(const[x,y,pp]of[...K.pins.map(q=>[q.x,q.y,1]),...K.studs.map(q=>[q[0],q[1],0])]){cyl(x,y,M.surf(x)+M.cas,PL.headH,PL.head/2,matHd,casG);if(pp)cyl(x,y,M.surf(x)+M.cas+PL.headH,PL.postH,PL.post/2,matPn,casG);}}
+    else{for(const q of K.pins)cyl(q.x,q.y,M.surf(q.x),M.cas+K.pinH,K.pd/2,matPn,casG);for(const[x,y]of K.studs)cyl(x,y,M.surf(x),M.cas+K.studH,K.sd/2,matPn,casG);}
     for(const q of M.pegs)cyl(q.x,q.y,M.ribTop(q.x)-M.pegNotch,M.pegLen,K.pegD/2,matPg,pegG);
     sheet(K.plate,x=>M.surf(x)+M.cas+M.thick(x),x=>M.surf(x)+M.cas+M.thick(x)+M.tsh,matA2,tshG,1);}
   const grid=new T3.GridHelper(3600,36,0x3d4148,0x25282c);grid.position.y=-1;
@@ -1371,6 +1385,7 @@ function build3d(M,g){
 }
 function apply3d(){
   if(!V3.scene)return;
+  const m=V3.last&&V3.last.M;V3.zf=V3.expl?(V3.groups.fac?1.25:(m&&m.press?1.45:1.3)):1;if(V3.hint){V3.hint.style.whiteSpace="pre";V3.hint.style.textAlign="right";V3.hint.textContent="drag to turn, scroll to zoom"+(!V3.groups.fac&&V3.expl&&m&&m.SH?"\nexploded, bottom up: cross ribs, long ribs with six tabs, skin,\ncassette plate with 12 pins, board, top plate"+(m.press?", top mould":""):"");}
   if(V3.groups.fac){const[a,b,c,d,t]=V3.groups.fac,e=V3.expl?90:0;b.visible=!!V3.skin;c.visible=!!V3.cas;d.visible=t.visible=!!V3.board;a.position.y=e;b.position.y=2*e;c.position.y=3*e;d.position.y=4*e;t.position.y=5*e;V3.tgt[1]=V3.tgt0+2*e;
     V3.bar.querySelectorAll("button[data-k]").forEach(q=>{const on=!!V3[q.dataset.k];q.style.color=on?"var(--accent)":"var(--muted)";q.style.borderColor=on?"var(--accent)":"var(--line)";});render3d();return;}
   const e=V3.expl?P.moH*1.4:0,G=V3.groups;                 // exploded: each long rib lifts out of its slots, then skin, pegs, cassette plate, board, top sheet and the top mould in turn
@@ -1385,7 +1400,7 @@ function render3d(){
   if(cv.width!==Math.round(w*Math.min(2,devicePixelRatio||1))){V3.r.setPixelRatio(Math.min(2,devicePixelRatio||1));V3.r.setSize(w,h,false);}
   V3.cam.aspect=w/h;V3.cam.updateProjectionMatrix();
   const[tx,ty,tz]=V3.tgt,c=Math.cos(V3.pitch);
-  V3.cam.position.set(tx+V3.dist*c*Math.sin(V3.yaw),ty+V3.dist*Math.sin(V3.pitch),tz+V3.dist*c*Math.cos(V3.yaw));V3.cam.lookAt(tx,ty,tz);
+  const D=V3.dist*(V3.zf||1);V3.cam.position.set(tx+D*c*Math.sin(V3.yaw),ty+D*Math.sin(V3.pitch),tz+D*c*Math.cos(V3.yaw));V3.cam.lookAt(tx,ty,tz);
   V3.r.render(V3.scene,V3.cam);
 }
 function show3d(M,g){
@@ -1829,7 +1844,7 @@ function mouldNotes(g,M){
    `MATERIAL`,`MDF sheets, ${P.moSheet} x ${P.moT} mm: ${sheetCount(M)}${N.over?". SOME RIBS DO NOT FIT THIS SHEET SIZE.":""}`,
    ...M.skins.map(k=>`${k.mark}, ${k.name.replace("-"," ")}: ${k.l} x ${k.w} mm, ${f1(P.moSkin)} mm bendable sheet (hardboard or thin ply). Length is the developed length over the curve.`),
    ...(M.tabH?[`Skin drawings: SKIN_CUT is the outline, TAB_SLOTS the ${M.skins[0].slots.length} slots (${f1(M.slotL)} x ${f1(M.slotW)} mm) that drop over the rib tabs${M.pegs.length?`, PEG_HOLES the ${M.pegs.length} holes for the cassette pegs (bottom skin only)`:""}. LABELS marks the nose end.`,
-     `Tabs: ${M.tabL} x ${f1(M.tabH)} mm, four on each outer long rib (L1 and L${M.ly.length}), outside the board. They stop 0.5 mm below the face of the skin. The slots are ${f1(P.moBit)} mm longer than the tabs to clear the cutter radius at the foot of each tab.`]:[]),``,
+     M.SH?`Locating tabs: ${M.tabL} x ${f1(M.tabH)} mm, three on each outer long rib (L1 and L${M.ly.length}), outside the board. They come up through the skin and stand ${f1(M.locUp)} mm above it. The slots are ${f1(P.moBit)} mm longer than the tabs to clear the cutter radius at the foot of each tab.${M.press?` The top mould ribs T-L1 and T-L${M.ly.length} have ${M.locN} mm notches, and T-SKIN has slots, that clear the tabs when the press closes.`:""}`:`Tabs: ${M.tabL} x ${f1(M.tabH)} mm, four on each outer long rib (L1 and L${M.ly.length}), outside the board. They stop 0.5 mm below the face of the skin. The slots are ${f1(P.moBit)} mm longer than the tabs to clear the cutter radius at the foot of each tab.`]:[]),``,
    `RIBS`,`Mould ${Math.round(M.L)} x ${M.W} mm, face starts ${Math.round(M.tipN-M.xs)} mm before the nose tip and ends ${Math.round(M.xe-M.tipT)} mm past the tail tip${M.K&&M.K.shared?", so it carries the whole 1900 mm cassette plate":""}.`,
    `${M.ly.length} long ribs per mould, ${M.cx.length} cross ribs per mould.`,
    `Cross ribs C1 (nose) to C${M.cx.length} (tail) at ${M.cx.map(x=>Math.round(x-M.xs)).join(", ")} mm from the nose end of the long ribs.`,
@@ -1838,7 +1853,10 @@ function mouldNotes(g,M){
    `Every outside corner of the ribs and skins is rounded ${CORNER_R} mm so the bag has nothing to catch on. Sand any sharp edge before bagging.`,
    `Layer MOULD_CUT is the cut. LABELS is text to engrave lightly or switch off. SHEET_REF is the sheet edge, not a cut.`,``,
    `ASSEMBLY (no bolts, no screws)`,...kitSteps(M).map(([t,d],i)=>`${i+1}. ${t}. ${d}`),``,
-   ...(M.K?[`CASSETTE PEGS`,...(M.pegs.length?[M.K.shared?`Four ${M.K.pegD} mm pegs locate the cassette plate: two in the middle notch of each long side, one against each end of the notch.`:`Four ${M.K.pegD} mm pegs locate the cassette plate: one in the notch on each long side, one in the slot at each end.`,
+   ...(M.K&&M.SH?[`LOCATING THE CASSETTE PLATE`,`Six MDF tabs locate the cassette plate and the top plate, the same way as on the vacuum table: three on each outer long rib, ${M.tabL} mm long, standing ${f1(M.locUp)} mm above the ${P.moSkin>0?"skin":"rib edges"}. Nothing loose, no dowels.`,
+     `Tab centres along ribs L1 and L${M.ly.length}: ${M.tabX.map(x=>f1(x-M.xs)).join(", ")} mm from the nose end. The notches in the plates are ${ST.tab.deep} mm deep; the middle pair is ${ST.tab.snug} mm long (snug), the outer pairs ${ST.tab.slide} mm (room to slide).`,
+     `Ease the top corners of the tabs with sandpaper so the plates drop on and the bag has nothing sharp to catch.`,
+     `With the cassette in, the stack is ${f1(M.lift)} mm thicker (cassette plate and top plate). They are the same thickness all over, so the rib shapes are unchanged. ${M.press?"The top mould simply closes that much less.":"The bag takes that up."}`,``]:M.K?[`CASSETTE PEGS`,...(M.pegs.length?[M.K.shared?`Four ${M.K.pegD} mm pegs locate the cassette plate: two in the middle notch of each long side, one against each end of the notch.`:`Four ${M.K.pegD} mm pegs locate the cassette plate: one in the notch on each long side, one in the slot at each end.`,
      `Each is a ${f1(M.pegLen)} mm length of ${M.K.pegD} mm dowel. It stands ${M.pegNotch} mm deep in a notch in the top of a long rib, passes through the skin and finishes ${f1(M.cas)} mm above it, level with the top of the plate. A drop of glue in the notch keeps it.`,
      M.K.shared?`Notches: ribs L1 and L${M.ly.length} at ${M.pegs.slice(0,2).map(q=>f1(q.x-M.xs)).join(" and ")} mm from the nose end.`:`Notches: ribs L1 and L${M.ly.length} at ${Math.round(M.pegs[0].x-M.xs)} mm from the nose end, rib L${M.K.jE+1} at ${M.pegs.slice(2).map(q=>Math.round(q.x-M.xs)).join(" and ")} mm.`,
      ...(M.skins.length?[`Holes in the bottom skin, along it from the nose end and across from its centreline: ${M.skins[0].pegs.map(([x,y])=>`(${Math.round(x)}, ${f1(-y)})`).join("  ")} mm.`]:[])]:[`THE CASSETTE PLATE IS BIGGER THAN THE MOULD FACE, so the pegs have no rib under them. Raise the mould margin.`]),
