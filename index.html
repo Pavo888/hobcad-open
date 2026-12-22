@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.86</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.87</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -271,6 +271,19 @@ function saveToast(text,anchor){
   t.style.opacity="1";   // stays until the next click anywhere, or Escape
   if(!saveToast.on){saveToast.on=1;const off=ev=>{if(ev.type==="keydown"&&ev.key!=="Escape")return;t.style.opacity="0";};document.addEventListener("pointerdown",off,true);document.addEventListener("keydown",off,true);}
 }
+/* 1.87: parts list rows for the vacuum table build (the table's own parts are in the table plans, not here) */
+function kitTable(p,g,sec,add){
+  const S=struts(p,g),N=plateNow(p,g),np=N.holes.filter(h=>h[2]==="p").length,ne=N.holes.length-np;
+  sec("Mould, struts for the vacuum table");
+  add("PLAIN","Plain struts",ST.n-2,"MDF",`${ST.t}`,`${ST.L} × ${S.blankH}`,"mould-strut");
+  add("TAB","Tabbed struts, front, back",2,"MDF",`${ST.t}`,`${ST.L} × ${S.blankH}`,"mould-strut-tabbed");
+  add("","MDF sheets for the struts",S.sheets,"MDF sheet",`${ST.t}`,`${ST.sheet[0]} × ${ST.sheet[1]}`,"mould-struts-on-sheet");
+  sec("Cassette");
+  add("CAS","Cassette plate",1,"Aluminium 6061-T6",f1(PL.T),`${PL.L} × ${PL.W}`,"cassette-plate");
+  add("PIN","Post pins",np,`Drop-in pin, ${PL.head} mm head, ${PL.post} mm post`,`Ø${PL.d}`,`${f1(PL.headH+PL.postH)} above the plate`,"holes in cassette-plate");
+  add("EPIN","Edge pins",ne,`Drop-in pin, ${PL.head} mm head`,`Ø${PL.d}`,`${f1(PL.headH)} above the plate`,"holes in cassette-plate");
+  add("TOP","Top plate",1,"Aluminium sheet",f1(ST.alTop),`${PL.L} × ${PL.W}`,"top-plate");
+}
 </script>
 <script>
 "use strict";
@@ -336,7 +349,7 @@ function normBuild(){                                                   // older
   if(!coreOpts(P).includes(P.coreMat)){P.coreMat="Custom";P.lamW=20;const n=Math.ceil((Math.max(P.nw,P.tw)+4+2*P.bit+10)/20);P.lamN=n%2?n:n+1;}
   if(P.casS<20)P.casS=20;if(SHARED(P))P.casTop=2;
 }
-const VALID={facView:["Board","Parts","Plate","Mould","Mould 3D"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:Object.keys(INSERT)};
+const VALID={facView:["Board","Kit","Parts","Plate","Mould","Mould 3D"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:Object.keys(INSERT)};
 const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
@@ -386,7 +399,7 @@ const SECTIONS={
     ["bleed","Bleed",0,20,1]]},
   {t:"Template and print file",items:[{btn:["gtpl","Download template (PSD)"]},{btn:["gtplpdf","Download template (PDF)"]},{btn:["gpdf","Download print file (PDF)","go","full"]}]}],
  export:[
-  {t:"Package",grp:"homeb",roomy:1,items:[{sel:["build","Build",OPEN?[1,2,0].map(i=>[BUILDS[i],BNAME(BUILDS[i])]):BUILDS]},{sel:["exView","Show",EXVIEWS,"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Parts","Cut parts"],["Plate","Cassette plate"],["Mould","Mould"],["Mould 3D","Mould in 3D"]],"hp"]},{sel:["fmt","Drawing format",["DXF","SVG"],"home"]},{sel:["fmtT","Drawing format",["DXF"],"hp"]}]},
+  {t:"Package",grp:"homeb",roomy:1,items:[{sel:["build","Build",OPEN?[1,2,0].map(i=>[BUILDS[i],BNAME(BUILDS[i])]):BUILDS]},{sel:["exView","Show",EXVIEWS,"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"],["Mould","Mould"],["Mould 3D","Mould in 3D"]],"hp"]},{sel:["fmt","Drawing format",["DXF","SVG"],"home"]},{sel:["fmtT","Drawing format",["DXF"],"hp"]}]},
   {t:"Parts",grp:"homeb",items:[{chk:["ex_out","Finished outline"]},{chk:["ex_base","Base, edge subtracted"]},{chk:["ex_core","Core, wood and inserts"]},{chk:["ex_sw","Sidewall channel or ABS strip"]},
     {chk:["ex_top","Print files for artwork (PDF)"]},{chk:["ex_cprof","Core thickness profile (CSV)"]},{chk:["ex_camber","Camber profile (CSV)"]},{chk:["ex_spec","Spec sheet"]},{chk:["ex_cas","Cassette plate and top plate"]},{chk:["ex_mould","Mould parts, nested on sheets"]}]},
   {t:"Download",grp:"homeb",items:[{btn:["pkg","Download cut package (zip)","go"]},{btn:["savefile","Save design file (json)"]},{txt:"One zip with the kit parts list and assembly steps, a drawing per part, full size in millimetres, the profiles, a spec sheet, and a print PDF for each side that has artwork."},{txt:HOMENOTE}]},
@@ -1186,12 +1199,12 @@ function drawMould(C){                                                 // plan o
 }
 /* ───────── Flat-pack kit: one parts list and the assembly steps ───────── */
 function kit(p,g){
-  const M=mould(p,g),K=M.K,pt=parts(p,g),bl=blankOf(p),abs=p.sidewall==="ABS",R=[],dim=q=>{const b=bbox(q);return`${Math.round(b.w)} × ${Math.round(b.h)}`;};
+  const hp=isHP(p),M=hp?null:mould(p,g),K=hp?null:M.K,pt=parts(p,g),bl=blankOf(p),abs=p.sidewall==="ABS",R=[],dim=q=>{const b=bbox(q);return`${Math.round(b.w)} × ${Math.round(b.h)}`;};
   const sec=t=>R.push({sec:t}),add=(mark,name,qty,mat,th,size,dwg)=>R.push({mark,name,qty:String(qty),mat,th,size,dwg});
   const where=re=>"mould-sheet-"+M.nest.sheets.flatMap((sh,i)=>sh.items.some(it=>re.test(it.name))?[i+1]:[]).join(", ");
   const hi=(mo,kind)=>Math.round(Math.max(...M.ribs.filter(r=>r.mould===mo&&r.kind===kind).map(r=>bbox(r.pts).h)));
-  const n=M.ly.length,m=M.cx.length,o=g.outline;let per=0;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];per+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
-  sec("Mould, slot-together MDF");
+  const n=hp?0:M.ly.length,m=hp?0:M.cx.length,o=g.outline;let per=0;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];per+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
+  if(hp)kitTable(p,g,sec,add);else{sec("Mould, slot-together MDF");
   for(const[mo,c]of M.press?[["bottom","B"],["top","T"]]:[["bottom","B"]]){
     add(`${c}-L1 to ${c}-L${n}`,`Long ribs, ${mo} mould`,n,"MDF",`${p.moT}`,`${Math.round(M.L)} × ${hi(mo,"long")}`,where(new RegExp("^"+c+"-L")));
     add(`${c}-C1 to ${c}-C${m}`,`Cross ribs, ${mo} mould`,m,"MDF",`${p.moT}`,`${M.W} × up to ${hi(mo,"cross")}`,where(new RegExp("^"+c+"-C")));}
@@ -1203,7 +1216,7 @@ function kit(p,g){
     add("CAS","Cassette plate",1,"Aluminium 6061-T6",f1(plateT(p)),`${Math.round(K.L)} × ${K.W}`,"cassette-plate");
     if(K.shared)add("PIN","Post pins",4,`Drop-in pin, ${PL.head} mm head, ${PL.post} mm post`,`Ø${PL.d}`,`${f1(K.pinH)} above the plate`,"holes in cassette-plate");else add("PIN","Locating pins",4,"Steel dowel pin",`Ø${K.pd}`,`${f1(plateT(p)+K.pinH)} long`,"holes in cassette-plate");
     if(K.shared)add("EPIN","Edge pins",K.studs.length,`Drop-in pin, ${PL.head} mm head`,`Ø${PL.d}`,`${f1(K.studH)} above the plate`,"holes in cassette-plate");else add("EPIN","Edge pins",K.studs.length,"Steel dowel pin",`Ø${K.sd}`,`${f1(plateT(p)+K.studH)} long`,"holes in cassette-plate");
-    add("TOP",K.shared?"Top plate":"Top sheet",1,"Aluminium sheet",f1(p.casTop),`${Math.round(K.L)} × ${K.W}`,K.shared?"top-plate":"cassette-top-sheet");}
+    add("TOP",K.shared?"Top plate":"Top sheet",1,"Aluminium sheet",f1(p.casTop),`${Math.round(K.L)} × ${K.W}`,K.shared?"top-plate":"cassette-top-sheet");}}
   sec("Board");
   const over=(b=>`${Math.round(b.w)+40} × ${Math.round(b.h)+40}`)(bbox(o));
   add("","Base",1,p.baseMat.replace(/ \(.*\)/,"")+(w=>w?", "+w+" wide sheet":"")(baseSheetW(p,bbox(pt.base).h)),f1(baseTh(p)),dim(pt.base),"base");
@@ -1236,15 +1249,16 @@ function kitSteps(M){
 }
 function kitText(g){
   const k=kit(P,g),pad=(t,n)=>String(t).padEnd(n),W=[16,29,5,40,17,22],row=a=>a.map((t,i)=>i<6?pad(t,W[i]):t).join("").trimEnd(),L=[];
-  L.push(`HØBcad flat-pack kit`,`Board: ${P.name||"unnamed"}, ${Math.round(g.pressed)} mm pressed, ${Math.round(g.length)} mm of material`,`Build: ${BNAME(P.build)}`,``,`PARTS (sizes in mm)`,row(["Mark","Part","Qty","Material","Thickness","Size","Drawing / source"]));
+  L.push(isHP(P)?`HØBcad parts list`:`HØBcad flat-pack kit`,`Board: ${P.name||"unnamed"}, ${Math.round(g.pressed)} mm pressed, ${Math.round(g.length)} mm of material`,`Build: ${BNAME(P.build)}`,``,`PARTS (sizes in mm)`,row(["Mark","Part","Qty","Material","Thickness","Size","Drawing / source"]));
   for(const r of k.rows)r.sec?L.push(``,r.sec.toUpperCase()):L.push(row([r.mark,r.name,r.qty,r.mat,r.th,r.size,r.dwg]));
+  if(isHP(P)){L.push(``,`Drawings are the files in this package with those names. Resin, release film and tape are not listed.`,`The table itself, its skin, pad, hot bed, felt and membrane are in the table plans, not in this list.`,``,HOMENOTE,`Sizes of the plates and pins are working assumptions, not tested.`,`Generated by HØBcad. Check every file in your CAM program before cutting.`);return L.join("\r\n")+"\r\n";}
   L.push(``,`Drawings are the files in this package with those names. Resin, release film and tape are not listed. Sand any sharp edge before bagging.`,`Every rib carries its mark in the LABELS layer: engrave it lightly, or write it on.`,``,`ASSEMBLY`,...kitSteps(k.M).map(([t,d],i)=>`${i+1}. ${t}. ${d}`),``,
     HOMENOTE,`Sizes of the cassette, pegs, tabs and top sheet are working assumptions, not tested.`,`Generated by HØBcad. Check every file in your CAM program before cutting.`);
   return L.join("\r\n")+"\r\n";
 }
 function drawKit(C){
   const{rows}=C.KIT,X=[-900,-735,-405,-350,62,232,480];let s="",y=0;
-  s+=`<text x="-900" y="0" font-size="26" style="fill:var(--fg)">Flat-pack kit: ${esc(P.name||"unnamed board")}, ${esc(BNAME(P.build).toLowerCase())}</text>`;y=44;
+  s+=`<text x="-900" y="0" font-size="26" style="fill:var(--fg)">${isHP(P)?"Parts list":"Flat-pack kit"}: ${esc(P.name||"unnamed board")}, ${esc(BNAME(P.build).toLowerCase())}</text>`;y=44;
   ["Mark","Part","Qty","Material","Thickness","Size, mm","Drawing / source"].forEach((t,i)=>s+=`<text x="${X[i]}" y="${y}" font-size="16">${t}</text>`);
   s+=`<line x1="-900" y1="${y+9}" x2="900" y2="${y+9}" stroke="var(--muted)" ${NS}/>`;y+=10;
   for(const r of rows){if(r.sec){y+=34;s+=`<text x="-900" y="${y}" font-size="17" style="fill:var(--accent)">${esc(r.sec.toUpperCase())}</text>`;continue;}
@@ -1284,7 +1298,7 @@ function drawSteps(C){                                                 // one pi
   });
   return s;
 }
-const WSDRAW={design:drawDesign,core:drawCore,layup:drawLayup,graphics:drawGraphics,export:C=>C.M?drawMould(C):isHP(P)?(!FAC||P.facView==="Board"?drawOrder(C):P.facView==="Plate"?drawPlate(C):P.facView==="Parts"?drawExport(C):drawStruts(C)):C.KIT?(P.exView==="Kit"?drawKit(C):drawSteps(C)):P.exView==="Cassette"?(SHARED(P)?drawPlate(C):drawCassette(C)):drawExport(C)};
+const WSDRAW={design:drawDesign,core:drawCore,layup:drawLayup,graphics:drawGraphics,export:C=>C.M?drawMould(C):isHP(P)?(C.KIT?drawKit(C):!FAC||P.facView==="Board"?drawOrder(C):P.facView==="Plate"?drawPlate(C):P.facView==="Parts"?drawExport(C):drawStruts(C)):C.KIT?(P.exView==="Kit"?drawKit(C):drawSteps(C)):P.exView==="Cassette"?(SHARED(P)?drawPlate(C):drawCassette(C)):drawExport(C)};
 
 function loadDesign(...a){for(const k in FLAT0)FLAT0[k]=NaN;return loadDesign0(...a);}
 const FLAT0={cfe:NaN,cfx:NaN,cre:NaN,crx:NaN};
@@ -1311,7 +1325,7 @@ function draw(){
   if(held)sync();
   if(hpSw){const e=$("s_sidewall");if(e)e.value="Urethane";groups();setTimeout(()=>$("note").textContent=OPEN?"Sidewalls set to urethane: the Vacuum table build is urethane only.":"Sidewalls set to urethane: HØB Custom boards are urethane only.",0);}
   const h=g.h,x0=-h-P.nl,x1=h+P.tl,maxHW=Math.max(P.nw,P.tw,LIMITS.maxWidth)/2+6,widest=Math.max(g.maxWn,g.maxWt,g.maxWs),atLimit=widest>LIMITS.maxWidth-1;
-  const HP=WS==="export"&&isHP(P),MO=WS==="export"&&!HP&&P.exView.startsWith("Mould")?mould(P,g):null,CV=WS==="export"&&!HP&&P.exView==="Cassette",CA=WS==="export"&&!HP&&(CV||P.ex_cas)?cassette(P,g):null,KIT=WS==="export"&&!HP&&(P.exView==="Kit"||P.exView==="Steps")?kit(P,g):null,pad=70,PV=HP&&FAC&&P.facView==="Plate",FP=HP&&FAC&&P.facView==="Parts",FM=HP&&FAC&&P.facView.startsWith("Mould"),below=MO?MO.below:CV?CA.below:PV?PL.W/2-maxHW+930:FM?940-maxHW:FP?(2*maxHW+200)+140:HP&&!FP?230:{design:260,core:300,layup:330,graphics:60,export:(2*maxHW+110)+70}[WS];
+  const HP=WS==="export"&&isHP(P),MO=WS==="export"&&!HP&&P.exView.startsWith("Mould")?mould(P,g):null,CV=WS==="export"&&!HP&&P.exView==="Cassette",CA=WS==="export"&&!HP&&(CV||P.ex_cas)?cassette(P,g):null,KIT=WS==="export"&&(HP?P.facView==="Kit":(P.exView==="Kit"||P.exView==="Steps"))?kit(P,g):null,pad=70,PV=HP&&FAC&&P.facView==="Plate",FP=HP&&FAC&&P.facView==="Parts",FM=HP&&FAC&&P.facView.startsWith("Mould"),below=MO?MO.below:CV?CA.below:PV?PL.W/2-maxHW+930:FM?940-maxHW:FP?(2*maxHW+200)+140:HP&&!FP?230:{design:260,core:300,layup:330,graphics:60,export:(2*maxHW+110)+70}[WS];
   let vx=x0-pad,vw=x1-x0+pad*2+(WS==="layup"?120:0),planTop=-maxHW-80,profY=maxHW+(WS==="core"?240:190);
   const tipUp=WS==="design"?Math.max(0,Math.max(g.noseH,g.tailH)*ZX-110):0;profY+=tipUp;                // tall tips push the side profile down so it never runs into the plan
   if(CV){vx=Math.min(vx,CA.xs-50);vw=Math.max(x1+pad,CA.xe+50)-vx;planTop=Math.min(planTop,-CA.W/2-60);}
@@ -1320,7 +1334,7 @@ function draw(){
   if(PV){const xm=(P.tl-P.nl)/2;vx=Math.min(vx,xm-PL.L/2-60);vw=Math.max(x1+pad,xm+PL.L/2+60)-vx;planTop=Math.min(planTop,-PL.W/2-80);}
   if(MO){vx=Math.min(vx,MO.xs-50);vw=Math.max(x1+pad,MO.xs+(MO.W+90)*3,MO.xe+50)-vx;planTop=Math.min(planTop,-MO.W/2-95);}
   if(KIT){vx=-940;vw=1880;planTop=-60;}                                 // the parts list and the steps are pages, not drawings to scale
-  let vh=KIT?(P.exView==="Kit"?KIT.h:Math.ceil(kitSteps(KIT.M).length/2)*STEPH+70):maxHW+below+tipUp-planTop;
+  let vh=KIT?(HP||P.exView==="Kit"?KIT.h:Math.ceil(kitSteps(KIT.M).length/2)*STEPH+70):maxHW+below+tipUp-planTop;
   {const el=$("view"),ar=(el.clientWidth||1000)/(el.clientHeight||500);                 // grow the frame to fill the canvas
    if(vw/vh>ar){const nh=vw/ar;planTop-=(nh-vh)/2;vh=nh;}else{const nw=vh*ar;vx-=(nw-vw)/2;vw=nw;}}
   if(CV){const el=$("view"),cw=el.clientWidth||1000,ar=cw/(el.clientHeight||500);       // the plate and notes stay clear of the ruler numbers on the left and of the Grid, zoom and Fit buttons
@@ -1356,7 +1370,7 @@ function draw(){
   let dpi=0,needPx=0;
   if(WS==="graphics"){const b=artBox(g,P.gSide);if(b&&!b.a.std){dpi=b.a.w/(b.w/25.4);needPx=Math.ceil(b.w/25.4*150);}   // print resolution at the size the image is placed
     extra=`<span>Side <b>${esc(P.gSide)}</b></span><span>Bleed <b>${P.bleed} mm</b></span>`+(b&&!b.a.std?`<span>Print <b${dpi<150?' style="color:var(--warn)"':""}>${Math.round(dpi)} dpi${dpi<150?", too low":""}</b></span>`:"");}
-  if(WS==="export")extra=KIT?`<span>Kit <b>${KIT.rows.filter(r=>!r.sec).length} lines, ${kitSteps(KIT.M).length} steps</b></span><span>MDF sheets <b>${KIT.M.nest.sheets.length}</b></span><span>Build <b>${esc(BNAME(P.build))}</b></span>`:MO?`<span>Ribs <b>${MO.ribs.length} (${MO.ly.length} long + ${MO.cx.length} cross${MO.press?", top and bottom":""})</b></span><span>MDF sheets <b>${MO.press?`${MO.nB} bottom + ${MO.nT} top, ${MO.nest.sheets.length} total`:MO.nest.sheets.length}</b></span><span>Load <b>${f1(MO.Fb/1000)} kN on the board, ${f1(MO.Fm/1000)} kN on the mould</b></span>`:CV?`<span>Cassette <b>${Math.round(CA.L)} × ${CA.W} × ${f1(plateT(P))} mm</b></span><span>Pins <b>4 locating + ${CA.studs.length} edge</b></span><span>Plate <b>${f1(CA.kg)} kg</b></span>`:PV?(N=>`<span>Plate <b>${N.others.length+(N.on?1:0)} board${N.others.length+(N.on?1:0)===1?"":"s"}, ${N.count-(N.on?0:12)} holes</b></span><span>This board <b>${N.on?"board "+esc(N.letter):"not on the plate"}</b></span>`)(plateNow(P,g)):HP?`<span>Build <b>${esc(BNAME(P.build))}</b></span>`:`<span>Base inset <b>${f1(P.edgeW)} mm</b></span><span>Format <b>${esc(P.fmt)}</b></span><span>Build <b>${esc(BNAME(P.build))}</b></span>`;
+  if(WS==="export")extra=KIT?`<span>${KIT.M?"Kit":"Parts list"} <b>${KIT.rows.filter(r=>!r.sec).length} lines${KIT.M?", "+kitSteps(KIT.M).length+" steps":""}</b></span><span>MDF sheets <b>${KIT.M?KIT.M.nest.sheets.length:struts(P,g).sheets}</b></span><span>Build <b>${esc(BNAME(P.build))}</b></span>`:MO?`<span>Ribs <b>${MO.ribs.length} (${MO.ly.length} long + ${MO.cx.length} cross${MO.press?", top and bottom":""})</b></span><span>MDF sheets <b>${MO.press?`${MO.nB} bottom + ${MO.nT} top, ${MO.nest.sheets.length} total`:MO.nest.sheets.length}</b></span><span>Load <b>${f1(MO.Fb/1000)} kN on the board, ${f1(MO.Fm/1000)} kN on the mould</b></span>`:CV?`<span>Cassette <b>${Math.round(CA.L)} × ${CA.W} × ${f1(plateT(P))} mm</b></span><span>Pins <b>4 locating + ${CA.studs.length} edge</b></span><span>Plate <b>${f1(CA.kg)} kg</b></span>`:PV?(N=>`<span>Plate <b>${N.others.length+(N.on?1:0)} board${N.others.length+(N.on?1:0)===1?"":"s"}, ${N.count-(N.on?0:12)} holes</b></span><span>This board <b>${N.on?"board "+esc(N.letter):"not on the plate"}</b></span>`)(plateNow(P,g)):HP?`<span>Build <b>${esc(BNAME(P.build))}</b></span>`:`<span>Base inset <b>${f1(P.edgeW)} mm</b></span><span>Format <b>${esc(P.fmt)}</b></span><span>Build <b>${esc(BNAME(P.build))}</b></span>`;
   const sv=P.name?(SAVEDC||(SAVEDC=savedBoards()))[P.name]:null,same=sv&&Object.keys(DEF).every(k=>SAVESKIP.includes(k)||sv[k]===undefined||sv[k]===P[k]||(k==="build"&&!BUILDS.includes(sv[k])&&isHP(P)));
   const saved=sv?`<span><b>${esc(P.name)}${same?"":"*"}</b></span>`:"";      // the name shows once the board is saved, and says so when the design has moved on since
   $("stats").innerHTML=`${saved}<span>Length <b>${f1(g.pressed/10)} cm</b></span><span>Running <b>${P.rl} mm</b></span><span>Widths <b>${P.nw} / ${Math.round(g.waist)} / ${P.tw} mm</b></span><span>Sidecut <b>${rad}</b></span>`+extra;
@@ -1750,7 +1764,7 @@ function packageFiles(){
     for(let X=g.X0;X<g.X1-.05;X+=10)c+=row(X);c+=row(g.X1);F.push([`${st}-${P.build===BUILDS[2]?"mould":"camber"}-profile.csv`,c]);}
   if(on("ex_spec"))F.push([`${st}-spec.txt`,specSheet(g)]);
   if(PN&&(!hp||P.ex_cas))F.push([`${st}-cassette-plate.dxf`,plateDxf(PN,g,hp?null:homeZero(g,false))],...(hp?[]:[topPlateFile()]));if(PN&&hp&&P.ex_mould)F.push(...strutFiles(st,g));
-  if(!hp)F.unshift([`${st}-kit-parts-and-assembly.txt`,kitText(g)]);
+  F.unshift([`${st}-${hp?"parts-list":"kit-parts-and-assembly"}.txt`,kitText(g)]);
   if(!hp&&P.sidewall==="ABS"&&on("ex_core"))F.push([`${st}-abs-glue-up-template.pdf`,absTemplatePdf()]);
   if(P.ex_mould&&!hp)F.push(...mouldFiles(st,fm));
   if(P.ex_cas&&!hp&&!SHARED(P))F.push(...cassetteFiles(st,fm));
