@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.77</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.81</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -241,6 +241,33 @@ const EDGETOL=.15,baseEdge=v=>{const t=BASES[v],E=STEPEDGE[P.edgeType];if(!t||!E
 /* Parts list: a cell that is too long for its column wraps onto more lines */
 const KITN=[14,29,4,37,15,22,38],kitWrap=(t,n)=>{const o=[];let l="";for(const w of String(t).split(" ")){if(l&&(l+" "+w).length>n){o.push(l);l=w;}else l=l?l+" "+w:w;}if(l)o.push(l);return o;};
 const kitMore=R=>R.reduce((a,r)=>a+(r.sec?0:Math.max(1,...[r.mark,r.name,r.qty,r.mat,r.th,r.size,r.dwg].map((t,i)=>t?kitWrap(t,KITN[i]).length:1))-1)*21,0);
+/* 1.79: "Open a design file" and "Lock design" sit at the top of the Design panel. The lock greys the Design controls and the shape handles. P.lock is saved with the design (file, saved boards). */
+function lockKeys(){return lockKeys.k||(lockKeys.k=SECTIONS.design.flatMap(s=>s.items.map(it=>Array.isArray(it)?it[0]:it.sel?it.sel[0]:it.chk?it.chk[0]:null)).filter(Boolean));}
+function lockSame(a,b){return lockKeys().every(k=>a[k]===b[k]);}
+function lockTop(pal){
+  const row=document.createElement("div");row.id="dtop";row.style.cssText="display:flex;align-items:center;gap:10px;margin:0 0 6px";
+  const b=document.createElement("button");b.type="button";b.id="b_openfile";b.className="pbtn";b.textContent="Open design file";b.title="Open a design file (json)";b.style.cssText="flex:1 1 auto;width:auto;margin:0;padding:3px 8px;min-height:0;line-height:1.3";
+  b.addEventListener("click",()=>ACTIONS.openfile&&ACTIONS.openfile());row.appendChild(b);
+  const l=document.createElement("label");l.className="check";l.style.cssText="flex:0 0 auto;margin:0;white-space:nowrap";l.innerHTML='<input type="checkbox" id="c_lock"> Lock design';
+  const c=l.firstChild;c.checked=!!P.lock;c.addEventListener("change",()=>{P.lock=c.checked?1:0;buildPalette();draw();document.getElementById("note").textContent=P.lock?"Design locked.":"Design unlocked.";});row.appendChild(l);
+  pal.appendChild(row);queueMicrotask(lockApply);
+}
+function lockApply(){
+  const on=!!P.lock,here=on&&WS==="design";document.body.classList.toggle("dlock",here);
+  const ps=document.getElementById("preset");if(ps){ps.disabled=on;ps.title=on?"Unlock the design to load another board":"";}
+  if(here)document.querySelectorAll("#palette input,#palette select,#palette button").forEach(e=>{if(e.id!=="c_lock"&&e.id!=="b_openfile")e.disabled=true;});
+}
+document.head.appendChild(Object.assign(document.createElement("style"),{textContent:"body.dlock #palette details{opacity:.5}body.dlock g.h{opacity:.25;cursor:default}"}));
+/* 1.81: a short note under the top-right Save, every time a board is saved in the browser */
+function saveToast(){
+  let t=document.getElementById("saveToast");
+  if(!t){t=document.createElement("div");t.id="saveToast";t.setAttribute("role","status");
+    t.style.cssText="position:fixed;z-index:50;max-width:300px;padding:10px 12px;border-radius:6px;background:var(--panel,#222);color:var(--fg,#eee);border:1px solid var(--accent,#78a78c);font:12px/1.45 var(--sans,system-ui,sans-serif);box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .6s;opacity:0;pointer-events:none";
+    document.body.appendChild(t);}
+  t.textContent="Saved in this browser only. Clearing your browser data will remove it. To keep a copy on your computer, go to Export and save the design file.";
+  const r=document.getElementById("bsave").getBoundingClientRect();t.style.top=(r.bottom+8)+"px";t.style.right=Math.max(8,innerWidth-r.right)+"px";
+  t.style.opacity="1";clearTimeout(saveToast.t);saveToast.t=setTimeout(()=>{t.style.opacity="0";},7000);
+}
 </script>
 <script>
 "use strict";
@@ -315,7 +342,7 @@ const DEF={
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
   /* layup */ baseMat:"IS 7500 sintered, clear (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:2.15,edgeW:1.8,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
-  /* export */ build:"HØB Custom",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,ex_cas:1,qty:1,hasMould:0,sameTop:0,sameBase:0,
+  /* export */ build:"HØB Custom",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,ex_cas:1,fmtT:"DXF",lock:0,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
   /* mould */ facView:"Board",exView:"Board 3D",moType:"Vacuum bag",moT:18,moSheet:"2440 × 1220",moN:8,moS:200,moH:80,moM:60,moSkin:5,moClr:.15,moBit:6,moP:.9,psdDpi:150};
 const PRESETS={
@@ -356,17 +383,16 @@ const SECTIONS={
     ["bleed","Bleed",0,20,1]]},
   {t:"Template and print file",items:[{btn:["gtpl","Download template (PSD)"]},{btn:["gtplpdf","Download template (PDF)"]},{btn:["gpdf","Download print file (PDF)","go","full"]}]}],
  export:[
-  {t:"Package",grp:"homeb",roomy:1,items:[{sel:["build","Build",OPEN?[1,2,0].map(i=>[BUILDS[i],BNAME(BUILDS[i])]):BUILDS]},{sel:["exView","Show",EXVIEWS,"home"]},{sel:["fmt","Drawing format",["DXF","SVG"],"home"]}]},
-  {t:"Parts",grp:"home",items:[{chk:["ex_out","Finished outline"]},{chk:["ex_base","Base, edge subtracted"]},{chk:["ex_core","Core, wood and inserts"]},{chk:["ex_sw","Sidewall channel or ABS strip"]},
-    {chk:["ex_top","Print files for artwork (PDF)"]},{chk:["ex_cprof","Core thickness profile (CSV)"]},{chk:["ex_camber","Camber profile (CSV)"]},{chk:["ex_spec","Spec sheet"]},{chk:["ex_cas","Cassette plate and top plate"]},{chk:["ex_mould","Mould ribs, nested on sheets"]}]},
-  {t:"Download",grp:"home",items:[{btn:["pkg","Download cut package (zip)","go"]},{txt:"One zip with the kit parts list and assembly steps, a drawing per part, full size in millimetres, the profiles, a spec sheet, and a print PDF for each side that has artwork."},{txt:HOMENOTE}]},
+  {t:"Package",grp:"homeb",roomy:1,items:[{sel:["build","Build",OPEN?[1,2,0].map(i=>[BUILDS[i],BNAME(BUILDS[i])]):BUILDS]},{sel:["exView","Show",EXVIEWS,"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Parts","Cut parts"],["Plate","Cassette plate"],["Mould","Mould"],["Mould 3D","Mould in 3D"]],"hp"]},{sel:["fmt","Drawing format",["DXF","SVG"],"home"]},{sel:["fmtT","Drawing format",["DXF"],"hp"]}]},
+  {t:"Parts",grp:"homeb",items:[{chk:["ex_out","Finished outline"]},{chk:["ex_base","Base, edge subtracted"]},{chk:["ex_core","Core, wood and inserts"]},{chk:["ex_sw","Sidewall channel or ABS strip"]},
+    {chk:["ex_top","Print files for artwork (PDF)"]},{chk:["ex_cprof","Core thickness profile (CSV)"]},{chk:["ex_camber","Camber profile (CSV)"]},{chk:["ex_spec","Spec sheet"]},{chk:["ex_cas","Cassette plate and top plate"]},{chk:["ex_mould","Mould parts, nested on sheets"]}]},
+  {t:"Download",grp:"homeb",items:[{btn:["pkg","Download cut package (zip)","go"]},{btn:["savefile","Save design file (json)"]},{txt:"One zip with the kit parts list and assembly steps, a drawing per part, full size in millimetres, the profiles, a spec sheet, and a print PDF for each side that has artwork."},{txt:HOMENOTE}]},
   {t:"Cassette",grp:"oldcas",items:[["casM","End margin",30,150,5],["casS","Side margin",20,60,1],["casPin","Pin Ø",4,10,1],["casPos","Pin position %",25,75,5],["casStud","Edge pin gap",100,300,5],["casClr","Pin clearance",0,1,.1],["casTop","Top sheet",1,2,.5],
     {btn:["cas","Download cassette (zip)"]},{txt:"One flat aluminium plate that the board is laid up on and that bends to the mould. Four locating pins stand just outside the board. With urethane sidewalls they are two each side between the board centre and the feet, and the core drops over them through poured urethane ears. With ABS sidewalls there is one in each outside corner of the square nose and tail spacer pieces. The spare material is trimmed off after pressing. The pins come up through punched holes in the topsheet. Short pins around the outline hold the base and edges. A notch on each side and a slot at each end sit over pegs on the mould. A plain thin top sheet goes on last."}]},
   {t:"Mould",grp:"home",items:[{sel:["moT","MDF thickness",[[12,"12 mm"],[15,"15 mm"],[18,"18 mm"],[25,"25 mm"]]]},{sel:["moSheet","MDF sheet",Object.keys(SHEETS)]},
     ["moN","Long ribs",3,12,1],["moS","Cross rib spacing",100,400,10],["moH","Rib height",40,200,5],["moM","Margin",20,150,5],["moSkin","Skin",0,10,.5],["moClr","Slot clearance",0,.5,.05],["moBit","Cutter Ø",3,12,.5],["moP","Pressure, bar",.2,6,.05],
     {btn:["mould","Download mould (zip)"]},{txt:(OPEN?"The vacuum bag build uses a bottom mould, the press mould a top and bottom.":"For building at home. The vacuum bag build uses a bottom mould, the home press a top and bottom.")+" Long ribs carry the camber and kicks, cross ribs slot over them halfway at each crossing, so it holds together with no bolts. Slots have dogbone corners for the cutter, and every outside corner is rounded 10 mm so the bag has nothing to catch on. Skin is a bendable sheet (hardboard or thin ply). Its slots drop over tabs on the outer long ribs, and the cassette pegs go through it into notches in the ribs. Every rib is marked to match the plan."}]},
-  {t:OPEN?"Vacuum table":"Factory",grp:"fac",items:[{sel:["facView","Show",[["Board","Board in 3D"],["Parts","Cut parts"],["Plate","Cassette plate"],["Mould","Mould"],["Mould 3D","Mould in 3D"]]]},{btn:["orderF","Download build pack (zip)","go"]},{btn:["mouldF","Download mould files (zip)"]},{btn:["openfile",OPEN?"Open a design file (json)":"Open an order file (json)"]},
-    {txt:"The build pack has every drawing for the board: base, core, sidewall channel, the cassette plate holes and the mould struts, with the profiles and a spec sheet."},{txt:OPENNOTE,grp:"open"}]},
+  {t:"Mould",grp:"fac",items:[{btn:["mouldF","Download mould (zip)"]}]},
   {t:"Table plans",grp:"vt",items:[{btn:["vtPlans","Download table plans (PDF)"]},{btn:["vtCut","Download table cutting file (DXF)"]},{btn:["vtSub","Download sublimation notes (PDF)"]},{txt:"Plans for the vacuum table that the struts and plates drop into, the cutting file for its slotted top, and notes on using the table to sublimate top sheets and bases."}]},
   {t:"Cassette plate",grp:"plsec",items:[{btn:["plAdd","Add this board to the plate","go","plOff"]},{btn:["plDxf","Download plate drawing (DXF)"]},{btn:["plPin","Download pin detail (PDF)"]},{btn:["plOffB","Take this board off the plate","","plOn"]},{btn:["plSave","Save plate record"]},{btn:["plLoad","Load plate record"]},
     {txt:"One 2 mm aluminium plate, 1900 × 420, carries every board. Each board adds 12 plain 4 mm holes, kept 10 mm or more from every hole already there. Add the board to the plate before cutting its core: the four post holes in the core come from the plate."}]},
@@ -1589,13 +1615,13 @@ const HIST=[];let HI=-1,histT=0;
 function histBtn(){$("undo").disabled=HI<1;$("redo").disabled=HI>=HIST.length-1;}
 function histCommit(){clearTimeout(histT);histT=0;const js=JSON.stringify(P);if(HI>=0&&js===HIST[HI])return;HIST.length=HI+1;HIST.push(js);if(HIST.length>200)HIST.shift();HI=HIST.length-1;histBtn();}
 function histNote(){if(drag)return;if(HI<0){histCommit();return;}if(JSON.stringify(P)!==HIST[HI]){clearTimeout(histT);histT=setTimeout(histCommit,350);}}   // a slider drag becomes one step
-function histGo(d){if(histT)histCommit();const i=HI+d;if(i<0||i>=HIST.length)return;HI=i;P={...DEF,...JSON.parse(HIST[HI])};$("bname").value=P.name;buildPalette();draw();histBtn();$("note").textContent=d<0?"Undone.":"Redone.";}
+function histGo(d){if(histT)histCommit();let i=HI+d;const L=P.lock,J=JSON.stringify(P);if(i<0||i>=HIST.length)return;while(i+d>=0&&i+d<HIST.length&&JSON.stringify({...DEF,...JSON.parse(HIST[i]),lock:L})===J)i+=d;if(L&&!lockSame(P,{...DEF,...JSON.parse(HIST[i])})){$("note").textContent="The design is locked. Unlock it on the Design page to "+(d<0?"undo":"redo")+" a shape change.";return;}HI=i;P={...DEF,...JSON.parse(HIST[HI]),lock:L};HIST[HI]=JSON.stringify(P);$("bname").value=P.name;buildPalette();draw();histBtn();$("note").textContent=d<0?"Undone.":"Redone.";}
 
 /* ───────── Palette ───────── */
-const ACTIONS={};
+const ACTIONS={savefile(){save(fileStem()+"-design.json",JSON.stringify({app:"HØBcad",created:new Date().toISOString(),board:P.name||"unnamed",design:(({qty,baseFin,...d})=>d)(P)},null,2));}};
 const SELHOOK={baseMat(v){baseEdge(v);},sidewall(v){if(v==="ABS"&&P.sidewall!=="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}if(v==="ABS"&&isHP(P)){P.build=BUILDS[1];P.moP=3;setTimeout(()=>{normBuild();buildPalette();draw();$("note").textContent=OPEN?"ABS sidewalls go with the Press mould and Vacuum bag builds, so the build in Export is now Press mould.":"ABS is for home builds, so the build in Export is now Home build press.";},0);}},build(v){if(v!==P.build){P.exView="Board 3D";P.facView="Board";}if(v!==P.build&&!isHP({build:v}))P.moP=v===BUILDS[2]?.9:3;}};
 function buildPalette(){
-  const pal=$("palette");pal.innerHTML="";
+  const pal=$("palette");pal.innerHTML="";if(WS==="design")lockTop(pal);else queueMicrotask(lockApply);
   const slider=([k,label,min,max,step,grp])=>{
     const r=document.createElement("div");r.className="row";if(grp)r.dataset.grp=grp;
     r.innerHTML=`<label for="n_${k}">${label}</label><input type="number" id="n_${k}" min="${min}" max="${max}" step="${step}"><input type="range" id="r_${k}" min="${min}" max="${max}" step="${step}" aria-label="${label}">`+(WS==="design"||WS==="core"?`<button type="button" class="nud dn" tabindex="-1" aria-label="${label} down"></button><button type="button" class="nud up" tabindex="-1" aria-label="${label} up"></button>`:"");
@@ -1704,7 +1730,7 @@ const moveEnts=(ents,[ox,oy])=>ents.map(e=>e.pts?{...e,pts:e.pts.map(([x,y])=>[x
 const homeZero=(g,svg)=>{const pt=parts(P,g),b=bbox([...g.outline,...cassette(P,g).plate,...topCut(g,pt,true),...pt.sp.flatMap(q=>q.rect)]);return[b.x-FACM,svg?b.y-FACM:b.y+b.h+FACM];};
 function packageFiles(){
   const g=geometry(P),pt=parts(P,g),cp=coreProfile(P,g),hp=isHP(P),fm=hp||P.fmt!=="SVG"?"dxf":"svg",st=fileStem(),F=[],zero=hp?facZero(g):homeZero(g,fm==="svg"),all=[];
-  const doc=e=>{e=moveEnts(e,zero);all.push(...e);return fm==="svg"?svgDoc(e):dxfDoc(e);},on=k=>hp||P[k],x0=pt.tipN;
+  const doc=e=>{e=moveEnts(e,zero);all.push(...e);return fm==="svg"?svgDoc(e):dxfDoc(e);},on=k=>P[k],x0=pt.tipN;
   const holes=g.holes.map(q=>({layer:"INSERTS",c:[q[0],q[1],3]})),ref={layer:"FINISHED_OUTLINE_REF",pts:g.outline},cl={layer:"CENTRELINE",line:[pt.tipN,0,pt.tipT,0]};
   if(on("ex_out"))F.push([`${st}-finished-outline.${fm}`,doc([{layer:"OUTLINE",pts:g.outline},cl,...holes])]);
   if(on("ex_base"))F.push([`${st}-base.${fm}`,doc([{layer:"BASE_CUT",pts:pt.base},ref,cl])]);
@@ -1714,13 +1740,13 @@ function packageFiles(){
   if(on("ex_sw"))F.push(P.sidewall==="ABS"?[`${st}-sidewall.${fm}`,doc([{layer:"SIDEWALL_INNER",pts:pt.woodFull},{layer:"SIDEWALL_OUTER",pts:g.outline},cl])]
     :[`${st}-sidewall-channel.${fm}`,doc([{layer:"CHANNEL_INNER",pts:pt.woodFull},{layer:"CHANNEL_OUTER",pts:pt.chanOut},...(CA?CA.pins.map(q=>({layer:"POUR_POCKET",pts:q.pocket})):[]),ref,cl])]);
   if(hp){const seen=new Set(),one=all.filter(e=>{const k=e.layer+"|"+JSON.stringify(e.pts?[e.pts.length,e.pts[0],e.pts[e.pts.length>>1]]:e.c||e.line);if(seen.has(k))return false;seen.add(k);return true;});
-    F.unshift([`${st}-all-parts.dxf`,dxfDoc(one)]);}                    // every part on its own layer in one drawing, already in factory coordinates
+    if(one.length)F.unshift([`${st}-all-parts.dxf`,dxfDoc(one)]);}                    // every part on its own layer in one drawing, already in factory coordinates
   const stations=()=>{const o=[];for(let d=0;d<=pt.tipT-pt.tipN+.01;d+=10)o.push(pt.tipN+d);return o;};
   if(on("ex_cprof")){let c="x_from_nose_mm,core_thickness_mm\r\n";for(const x of stations())c+=`${Math.round(x-x0)},${cp.t(x).toFixed(2)}\r\n`;F.push([`${st}-core-profile.csv`,c]);}
   if(on("ex_camber")){let c="x_from_nose_mm,height_mm,along_material_from_nose_mm\r\n";const row=X=>`${(X-g.X0).toFixed(1)},${g.z(g.sx(X)).toFixed(2)},${(g.sx(X)-pt.tipN).toFixed(1)}\r\n`;   // the pressed shape: distance along the ground, height, and how far along the flat material that point is
     for(let X=g.X0;X<g.X1-.05;X+=10)c+=row(X);c+=row(g.X1);F.push([`${st}-${P.build===BUILDS[2]?"mould":"camber"}-profile.csv`,c]);}
   if(on("ex_spec"))F.push([`${st}-spec.txt`,specSheet(g)]);
-  if(PN)F.push([`${st}-cassette-plate.dxf`,plateDxf(PN,g,hp?null:homeZero(g,false))],...(hp?strutFiles(st,g):[topPlateFile()]));
+  if(PN&&(!hp||P.ex_cas))F.push([`${st}-cassette-plate.dxf`,plateDxf(PN,g,hp?null:homeZero(g,false))],...(hp?[]:[topPlateFile()]));if(PN&&hp&&P.ex_mould)F.push(...strutFiles(st,g));
   if(!hp)F.unshift([`${st}-kit-parts-and-assembly.txt`,kitText(g)]);
   if(!hp&&P.sidewall==="ABS"&&on("ex_core"))F.push([`${st}-abs-glue-up-template.pdf`,absTemplatePdf()]);
   if(P.ex_mould&&!hp)F.push(...mouldFiles(st,fm));
@@ -2009,8 +2035,9 @@ async function save(filename,data){
   try{await downloads.save({filename,data});note.textContent="Saved "+filename+".";}
   catch(e){note.textContent=e&&e.code==="declined"?"Save cancelled.":"Couldn't save the file ("+((e&&e.code)||"error")+").";}
 }
-ACTIONS.pkg=async()=>{const F=packageFiles();if(!F.length){$("note").textContent="Tick at least one part to include.";return;}
+ACTIONS.pkg=async()=>{if(isHP(P))return ACTIONS.orderF();const F=packageFiles();if(!F.length){$("note").textContent="Tick at least one part to include.";return;}
   if(P.ex_top)for(const side of["Top","Base"])if(printable(side)){try{F.push([fileStem()+"-"+side.toLowerCase()+"-print.pdf",await printPdf(side)]);}catch(e){}}
+  F.push([fileStem()+"-design.json",JSON.stringify({app:"HØBcad",created:new Date().toISOString(),board:P.name||"unnamed",design:(({qty,baseFin,...d})=>d)(P)},null,2)]);
   save(fileStem()+"-cut-package.zip",zip(F));};
 /* Factory: the shared cassette plate and order files */
 function pickFile(accept,cb){const i=document.createElement("input");i.type="file";i.accept=accept;i.addEventListener("change",()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>cb(String(r.result));r.readAsText(f);});i.click();}
@@ -2029,7 +2056,7 @@ ACTIONS.openfile=()=>pickFile(".json,application/json",t=>{let d=null;try{d=JSON
   const name=String(d.board&&d.board!=="unnamed"?d.board:"").slice(0,60);loadDesign(src,name);ART.Top=null;ART.Base=null;artKeep();buildPalette();draw();$("note").textContent=`Opened ${name||"the board"} from the ${OPEN?"design":"order"} file. Artwork is not in that file.`;});
 ACTIONS.cas=()=>save(fileStem()+"-cassette.zip",zip(cassetteFiles(fileStem(),P.fmt==="SVG"?"svg":"dxf")));
 ACTIONS.mould=()=>save(fileStem()+"-mould.zip",zip(mouldFiles(fileStem(),P.fmt==="SVG"?"svg":"dxf")));
-if(!CUSTOMER)ACTIONS.order=async()=>save(fileStem()+(OPEN?"-build-pack.zip":"-order-pack.zip"),await orderPack());
+if(!CUSTOMER)ACTIONS.order=async()=>save(fileStem()+(OPEN?"-cut-package.zip":"-order-pack.zip"),await orderPack());
 /* Open edition: the vacuum table plans, its cutting file and the sublimation notes are plain files that sit beside the page. */
 const sideFile=n=>{const a=document.createElement("a");a.href=n;a.download=n;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();$("note").textContent="Downloading "+n+".";};
 ACTIONS.vtPlans=()=>sideFile("vacuum-table-plans.pdf");ACTIONS.vtCut=()=>sideFile("vacuum-table-cutting-file.dxf");ACTIONS.vtSub=()=>sideFile("sublimation-on-the-vacuum-table.pdf");ACTIONS.plPin=()=>sideFile("cassette-pin-detail.pdf");                       // everything a factory needs to quote and build
@@ -2038,7 +2065,7 @@ ACTIONS.vtPlans=()=>sideFile("vacuum-table-plans.pdf");ACTIONS.vtCut=()=>sideFil
 const ORDER={host:"",shop:"",upload:""};
 const orderLive=()=>!OPEN&&!!(ORDER.shop&&ORDER.upload&&location.hostname===ORDER.host);
 async function orderPack(no){const F=packageFiles();
-  for(const side of["Top","Base"])if(printable(side)){try{F.push([fileStem()+"-"+side.toLowerCase()+"-print.pdf",await printPdf(side)]);}catch(e){}}
+  for(const side of["Top","Base"])if(P.ex_top&&printable(side)){try{F.push([fileStem()+"-"+side.toLowerCase()+"-print.pdf",await printPdf(side)]);}catch(e){}}
   const d={app:"HØBcad",build:44,created:new Date().toISOString(),board:P.name||"unnamed",price:priceOf(P),mould:banditShape(P)?"stock mould, already made":stockMould(P)?"stock shape, mould not charged":P.hasMould?"customer has a mould":"new mould",originals:{top:custArt("Top")&&ART.Top.orig?ART.Top.oname||"top":null,base:custArt("Base")&&ART.Base.orig?ART.Base.oname||"base":null},graphics:{top:custArt("Top")?"custom":isStd(ART.Top)?"HØB top, "+(ART.Top.std===6?"red":"orange"):"black",base:isStd(ART.Base)?(ART.Base.name||"HØB base"):ART.Base?"custom":"none",baseNote:"base print PDF is mirrored for printing on the back; the base original is as drawn"},design:(({qty,baseFin,...d})=>d)(P)};if(no)d.order=no;if(OPEN){delete d.price;delete d.mould;d.design.build=BNAME(P.build);}   // open edition: nothing is ordered, so the file is just the design
   F.push([fileStem()+(OPEN?"-design.json":"-order.json"),JSON.stringify(d,null,2)]);return zip(F);}
 ACTIONS.buy=()=>{if(!orderLive()){$("note").textContent="Total "+money(priceOf(P).total)+". Payment isn’t connected yet."+(CUSTOMER?"":" For now, download the build pack.");return;}
@@ -2181,7 +2208,7 @@ $("bname").addEventListener("input",e=>{P.name=e.target.value;try{localStorage.s
 $("bsave").addEventListener("click",()=>{const n=$("bname").value.trim(),note=$("note");
   if(!n){note.textContent="Give the board a name first, then Save.";$("bname").focus();return;}
   const all=savedBoards();P.name=n;all[n]={...P};SAVEDC=null;
-  try{localStorage.setItem("hobcad.saved",JSON.stringify(all));note.textContent="Saved “"+n+"”. Find it under My boards in the shapes menu.";}catch(_){note.textContent="Couldn’t save in this browser.";fillShapes();return;}
+  try{localStorage.setItem("hobcad.saved",JSON.stringify(all));note.textContent="Saved “"+n+"”. Find it under My boards in the shapes menu.";saveToast();}catch(_){note.textContent="Couldn’t save in this browser.";fillShapes();return;}
   const has=!!(ART.Top||ART.Base);
   artPut("board:"+n,artSnap()).then(()=>{if(has)note.textContent="Saved “"+n+"” with its artwork. Find it under My boards in the shapes menu.";})
     .catch(()=>{if(has)note.textContent="Saved “"+n+"”, but this browser wouldn’t store the artwork with it.";});
@@ -2243,7 +2270,7 @@ function apply(id,x,y){
   svg.addEventListener("dblclick",()=>{Z={k:1,x:0,y:0};draw();});
   $("zin").addEventListener("click",()=>zoomAt(1.5,...mid()));$("zout").addEventListener("click",()=>zoomAt(1/1.5,...mid()));$("zfit").addEventListener("click",()=>{Z={k:1,x:0,y:0};draw();});
   $("zgrid").addEventListener("click",()=>{GR[WS]=GR[WS]?0:1;try{localStorage.setItem("hobcad.grid."+WS,String(GR[WS]));}catch(_){}draw();});
-  svg.addEventListener("pointerdown",e=>{const t=e.target.closest&&e.target.closest("[data-h]");
+  svg.addEventListener("pointerdown",e=>{const t=(P.lock&&WS==="design")?null:(e.target.closest&&e.target.closest("[data-h]"));
     if(!t){if(Z.k!==1){pan={sx:e.clientX,sy:e.clientY,zx:Z.x,zy:Z.y,w:view.vw/svg.clientWidth,h:view.vh/svg.clientHeight};try{svg.setPointerCapture(e.pointerId);}catch(_){}}return;}
     e.preventDefault();try{svg.setPointerCapture(e.pointerId);}catch(_){}
     frozen={...view};drag={id:t.dataset.h,sx:e.clientX,sy:e.clientY,axis:null};draw();});
