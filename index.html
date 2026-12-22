@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.85</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.86</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -341,7 +341,7 @@ const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
   nfull:55,nblunt:60,tfull:55,tblunt:60,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
-  /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:7,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
+  /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
   /* layup */ baseMat:"IS 7500 sintered, clear (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:2.15,edgeW:1.8,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
@@ -446,7 +446,7 @@ const isBandit=()=>P.from==="bandit"||P.from==="b160"||banditShape(P),stdFor=()=
 function stdLook(v){const bd=v==="bandit"||v==="b160";ART.Top=stdTop(bd?6:5);topHome();ART.Base=bd?BANDITBASE:STDBASE;P.bS=v==="b160"?104:100;P.bX=0;P.bY=0;P.bR=0;P.swCol=bd?"Red":"Orange";P.topType="Matte";}   // stock look: HØB base, orange sidewalls, matte black top with the HØB logos in orange (Bandits: red)
 const ART={Top:null,Base:null};                                        // artwork images, held in memory only
 try{const s=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s&&typeof s==="object")for(const k in DEF)if(typeof s[k]===typeof DEF[k])P[k]=s[k];}catch(e){}
-try{if(!localStorage.getItem("hobcad.open.whole")){P.blank=1;localStorage.setItem("hobcad.open.whole","1");const s0=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s0&&typeof s0==="object"){s0.blank=1;localStorage.setItem("hobcad.design",JSON.stringify(s0));}}}catch(e){}try{if(!localStorage.getItem("hobcad.open.custom")){localStorage.setItem("hobcad.open.custom","1");if(!P.name&&P.coreMat==="Poplar / Beech (Junk Supply)"){P.coreMat="Poplar";const s1=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s1&&typeof s1==="object"){s1.coreMat="Poplar";localStorage.setItem("hobcad.design",JSON.stringify(s1));}}}}catch(e){}P.exView="Board 3D";P.facView="Board";P.camber=Math.min(10,Math.max(-5,P.camber));normType();normBuild();
+try{if(!localStorage.getItem("hobcad.open.whole")){P.blank=1;localStorage.setItem("hobcad.open.whole","1");const s0=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s0&&typeof s0==="object"){s0.blank=1;localStorage.setItem("hobcad.design",JSON.stringify(s0));}}}catch(e){}try{if(!localStorage.getItem("hobcad.open.custom")){localStorage.setItem("hobcad.open.custom","1");if(!P.name&&P.coreMat==="Poplar / Beech (Junk Supply)"){P.coreMat="Poplar";const s1=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s1&&typeof s1==="object"){s1.coreMat="Poplar";localStorage.setItem("hobcad.design",JSON.stringify(s1));}}}}catch(e){}try{if(!localStorage.getItem("hobcad.open.sw8")){localStorage.setItem("hobcad.open.sw8","1");if(!P.name&&P.swW===7)P.swW=8;}}catch(e){}P.exView="Board 3D";P.facView="Board";P.camber=Math.min(10,Math.max(-5,P.camber));normType();normBuild();
 (e=>e.textContent=(CUSTOMER?"v":OPEN?"open ":"factory ")+e.textContent)(document.querySelector(".build"));   // the label: "v1.42" in the customer edition, "factory 1.42" in the factory edition
 
 /* ───────── Geometry (pure, mm, x=0 at centre of running length, nose at −x) ───────── */
