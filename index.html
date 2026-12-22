@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.83</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.84</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -259,13 +259,15 @@ function lockApply(){
 }
 document.head.appendChild(Object.assign(document.createElement("style"),{textContent:"body.dlock #palette details{opacity:.5}body.dlock g.h{opacity:.25;cursor:default}"}));
 /* 1.81: a short note under the top-right Save, every time a board is saved in the browser */
-function saveToast(){
+function saveToast(text,anchor){
   let t=document.getElementById("saveToast");
   if(!t){t=document.createElement("div");t.id="saveToast";t.setAttribute("role","status");
     t.style.cssText="position:fixed;z-index:50;max-width:300px;padding:10px 12px;border-radius:6px;background:var(--panel,#222);color:var(--fg,#eee);border:1px solid var(--accent,#78a78c);font:12px/1.45 var(--sans,system-ui,sans-serif);box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .6s;opacity:0;pointer-events:none";
     document.body.appendChild(t);}
-  t.textContent="Saved in this browser as a preset only. Clearing your browser will remove it. To keep a copy on your computer, go to Export and save the design file.";
-  const r=document.getElementById("bsave").getBoundingClientRect();t.style.top=(r.bottom+8)+"px";t.style.right=Math.max(8,innerWidth-r.right)+"px";
+  t.textContent=text||"Saved in this browser as a preset only. Clearing your browser will remove it. To keep a copy on your computer, go to Export and save the design file.";
+  const a=anchor&&document.getElementById(anchor);t.style.top=t.style.right=t.style.left=t.style.bottom="";
+  if(a&&a.getClientRects().length){const r=a.getBoundingClientRect();t.style.left=(r.right+12)+"px";t.style.top=Math.max(8,Math.min(r.top,innerHeight-110))+"px";}   // beside a side-panel button
+  else{const r=document.getElementById("bsave").getBoundingClientRect();t.style.top=(r.bottom+8)+"px";t.style.right=Math.max(8,innerWidth-r.right)+"px";}   // under the top-right Save
   t.style.opacity="1";clearTimeout(saveToast.t);saveToast.t=setTimeout(()=>{t.style.opacity="0";},7000);
 }
 </script>
@@ -2042,7 +2044,7 @@ ACTIONS.pkg=async()=>{if(isHP(P))return ACTIONS.orderF();const F=packageFiles();
 /* Factory: the shared cassette plate and order files */
 function pickFile(accept,cb){const i=document.createElement("input");i.type="file";i.accept=accept;i.addEventListener("change",()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>cb(String(r.result));r.readAsText(f);});i.click();}
 ACTIONS.plAdd=()=>{const g=geometry(P),N=plateNow(P,g);if(N.on)return;if(!N.fits||!N.ok){$("note").textContent=!N.fits?"This board is too big for the plate.":"This plate has no room left for this shape.";return;}
-  N.B.boards.push({key:plateKey(P),name:N.name,letter:N.letter,holes:N.holes,added:new Date().toISOString().slice(0,10)});plateKeep(N.B);buildPalette();draw();$("note").textContent=`Added to the plate as board ${N.letter}. Save the plate record so it can't be lost.`;};
+  N.B.boards.push({key:plateKey(P),name:N.name,letter:N.letter,holes:N.holes,added:new Date().toISOString().slice(0,10)});plateKeep(N.B);buildPalette();draw();$("note").textContent=`Added to the plate as board ${N.letter}.`;saveToast("Added to the plate record in this browser only. Clearing your browser will remove it. To keep a copy on your computer, use Save plate record.","b_plSave");};
 ACTIONS.plOffB=()=>{const B=plateBook(),i=B.boards.findIndex(b=>b.key===plateKey(P));if(i<0)return;const l=B.boards[i].letter;B.boards.splice(i,1);plateKeep(B);buildPalette();draw();$("note").textContent=`Board ${l} is off the plate record. Holes already drilled stay in the plate.`;};
 ACTIONS.orderF=()=>ACTIONS.order&&ACTIONS.order();
 ACTIONS.mouldF=()=>save(fileStem()+"-mould.zip",zip(strutFiles(fileStem(),geometry(P))));
