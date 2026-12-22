@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.74</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.75</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -221,19 +221,19 @@ const insSvg=(g,col)=>{const I=INSERT[P.insType]||INSERT["Round flange"],hex=P.i
   return s;};
 const insSpec=p=>{const I=INSERT[p.insType]||INSERT["Round flange"];return `Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, estimates only, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), round pocket ${f2(I.pocket)} mm x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;};
 /* 1.71: bought sheet goods by their real names, the common stock only. Each entry: name, thickness, the widths it is sold in. The app takes the narrowest width that covers the part. */
-const BASEL=[["IS 7500 sintered, clear (for printing)",1.2,[330,340,350]],["IS 7200 sintered, black",1.2,[320,330,340]],["IS 7500 sintered, black",1.2,[320,330,340]],["IS 7115X sintered, black, recycled",1.2,[320,330,340,360]],
-  ["CPS 2835 sintered, clear (for printing)",1.2,[350]],["CPS 3000 sintered, black",1.2,[320,330,340]],["IS 7200 sintered, colours",1.2,[320,330]],["NHS graphite sintered, black",1.2,[330]],["NHS graphite sintered, black, 1.0 mm",1,[330]],
+const BASEL=[["IS 7500 sintered, clear (sublimation)",1.2,[330,340,350]],["IS 7200 sintered, black",1.2,[320,330,340]],["IS 7500 sintered, black",1.2,[320,330,340]],["IS 7115X sintered, black, recycled",1.2,[320,330,340,360]],
+  ["CPS 2835 sintered, clear (print process not confirmed)",1.2,[350]],["CPS 3000 sintered, black",1.2,[320,330,340]],["IS 7200 sintered, colours",1.2,[320,330]],["NHS graphite sintered, black",1.2,[330]],["NHS graphite sintered, black, 1.0 mm",1,[330]],
   ["IS 4400 extruded",1.2,[320,330]],["IS 4800 extruded",1.2,[320,330]],["Grade 4000 sintered, 1.4 mm",1.4,[325,333,340]],["CPS 4504 sintered, black, 1.5 mm",1.5,[350]],["IS 7115X sintered, black, 1.8 mm",1.8,[350]]];
 const BASEW=Object.fromEntries(BASEL.map(b=>[b[0],b[2]]));
 const baseSheetW=(p,cut)=>{const w=BASEW[p.baseMat];return w?w.find(v=>v>=cut+5)||0:0;};
 const baseStock=(p,cut)=>{const w=baseSheetW(p,cut);return w?`, from a ${w} mm wide sheet`:BASEW[p.baseMat]?`, wider than this base is sold (${BASEW[p.baseMat].slice(-1)[0]} mm)`:"";};
-const TOPS={"ICP 8210 clear polyamide, 0.4 mm (for printing, matte)":{t:.4,w:[340,350],sub:1,fin:"matte"},"ICP 8210 clear polyamide, 0.4 mm (for printing, gloss)":{t:.4,w:[340,350],sub:1,fin:"gloss"},
-  "ICP 8210 clear polyamide, 0.5 mm (for printing, matte)":{t:.5,w:[330,350,360],sub:1,fin:"matte"},"ICP 8210 clear polyamide, 0.5 mm (for printing, gloss)":{t:.5,w:[330,350,360],sub:1,fin:"gloss"},"ICP 8210 clear polyamide, 0.5 mm (for printing, brushed)":{t:.5,w:[330,350,360],sub:1,fin:"brushed"},
-  "ICP 8100 white polyamide, 0.5 mm (for printing)":{t:.5,w:[320,340,350],sub:1},"ICP 8100 white polyamide, 0.6 mm (for printing)":{t:.6,w:[350],sub:1},"ICP 4140 white PBT, 0.5 mm (for printing)":{t:.5,w:[340],sub:1},"ICP 4160 white PBT, 0.6 mm (for printing)":{t:.6,w:[350],sub:1},
-  "ICP 2115 clear ABS/TPU, 0.33 mm (not for sublimation)":{t:.33,w:[323],sub:0},"ICP 2115 clear ABS/TPU, 0.4 mm (not for sublimation)":{t:.4,w:[340],sub:0}};
+const TOPS={"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)":{t:.4,w:[340,350],sub:1,fin:"matte"},"ICP 8210 clear polyamide, 0.4 mm (sublimation, gloss)":{t:.4,w:[340,350],sub:1,fin:"gloss"},
+  "ICP 8210 clear polyamide, 0.5 mm (sublimation, matte)":{t:.5,w:[330,350,360],sub:1,fin:"matte"},"ICP 8210 clear polyamide, 0.5 mm (sublimation, gloss)":{t:.5,w:[330,350,360],sub:1,fin:"gloss"},"ICP 8210 clear polyamide, 0.5 mm (sublimation, brushed)":{t:.5,w:[330,350,360],sub:1,fin:"brushed"},
+  "ICP 8100 white polyamide, 0.5 mm (sublimation)":{t:.5,w:[320,340,350],sub:1},"ICP 8100 white polyamide, 0.6 mm (sublimation)":{t:.6,w:[350],sub:1},"ICP 4140 white PBT, 0.5 mm (sublimation)":{t:.5,w:[340],sub:1},"ICP 4160 white PBT, 0.6 mm (sublimation)":{t:.6,w:[350],sub:1},
+  "ICP 2115 clear ABS/TPU, 0.33 mm (screen printing)":{t:.33,w:[323],sub:0},"ICP 2115 clear ABS/TPU, 0.4 mm (screen printing)":{t:.4,w:[340],sub:0}};
 /* a top sheet name saved by an earlier version, without the finish: the entry that starts the same, in the finish the board had */
-const topFix=p=>{if(TOPS[p.topMat])return;const o=/^Clear 0\.[45]$/.test(p.topMat)?"ICP 8210 clear polyamide, 0."+p.topMat.slice(-1)+" mm":String(p.topMat),c=Object.keys(TOPS).filter(k=>k.startsWith(o+" (")),f=p.topType==="Semi-gloss"?"gloss":"matte";if(c.length)p.topMat=c.find(k=>TOPS[k].fin===f)||c[0];};
-const topOf=p=>TOPS[p.topMat]||TOPS["ICP 8210 clear polyamide, 0.4 mm (for printing, matte)"];
+const topFix=p=>{if(TOPS[p.topMat])return;const s=String(p.topMat),o=(/^Clear 0\.[45]$/.test(s)?"ICP 8210 clear polyamide, 0."+s.slice(-1)+" mm":s).replace(/ \(.*\)$/,""),c=Object.keys(TOPS).filter(k=>k.startsWith(o+" (")),f=(s.match(/(matte|gloss|brushed)\)$/)||[])[1]||(p.topType==="Semi-gloss"?"gloss":"matte");if(c.length)p.topMat=c.find(k=>TOPS[k].fin===f)||c[0];};
+const topOf=p=>TOPS[p.topMat]||TOPS["ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)"];
 const topSheetW=(p,bw)=>{const w=topOf(p).w;return w.find(v=>v>=bw+10)||w[w.length-1];};          // 5 mm of sheet past the board each side
 const sheetW=(p,g,side,bw)=>side==="Base"?baseSheetW(p,bbox(parts(p,g).base).h)||(bw>320?350:340):topSheetW(p,bw);
 /* 1.73: choosing a base brings the edge made for that thickness (the nearest of 0.9, 1.2, 1.5, 1.8), unless the edge in use already suits it or is Custom. Choosing an edge never changes the base. An edge suits a base within EDGETOL mm. */
@@ -313,7 +313,7 @@ const DEF={
   nfull:55,nblunt:60,tfull:55,tblunt:60,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
   /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:7,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
-  /* layup */ baseMat:"IS 7500 sintered, clear (for printing)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:2.15,edgeW:1.8,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (for printing, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
+  /* layup */ baseMat:"IS 7500 sintered, clear (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:2.15,edgeW:1.8,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
   /* export */ build:"HØB Custom",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,ex_cas:1,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
@@ -344,10 +344,10 @@ const SECTIONS={
   {t:"Core profile",items:[["ctn","Nose",2,7,.1],["cfe","Front entry",20,400,5],["ctf","Front stance",2,7,.1],["cfx","Front exit",20,400,5],["ctc","Centre",2,7,.1],
     ["cre","Rear entry",20,400,5],["ctr","Rear stance",2,7,.1],["crx","Rear exit",20,400,5],["ctt","Tail",2,7,.1],{chk:["flatLock","Flats centred on stance"]}]}],
  layup:[
+  {t:"Topsheet",items:[{sel:["topMat","Material",Object.keys(TOPS)]}]},
   {t:"Base",items:[{sel:["baseMat","Material",()=>baseOpts()]},["baseT","Thickness",.5,2,.1,"basecustom"]]},
   {t:"Edges",grp:"full",items:[{sel:["edgeType","Step edge",VALID.edgeType.map(v=>[v,STEPEDGE[v]?STEPEDGE[v].m:v])]},["edgeH","Height",.5,3,.1,"edgecustom"],["edgeW","Width",.5,3,.1,"edgecustom"]]},
   {t:"Glass and carbon",roomy:1,items:[{sel:["glassB","Bottom glass",()=>glassOpts()]},{chk:["edgeGlass","6 oz inside-edge glass, bottom"]},{sel:["glassT","Top glass",()=>glassOpts()]},{sel:["carbonOpt","Carbon",Object.keys(CARBON)]}]},
-  {t:"Topsheet",items:[{sel:["topMat","Material",Object.keys(TOPS)]}]},
   {t:"Section",items:[["secX","Section at",-900,900,5]]}],
  graphics:[
   {t:"Artwork",items:[{sel:["gSide","Side",["Top","Base"]]},{btn:["gpick","Choose image…"]},{btn:["gclear","Remove image"]},{btn:["gstd",()=>"Use the "+(P.gSide==="Top"?"HØB top":stdFor().name),"","gstd"]},
@@ -1268,7 +1268,7 @@ function draw(){
   for(const k in FLAT0)FLAT0[k]=P[k];
   normType();
   if(P.topType==="Gloss")P.topType="Semi-gloss";                         // the factory finish is semi-gloss; boards saved as Gloss open as that
-  if(P.edgeType==="Standard"){if(P.name){P.edgeType="Custom";P.edgeH=2;P.edgeW=2.2;}else P.edgeType=DEF.edgeType;}if(P.baseMat==="Sintered, clear (for printing)")P.baseMat=DEF.baseMat;else if(P.baseMat==="Sintered, black")P.baseMat="IS 7200 sintered, black";else if(/^IS 6000/.test(P.baseMat)){P.baseMat="Custom";P.baseT=.8;}if(P.baseMat==="CPS 2835 sintered, clear")P.baseMat+=" (for printing)";topFix(P);if(!(P.insH===0||P.insH===-1||INSH.includes(P.insH)))P.insH=DEF.insH;for(const k in VALID)if(!VALID[k].includes(P[k]))P[k]=DEF[k];
+  if(P.edgeType==="Standard"){if(P.name){P.edgeType="Custom";P.edgeH=2;P.edgeW=2.2;}else P.edgeType=DEF.edgeType;}if(P.baseMat==="Sintered, clear (for printing)"||P.baseMat==="IS 7500 sintered, clear (for printing)")P.baseMat=DEF.baseMat;else if(P.baseMat==="Sintered, black")P.baseMat="IS 7200 sintered, black";else if(/^IS 6000/.test(P.baseMat)){P.baseMat="Custom";P.baseT=.8;}if(/^CPS 2835 sintered, clear/.test(P.baseMat))P.baseMat="CPS 2835 sintered, clear (print process not confirmed)";topFix(P);if(!(P.insH===0||P.insH===-1||INSH.includes(P.insH)))P.insH=DEF.insH;for(const k in VALID)if(!VALID[k].includes(P[k]))P[k]=DEF[k];
   P.space=P.space<30?20:40;P.rspace=P.rspace<30?20:40;
   if(P.edgeType!=="Custom"){const e=STEPEDGE[P.edgeType]||STEPEDGE[DEF.edgeType];P.edgeW=e.w;P.edgeH=e.h;}P.topT=topOf(P).t;P.topType=topOf(P).fin==="gloss"?"Semi-gloss":"Matte";          // standard steel edge and topsheet film sizes; only a custom edge is adjustable
   if(isHP(P)&&P.sidewall==="ABS"){P.sidewall="Urethane";held=true;hpSw=true;}   // boards for the HØB Custom are urethane only; ABS is for home builds
