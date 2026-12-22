@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.75</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.76</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -222,7 +222,7 @@ const insSvg=(g,col)=>{const I=INSERT[P.insType]||INSERT["Round flange"],hex=P.i
 const insSpec=p=>{const I=INSERT[p.insType]||INSERT["Round flange"];return `Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, estimates only, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), round pocket ${f2(I.pocket)} mm x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;};
 /* 1.71: bought sheet goods by their real names, the common stock only. Each entry: name, thickness, the widths it is sold in. The app takes the narrowest width that covers the part. */
 const BASEL=[["IS 7500 sintered, clear (sublimation)",1.2,[330,340,350]],["IS 7200 sintered, black",1.2,[320,330,340]],["IS 7500 sintered, black",1.2,[320,330,340]],["IS 7115X sintered, black, recycled",1.2,[320,330,340,360]],
-  ["CPS 2835 sintered, clear (print process not confirmed)",1.2,[350]],["CPS 3000 sintered, black",1.2,[320,330,340]],["IS 7200 sintered, colours",1.2,[320,330]],["NHS graphite sintered, black",1.2,[330]],["NHS graphite sintered, black, 1.0 mm",1,[330]],
+  ["CPS 2835 sintered, clear (sublimation)",1.2,[350]],["CPS 3000 sintered, black",1.2,[320,330,340]],["IS 7200 sintered, colours",1.2,[320,330]],["NHS graphite sintered, black",1.2,[330]],["NHS graphite sintered, black, 1.0 mm",1,[330]],
   ["IS 4400 extruded",1.2,[320,330]],["IS 4800 extruded",1.2,[320,330]],["Grade 4000 sintered, 1.4 mm",1.4,[325,333,340]],["CPS 4504 sintered, black, 1.5 mm",1.5,[350]],["IS 7115X sintered, black, 1.8 mm",1.8,[350]]];
 const BASEW=Object.fromEntries(BASEL.map(b=>[b[0],b[2]]));
 const baseSheetW=(p,cut)=>{const w=BASEW[p.baseMat];return w?w.find(v=>v>=cut+5)||0:0;};
@@ -1268,7 +1268,7 @@ function draw(){
   for(const k in FLAT0)FLAT0[k]=P[k];
   normType();
   if(P.topType==="Gloss")P.topType="Semi-gloss";                         // the factory finish is semi-gloss; boards saved as Gloss open as that
-  if(P.edgeType==="Standard"){if(P.name){P.edgeType="Custom";P.edgeH=2;P.edgeW=2.2;}else P.edgeType=DEF.edgeType;}if(P.baseMat==="Sintered, clear (for printing)"||P.baseMat==="IS 7500 sintered, clear (for printing)")P.baseMat=DEF.baseMat;else if(P.baseMat==="Sintered, black")P.baseMat="IS 7200 sintered, black";else if(/^IS 6000/.test(P.baseMat)){P.baseMat="Custom";P.baseT=.8;}if(/^CPS 2835 sintered, clear/.test(P.baseMat))P.baseMat="CPS 2835 sintered, clear (print process not confirmed)";topFix(P);if(!(P.insH===0||P.insH===-1||INSH.includes(P.insH)))P.insH=DEF.insH;for(const k in VALID)if(!VALID[k].includes(P[k]))P[k]=DEF[k];
+  if(P.edgeType==="Standard"){if(P.name){P.edgeType="Custom";P.edgeH=2;P.edgeW=2.2;}else P.edgeType=DEF.edgeType;}if(P.baseMat==="Sintered, clear (for printing)"||P.baseMat==="IS 7500 sintered, clear (for printing)")P.baseMat=DEF.baseMat;else if(P.baseMat==="Sintered, black")P.baseMat="IS 7200 sintered, black";else if(/^IS 6000/.test(P.baseMat)){P.baseMat="Custom";P.baseT=.8;}if(/^CPS 2835 sintered, clear/.test(P.baseMat))P.baseMat="CPS 2835 sintered, clear (sublimation)";topFix(P);if(!(P.insH===0||P.insH===-1||INSH.includes(P.insH)))P.insH=DEF.insH;for(const k in VALID)if(!VALID[k].includes(P[k]))P[k]=DEF[k];
   P.space=P.space<30?20:40;P.rspace=P.rspace<30?20:40;
   if(P.edgeType!=="Custom"){const e=STEPEDGE[P.edgeType]||STEPEDGE[DEF.edgeType];P.edgeW=e.w;P.edgeH=e.h;}P.topT=topOf(P).t;P.topType=topOf(P).fin==="gloss"?"Semi-gloss":"Matte";          // standard steel edge and topsheet film sizes; only a custom edge is adjustable
   if(isHP(P)&&P.sidewall==="ABS"){P.sidewall="Urethane";held=true;hpSw=true;}   // boards for the HØB Custom are urethane only; ABS is for home builds
