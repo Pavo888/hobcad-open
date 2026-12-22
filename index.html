@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.76</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.77</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -994,7 +994,7 @@ function drawCore(C){
     s+=`<path d="${path(pt.chanOut)}Z ${path(pt.woodFull)}Z" fill-rule="evenodd" fill="${swc}"/>`;
     s+=(pt.sp.map(sp=>`<path d="${path(sp.rect)}Z" fill="#3b3e44" fill-opacity=".92" stroke="var(--board-edge)" stroke-dasharray="6 5" ${NS}/><line x1="${sp.xj}" y1="${-sp.H}" x2="${sp.xj}" y2="${sp.H}" stroke="var(--board-edge)" ${NS}/>`+sp.pins.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${P.casPin/2}" fill="var(--accent)"/>`).join("")).join(""));
     s+=`<path d="${board}" fill="none" stroke="var(--bg)" stroke-dasharray="8 6" ${NS}/>`;
-    s+=`<text x="${Math.min(x0,bx)}" y="${-Math.max(bw,C.maxHW)-14}" font-size="22">${esc(P.coreMat)} blank ${blankTxt(P)}${WOOD[P.coreMat].custom?`, ${P.lamN} laminates of ${P.lamW}`:""}, ${P.sidewall==="ABS"?`ABS sidewall ${P.swW}`:`channel ${P.swW+P.bit}`} wide${pt.sp.length?", spacers "+pt.sp.map(q=>`${q.nose?"nose":"tail"} ${Math.round(q.len)} × ${q.W}`).join(", "):""}</text>`;
+    s+=`<text x="${Math.min(x0,bx)}" y="${-Math.max(bw,C.maxHW)-14}" font-size="22">${esc(P.coreMat)} blank ${blankTxt(P)}${WOOD[P.coreMat].custom?`, ${P.lamN} laminates of ${P.lamW}`:""}, ${P.sidewall==="ABS"?`ABS sidewall ${P.swW}`:`channel ${P.swW+P.bit}`} wide${P.sidewall==="ABS"?"":`, ${f1(blankOf(P).T-1)} deep`}${pt.sp.length?", spacers "+pt.sp.map(q=>`${q.nose?"nose":"tail"} ${Math.round(q.len)} × ${q.W}`).join(", "):""}</text>`;
   }else{
     s+=`<path d="${board}" fill="${swc}" stroke="var(--board-edge)" stroke-width="1.2" ${NS}/>`;
     s+=(pt.sp.map(sp=>`<path d="${path(sp.rect)}Z" fill="#3b3e44" fill-opacity=".35" stroke="var(--board-edge)" stroke-dasharray="6 5" ${NS}/><line x1="${sp.xj}" y1="${-sp.H}" x2="${sp.xj}" y2="${sp.H}" stroke="var(--board-edge)" ${NS}/>`+sp.pins.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${P.casPin/2}" fill="var(--accent)"/>`).join("")).join(""));
@@ -1111,12 +1111,12 @@ function drawMould(C){                                                 // plan o
   show.forEach((rb,i)=>{const ox=xs+i*(W+90);s+=`<path d="${path(rb.pts.map(([x,y])=>[ox+x,M.Y2-y]))}Z" fill="var(--wood)" stroke="var(--wood-edge)" ${NS}/><text x="${ox}" y="${M.Y2+30}" font-size="18">${rb.name}, ${Math.round(rb.h)} high</text>`;});
   /* the bottom skin laid flat at half size, then the peg and tab details at ×4 */
   const sk=M.skins[0],k2=.5,sy=M.Ys+24;
-  if(sk){s+=`<text x="${xs}" y="${M.Ys+8}" font-size="20" style="fill:var(--fg)">${sk.mark}: bottom skin ${sk.l} × ${sk.w} × ${f1(P.moSkin)} mm, hardboard or thin ply, laid flat, half size</text>`;
+  if(sk){s+=`<text x="${xs}" y="${M.Ys+8}" font-size="20" style="fill:var(--fg)">${sk.mark}: bottom skin, ${sk.l} × ${sk.w} × ${f1(P.moSkin)} mm hardboard or thin ply. It lies on the bottom mould ribs, under the cassette plate. Drawn laid flat, half size</text>`;
     s+=`<rect x="${xs}" y="${sy}" width="${sk.l*k2}" height="${sk.w*k2}" fill="#6d5a45" fill-opacity=".55" stroke="var(--board-edge)" ${NS}/><line x1="${xs}" y1="${sy+sk.w*k2/2}" x2="${xs+sk.l*k2}" y2="${sy+sk.w*k2/2}" stroke="#7d828a" stroke-dasharray="14 10" ${NS}/>`;
     for(const[x,y]of sk.slots)s+=`<path d="${path(rectPts(xs+x*k2,sy+(y+W/2)*k2,M.slotL*k2,M.slotW*k2))}Z" fill="#17181a" stroke="var(--accent)" ${NS}/>`;
     for(const[x,y]of sk.pegs)s+=`<circle cx="${xs+x*k2}" cy="${sy+(y+W/2)*k2}" r="${K.pegD/2*k2}" fill="var(--accent)"/>`;
     s+=`<text x="${xs+10}" y="${sy+sk.w*k2-8}" font-size="16">nose</text>`;
-    [sk.slots.length?`${sk.slots.length} slots ${f1(M.slotL)} × ${f1(M.slotW)} mm drop over the rib tabs.`:"",(sk.pegs.length?`${sk.pegs.length} holes Ø${K.pegD} mm take the cassette pegs. `:"")+(M.press?(M.SH?`T-SKIN has ${M.skins[1].slots.length} slots: its own rib tabs, plus six that clear the locating tabs.`:"T-SKIN is the same without the peg holes."):"")].filter(Boolean).forEach((t,i)=>s+=`<text x="${xs}" y="${sy+sk.w*k2+24+i*21}" font-size="16">${t}</text>`);}
+    [sk.slots.length?`${sk.slots.length} slots ${f1(M.slotL)} × ${f1(M.slotW)} mm drop over the rib tabs.`:"",(sk.pegs.length?`${sk.pegs.length} holes Ø${K.pegD} mm take the cassette pegs. `:"")+"",...(M.press?[`T-SKIN: top skin, same size and material, on the top mould ribs.`,M.SH?`Not drawn: same outline, ${M.skins[1].slots.length} slots: its own rib tabs plus six that clear the tabs.`:"Not drawn: the same outline, without the peg holes."]:["No T-SKIN: the vacuum bag build has no top mould."])].filter(Boolean).forEach((t,i)=>s+=`<text x="${xs}" y="${sy+sk.w*k2+24+i*21}" font-size="16">${t}</text>`);}
   const k=4,rh=26,yb0=sy+190,zy=z=>yb0-z*k,zs=rh+P.moSkin;let dx=xs+(sk?sk.l*k2+80:0);
   const cap=(x0,a,b,c)=>`<text x="${x0}" y="${yb0+30}" font-size="18" style="fill:var(--fg)">${a}</text><text x="${x0}" y="${yb0+52}" font-size="14">${b}</text><text x="${x0}" y="${yb0+70}" font-size="14">${c}</text>`;
   if(M.pegs.length){const c=dx+140,hw=M.pegW/2*k,pr=K.pegD/2*k;
@@ -1679,7 +1679,7 @@ function specSheet(g){
    `SHAPE`,`Length ${Math.round(g.pressed)} mm pressed, tip to tail in a straight line`,`Material length ${Math.round(g.length)} mm, measured along the board (nose ${P.nl}, running ${P.rl}, tail ${P.tl}). Parts are cut to this.`,`Widths nose ${P.nw}, waist ${f1(g.waist)}, tail ${P.tw} mm`,`Sidecut ${P.type}, ${rad}`,
    `Stance ${P.stance} mm, setback ${P.setback} mm`,`Inserts ${g.holes.length/2} per foot, 40 mm across, front rows at ${P.space<30?20:40} mm`,insSpec(P),
    `Camber ${P.camber} mm, peak ${f1(g.cs)} mm behind the centre of the running length (${P.camW?"on the waist":"free"}, shift ${P.cset} mm), early rise nose ${P.crn} / tail ${P.crt} mm`,`Kick: true arcs, radius nose ${P.tipr} / tail ${P.tailr} mm, over the nose and tail lengths. Tip height nose ${f1(g.noseH)} / tail ${f1(g.tailH)} mm`,``,
-   `CORE`,`${P.coreMat} core blank ${blankTxt(P).replace(/×/g,"x")} mm${P.hard?" with hickory stringers under the inserts":""}, sidewall ${P.sidewall}${P.sidewall==="Urethane"?" ("+P.swCol+") "+P.swW+" mm, channel adds "+P.bit+" mm bit":" strip "+P.swW+" mm, glued to the core"}`,
+   `CORE`,`${P.coreMat} core blank ${blankTxt(P).replace(/×/g,"x")} mm${P.hard?" with hickory stringers under the inserts":""}, sidewall ${P.sidewall}${P.sidewall==="Urethane"?" ("+P.swCol+") "+P.swW+" mm, channel adds "+P.bit+" mm bit, routed "+f1(blankOf(P).T-1)+" mm deep, leaving 1 mm of blank under it":" strip "+P.swW+" mm, glued to the core"}`,
    `Thickness nose ${f1(P.ctn)}, front stance ${f1(P.ctf)}, centre ${f1(P.ctc)}, rear stance ${f1(P.ctr)}, tail ${f1(P.ctt)} mm`,
    `Stations from centre: front entry ${Math.round(cp.FE)}, front exit ${Math.round(cp.FX)}, rear entry ${Math.round(cp.RE)}, rear exit ${Math.round(cp.RX)} mm`,
    ...(P.sidewall==="ABS"?[`Nose and tail spacers: ${parts(P,g).sp.map(q=>`${q.nose?"nose":"tail"} ${Math.round(q.len)} x ${q.W} mm`).join(", ")}, cut square and trimmed with the board after pressing`]:[`No tip spacers: the core runs full length`]),``,
