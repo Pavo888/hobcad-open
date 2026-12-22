@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.67</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.68</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -204,6 +204,9 @@ function topPlateFile(){return["top-plate.dxf",dxfDoc([{layer:"TOP_PLATE_CUT",pt
   dlg.addEventListener("click",e=>{if(e.target===dlg)shut();});                       // a click on the dimmed page outside the box closes it too
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&dlg.hasAttribute("open"))shut();});
 })();
+/* 1.68: step edges, named by the base thickness they suit. w = steel width seen on the base (the base is cut this far inside the outline), h = edge thickness (height of the steel), base = the base it is made for. */
+const STEPEDGE={"Step 0.9":{w:1.3,h:1.6,base:.9,label:"0.9 mm base"},"Step 1.2":{w:1.8,h:2.15,base:1.2,label:"1.2 mm base"},"Step 1.2 Lite":{w:1.7,h:2,base:1.2,label:"1.2 mm base, Lite"},"Step 1.5":{w:2.1,h:1.8,base:1.5,label:"1.5 mm base"},"Step 1.8":{w:2.5,h:2.2,base:1.8,label:"1.8 mm base"}};
+const f2=v=>String(+(+v).toFixed(2));
 </script>
 <script>
 "use strict";
@@ -269,14 +272,14 @@ function normBuild(){                                                   // older
   if(!coreOpts(P).includes(P.coreMat)){P.coreMat="Custom";P.lamW=20;const n=Math.ceil((Math.max(P.nw,P.tw)+4+2*P.bit+10)/20);P.lamN=n%2?n:n+1;}
   if(P.casS<20)P.casS=20;if(SHARED(P))P.casTop=2;
 }
-const VALID={facView:["Board","Parts","Plate","Mould","Mould 3D"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:["Standard","Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"]};
+const VALID={facView:["Board","Parts","Plate","Mould","Mould 3D"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"]};
 const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
   nfull:55,nblunt:60,tfull:55,tblunt:60,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
   /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:7,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
-  /* layup */ baseMat:"IS 7500 sintered, clear (for printing)",baseT:1.2,baseFin:"Stone grind",edgeType:"Standard",edgeH:2,edgeW:2.2,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,secX:-275,
+  /* layup */ baseMat:"IS 7500 sintered, clear (for printing)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:2.15,edgeW:1.8,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,secX:-275,
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
   /* export */ build:"HØB Custom",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,ex_cas:1,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
@@ -308,7 +311,7 @@ const SECTIONS={
     ["cre","Rear entry",20,400,5],["ctr","Rear stance",2,7,.1],["crx","Rear exit",20,400,5],["ctt","Tail",2,7,.1],{chk:["flatLock","Flats centred on stance"]}]}],
  layup:[
   {t:"Base",items:[{sel:["baseMat","Material",()=>baseOpts()]},["baseT","Thickness",.5,2,.1,"basecustom"]]},
-  {t:"Edges",grp:"full",items:[{sel:["edgeType","Type",VALID.edgeType]},["edgeH","Height",.5,3,.1,"edgecustom"],["edgeW","Width",.5,3,.1,"edgecustom"]]},
+  {t:"Edges",grp:"full",items:[{sel:["edgeType","Step edge",VALID.edgeType.map(v=>[v,STEPEDGE[v]?STEPEDGE[v].label:v])]},["edgeH","Height",.5,3,.1,"edgecustom"],["edgeW","Width",.5,3,.1,"edgecustom"]]},
   {t:"Glass and carbon",roomy:1,items:[{sel:["glassB","Bottom glass",()=>glassOpts()]},{chk:["edgeGlass","6 oz inside-edge glass, bottom"]},{sel:["glassT","Top glass",()=>glassOpts()]},{sel:["carbonOpt","Carbon",Object.keys(CARBON)]}]},
   {t:"Topsheet",items:[{sel:["topType","Finish",VALID.topType]}]},
   {t:"Section",items:[["secX","Section at",-900,900,5]]}],
@@ -988,7 +991,7 @@ function drawLayup(C){
   /* cross-section, drawn centred, width ×2.5 and thickness ×14 */
   const yb=maxHW+280,w=st.half*XS,eW=P.edgeW*XS,sw=Math.min(P.swW,st.half)*XS;let y=yb,ly=maxHW+78;
   const lx=w+70,swc=P.sidewall==="Urethane"?(URE[P.swCol]||URE.Orange):"#17181b";
-  const leg=(name,val,col)=>{const t=`<rect x="${lx}" y="${ly-16}" width="22" height="16" fill="${col}" stroke="var(--line)" ${NS}/><text x="${lx+34}" y="${ly-2}" font-size="20">${esc(name)}  ${f1(val)}</text>`;ly+=30;return t;};
+  const leg=(name,val,col)=>{const t=`<rect x="${lx}" y="${ly-16}" width="22" height="16" fill="${col}" stroke="var(--line)" ${NS}/><text x="${lx+34}" y="${ly-2}" font-size="20">${esc(name)}  ${f2(val)}</text>`;ly+=30;return t;};
   let legend="";const rows=[];
   st.L.forEach(([name,t,col],i)=>{const hh=t*ZS;y-=hh;
     if(i===0)s+=`<rect x="${-w+eW}" y="${y}" width="${2*(w-eW)}" height="${hh}" fill="${col}"/>`;
@@ -1001,7 +1004,7 @@ function drawLayup(C){
   s+=`<rect x="${-w}" y="${y}" width="${2*w}" height="${yb-y}" fill="none" stroke="var(--board-edge)" ${NS}/>`;
   rows.forEach(r=>legend+=leg(r[0],r[1],r[2]));
   if(P.carbonOpt!=="None")legend+=leg("Carbon, "+P.carbonOpt,0.3,"#0b0b0c");
-  legend+=leg("Edges, "+P.edgeType+" "+f1(P.edgeW)+" wide",P.edgeH,"var(--steel)")+leg("Sidewall, "+P.sidewall+(P.sidewall==="Urethane"?" "+P.swCol:""),P.swW,swc);
+  legend+=leg("Edges, "+(STEPEDGE[P.edgeType]?"step, "+STEPEDGE[P.edgeType].label:P.edgeType)+", "+f2(P.edgeW)+" wide",P.edgeH,"var(--steel)")+leg("Sidewall, "+P.sidewall+(P.sidewall==="Urethane"?" "+P.swCol:""),P.swW,swc);
   s+=legend+`<text x="${lx}" y="${ly+6}" font-size="22" style="fill:var(--fg)">total ${f1(st.total)} mm at ${Math.round(st.sx)}</text>`;
   s+=`<text x="${x0}" y="${yb+40}" font-size="22">cross-section, width ×${XS}, thickness ×${ZS}</text>`;
   {const fx=flex(P,g),mw=220,mx=Math.min(x0,-w-410),my=maxHW+92,pos=v=>mx+110+(v-1)/9*mw;      // flex meter: one bar each for nose, between the feet and tail
@@ -1141,7 +1144,7 @@ function kit(p,g){
   sec("Board");
   const over=(b=>`${Math.round(b.w)+40} × ${Math.round(b.h)+40}`)(bbox(o));
   add("","Base",1,p.baseMat.replace(/ \(.*\)/,""),f1(baseTh(p)),dim(pt.base),"base");
-  add("","Steel edge",1,"Snowboard edge, "+p.edgeType.toLowerCase(),`${f1(p.edgeH)} × ${f1(p.edgeW)}`,`${f1(per/1000)} m long`,"bent round the base");
+  add("","Steel edge",1,"Snowboard edge, "+(STEPEDGE[p.edgeType]?"step, for a "+STEPEDGE[p.edgeType].label:p.edgeType.toLowerCase()),`${f2(p.edgeH)} × ${f2(p.edgeW)}`,`${f1(per/1000)} m long`,"bent round the base");
   add("","Core blank",1,p.coreMat+(p.hard?", hickory stringers":""),`${bl.T}, cut to ${f1(Math.max(p.ctf,p.ctc,p.ctr))}`,`${bl.L} × ${bl.W}`+(bl.custom?`, ${p.lamN} × ${p.lamW} laminates`:""),abs?"core":"core, sidewall-channel");
   if(abs){add("","Sidewall strips",2,"ABS sidewall strip",f1(Math.max(p.ctf,p.ctc,p.ctr)),`${p.swW} wide, ${f1(per/2000)} m long`,"sidewall");}
   else add("","Sidewall urethane",1,"Urethane, "+p.swCol.toLowerCase(),"","poured in the channel","sidewall-channel");
@@ -1231,9 +1234,9 @@ function draw(){
   for(const k in FLAT0)FLAT0[k]=P[k];
   normType();
   if(P.topType==="Gloss")P.topType="Semi-gloss";                         // the factory finish is semi-gloss; boards saved as Gloss open as that
-  for(const k in VALID)if(!VALID[k].includes(P[k]))P[k]=DEF[k];
+  if(P.edgeType==="Standard"){if(P.name){P.edgeType="Custom";P.edgeH=2;P.edgeW=2.2;}else P.edgeType=DEF.edgeType;}for(const k in VALID)if(!VALID[k].includes(P[k]))P[k]=DEF[k];
   P.space=P.space<30?20:40;P.rspace=P.rspace<30?20:40;
-  if(P.edgeType!=="Custom"){P.edgeH=2;P.edgeW=2.2;}P.topT=.4;          // standard steel edge and topsheet film sizes; only a custom edge is adjustable
+  if(P.edgeType!=="Custom"){const e=STEPEDGE[P.edgeType]||STEPEDGE[DEF.edgeType];P.edgeW=e.w;P.edgeH=e.h;}P.topT=.4;          // standard steel edge and topsheet film sizes; only a custom edge is adjustable
   if(isHP(P)&&P.sidewall==="ABS"){P.sidewall="Urethane";held=true;hpSw=true;}   // boards for the HØB Custom are urethane only; ABS is for home builds
   if(P.sidewall!=="ABS"&&(P.nsp||P.tsp)){P.nsp=0;P.tsp=0;held=true;}
   if(P.sidewall==="ABS")for(const[k,m]of[["nsp",P.nl],["tsp",P.tl]]){const v=Math.max(30,Math.min(P[k],Math.floor(m/5)*5));if(v!==P[k]){P[k]=v;held=true;}}   // ABS always has a spacer piece at each end, no longer than the tip itself (it stops at the widest point)       // tip spacers go with ABS sidewalls only; a urethane core runs full length
@@ -1302,6 +1305,7 @@ function draw(){
   if(g.pressed>LIMITS.maxLength-5)w.push(`Board is at the ${LIMITS.maxLength/10} cm length limit, so it won’t go longer.`);
   if(g.waist<230)w.push(`Waist is ${Math.round(g.waist)} mm, narrow for most boots. Raise the sidecut radius or the widths.`);
   if(g.holes.some(([x])=>Math.abs(x)>h-20))w.push("Some inserts sit outside the running length. Reduce stance width, setback or rows.");
+  if(WS==="layup"&&STEPEDGE[P.edgeType]&&Math.abs(STEPEDGE[P.edgeType].base-baseTh(P))>.05)w.push(`This step edge suits a ${f2(STEPEDGE[P.edgeType].base)} mm base. The base chosen is ${f2(baseTh(P))} mm.`);
   if(WS==="core"){const bl=blankOf(P),wl=Math.round(x1-P.tsp-x0-P.nsp),abs=P.sidewall==="ABS",need=Math.round(widest+(abs?0:2*P.bit));
     if(wl>bl.L)w.push(`The wood is ${wl} mm long and the ${P.coreMat} blank is ${bl.L} mm. ${abs?`Spacers ${Math.ceil((wl-bl.L)/10)*5} mm longer at each end would make it fit.`:`A Custom core would cover it.`}`);
     if(widest>bl.W)w.push(`The board is ${Math.round(widest)} mm at its widest and the ${P.coreMat} blank is ${bl.W} mm wide.`);
@@ -1641,8 +1645,8 @@ function specSheet(g){
    `Thickness nose ${f1(P.ctn)}, front stance ${f1(P.ctf)}, centre ${f1(P.ctc)}, rear stance ${f1(P.ctr)}, tail ${f1(P.ctt)} mm`,
    `Stations from centre: front entry ${Math.round(cp.FE)}, front exit ${Math.round(cp.FX)}, rear entry ${Math.round(cp.RE)}, rear exit ${Math.round(cp.RX)} mm`,
    ...(P.sidewall==="ABS"?[`Nose and tail spacers: ${parts(P,g).sp.map(q=>`${q.nose?"nose":"tail"} ${Math.round(q.len)} x ${q.W} mm`).join(", ")}, cut square and trimmed with the board after pressing`]:[`No tip spacers: the core runs full length`]),``,
-   `LAYUP`,`Base ${P.baseMat}${P.baseMat==="Custom"?", "+f1(P.baseT)+" mm":""}. Cut size ${Math.round(bb.w)} x ${Math.round(bb.h)} mm (outline less ${f1(P.edgeW)} mm edge)`,
-   `Edges ${P.edgeType}, ${f1(P.edgeH)} high x ${f1(P.edgeW)} wide`,`Glass bottom ${P.glassB}${P.edgeGlass?" plus 6 oz inside-edge glass":""}, top ${P.glassT}, carbon: ${P.carbonOpt}`,`Topsheet ${P.topType}, ${f1(P.topT)} mm, bleed ${P.bleed} mm`,
+   `LAYUP`,`Base ${P.baseMat}${P.baseMat==="Custom"?", "+f1(P.baseT)+" mm":""}. Cut size ${Math.round(bb.w)} x ${Math.round(bb.h)} mm (outline less ${f2(P.edgeW)} mm edge)`,
+   `Edges ${STEPEDGE[P.edgeType]?"step edge for a "+STEPEDGE[P.edgeType].label:P.edgeType}, ${f2(P.edgeH)} high x ${f2(P.edgeW)} wide`,`Glass bottom ${P.glassB}${P.edgeGlass?" plus 6 oz inside-edge glass":""}, top ${P.glassT}, carbon: ${P.carbonOpt}`,`Topsheet ${P.topType}, ${f1(P.topT)} mm, bleed ${P.bleed} mm`,
    `Stack at ${Math.round(st.sx)} mm: ${f1(st.total)} mm (glass thickness is a nominal figure)`,
     (fx=>`Flex guide, 1 soft to 10 stiff: nose ${f1(fx.nose)}, feet ${f1(fx.mid)}, tail ${f1(fx.tail)}, torsional ${f1(fx.twist)}`)(flex(P,g)),``,
    ...(!isHP(P)&&P.ex_cas&&!SHARED(P)?(C=>[`CASSETTE`,`The board is laid up on a flat ${f1(plateT(P))} mm aluminium plate, ${Math.round(C.L)} x ${C.W} mm, that bends to the mould.`,
