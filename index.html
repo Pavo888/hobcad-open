@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.81</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.83</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -264,7 +264,7 @@ function saveToast(){
   if(!t){t=document.createElement("div");t.id="saveToast";t.setAttribute("role","status");
     t.style.cssText="position:fixed;z-index:50;max-width:300px;padding:10px 12px;border-radius:6px;background:var(--panel,#222);color:var(--fg,#eee);border:1px solid var(--accent,#78a78c);font:12px/1.45 var(--sans,system-ui,sans-serif);box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .6s;opacity:0;pointer-events:none";
     document.body.appendChild(t);}
-  t.textContent="Saved in this browser only. Clearing your browser data will remove it. To keep a copy on your computer, go to Export and save the design file.";
+  t.textContent="Saved in this browser as a preset only. Clearing your browser will remove it. To keep a copy on your computer, go to Export and save the design file.";
   const r=document.getElementById("bsave").getBoundingClientRect();t.style.top=(r.bottom+8)+"px";t.style.right=Math.max(8,innerWidth-r.right)+"px";
   t.style.opacity="1";clearTimeout(saveToast.t);saveToast.t=setTimeout(()=>{t.style.opacity="0";},7000);
 }
