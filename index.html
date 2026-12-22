@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.64</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.65</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -330,7 +330,7 @@ const SECTIONS={
   {t:OPEN?"Vacuum table":"Factory",grp:"fac",items:[{sel:["facView","Show",[["Board","Board in 3D"],["Parts","Cut parts"],["Plate","Cassette plate"],["Mould","Mould"],["Mould 3D","Mould in 3D"]]]},{btn:["orderF","Download build pack (zip)","go"]},{btn:["mouldF","Download mould files (zip)"]},{btn:["openfile",OPEN?"Open a design file (json)":"Open an order file (json)"]},
     {txt:"The build pack has every drawing for the board: base, core, sidewall channel, the cassette plate holes and the mould struts, with the profiles and a spec sheet."},{txt:OPENNOTE,grp:"open"}]},
   {t:"Table plans",grp:"vt",items:[{btn:["vtPlans","Download table plans (PDF)"]},{btn:["vtCut","Download table cutting file (DXF)"]},{btn:["vtSub","Download sublimation notes (PDF)"]},{txt:"Plans for the vacuum table that the struts and plates drop into, the cutting file for its slotted top, and notes on using the table to sublimate top sheets and bases."}]},
-  {t:"Cassette plate",grp:"plsec",items:[{btn:["plAdd","Add this board to the plate","go","plOff"]},{btn:["plDxf","Download plate drawing (DXF)"]},{btn:["plOffB","Take this board off the plate","","plOn"]},{btn:["plSave","Save plate record"]},{btn:["plLoad","Load plate record"]},
+  {t:"Cassette plate",grp:"plsec",items:[{btn:["plAdd","Add this board to the plate","go","plOff"]},{btn:["plDxf","Download plate drawing (DXF)"]},{btn:["plPin","Download pin detail (PDF)"]},{btn:["plOffB","Take this board off the plate","","plOn"]},{btn:["plSave","Save plate record"]},{btn:["plLoad","Load plate record"]},
     {txt:"One 2 mm aluminium plate, 1900 × 420, carries every board. Each board adds 12 plain 4 mm holes, kept 10 mm or more from every hole already there. Add the board to the plate before cutting its core: the four post holes in the core come from the plate."}]},
   {t:"Factory order",grp:"shop",items:[{price:1},{chk:["hasMould","I already have a mould for this design with HØB Snowboards","noStock"]},{chk:["sameTop","Top graphic is the same as last time","reTop"]},{chk:["sameBase","Base graphic is the same as last time","reBase"]},{btn:["buy","Order board","go"]},{btn:["order","Download build pack (zip)","","homeb"]},{txt:"The build pack has everything the factory needs to build the board: the part drawings, the profiles, a spec sheet, print files for any artwork and the design file.",grp:"homeb"}]}]
 };
@@ -1972,7 +1972,7 @@ ACTIONS.mould=()=>save(fileStem()+"-mould.zip",zip(mouldFiles(fileStem(),P.fmt==
 if(!CUSTOMER)ACTIONS.order=async()=>save(fileStem()+(OPEN?"-build-pack.zip":"-order-pack.zip"),await orderPack());
 /* Open edition: the vacuum table plans, its cutting file and the sublimation notes are plain files that sit beside the page. */
 const sideFile=n=>{const a=document.createElement("a");a.href=n;a.download=n;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();$("note").textContent="Downloading "+n+".";};
-ACTIONS.vtPlans=()=>sideFile("vacuum-table-plans.pdf");ACTIONS.vtCut=()=>sideFile("vacuum-table-cutting-file.dxf");ACTIONS.vtSub=()=>sideFile("sublimation-on-the-vacuum-table.pdf");                       // everything a factory needs to quote and build
+ACTIONS.vtPlans=()=>sideFile("vacuum-table-plans.pdf");ACTIONS.vtCut=()=>sideFile("vacuum-table-cutting-file.dxf");ACTIONS.vtSub=()=>sideFile("sublimation-on-the-vacuum-table.pdf");ACTIONS.plPin=()=>sideFile("cassette-pin-detail.pdf");                       // everything a factory needs to quote and build
 /* ───────── Ordering: pay in the shop first, then the order pack uploads by itself ─────────
    Off until all three are filled in. host = the only site the flow runs on, shop = the shop product page, upload = the upload script address. */
 const ORDER={host:"",shop:"",upload:""};
