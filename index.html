@@ -132,7 +132,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.72</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.74</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -236,8 +236,11 @@ const topFix=p=>{if(TOPS[p.topMat])return;const o=/^Clear 0\.[45]$/.test(p.topMa
 const topOf=p=>TOPS[p.topMat]||TOPS["ICP 8210 clear polyamide, 0.4 mm (for printing, matte)"];
 const topSheetW=(p,bw)=>{const w=topOf(p).w;return w.find(v=>v>=bw+10)||w[w.length-1];};          // 5 mm of sheet past the board each side
 const sheetW=(p,g,side,bw)=>side==="Base"?baseSheetW(p,bbox(parts(p,g).base).h)||(bw>320?350:340):topSheetW(p,bw);
-/* Choosing an edge brings a base of the thickness that edge is made for, when the base in use is a different thickness. The base can still be changed afterwards. */
-const edgeBase=v=>{const E=STEPEDGE[v];if(!E||Math.abs(E.base-baseTh(P))<.05)return;const m=Object.keys(BASES).find(k=>BASES[k]&&Math.abs(BASES[k]-E.base)<.05);if(m)P.baseMat=m;else{P.baseMat="Custom";P.baseT=E.base;}setTimeout(()=>{buildPalette();draw();},0);};
+/* 1.73: choosing a base brings the edge made for that thickness (the nearest of 0.9, 1.2, 1.5, 1.8), unless the edge in use already suits it or is Custom. Choosing an edge never changes the base. An edge suits a base within EDGETOL mm. */
+const EDGETOL=.15,baseEdge=v=>{const t=BASES[v],E=STEPEDGE[P.edgeType];if(!t||!E||Math.abs(E.base-t)<=EDGETOL)return;let best="Step 1.2";for(const k of["Step 1.2","Step 0.9","Step 1.5","Step 1.8"])if(Math.abs(STEPEDGE[k].base-t)<Math.abs(STEPEDGE[best].base-t)-1e-9)best=k;P.edgeType=best;setTimeout(()=>{normBuild();buildPalette();draw();},0);};
+/* Parts list: a cell that is too long for its column wraps onto more lines */
+const KITN=[14,29,4,37,15,22,38],kitWrap=(t,n)=>{const o=[];let l="";for(const w of String(t).split(" ")){if(l&&(l+" "+w).length>n){o.push(l);l=w;}else l=l?l+" "+w:w;}if(l)o.push(l);return o;};
+const kitMore=R=>R.reduce((a,r)=>a+(r.sec?0:Math.max(1,...[r.mark,r.name,r.qty,r.mat,r.th,r.size,r.dwg].map((t,i)=>t?kitWrap(t,KITN[i]).length:1))-1)*21,0);
 </script>
 <script>
 "use strict";
@@ -284,7 +287,7 @@ const MOTYPE=["Vacuum bag","Press, top and bottom"];
 const CUSTOMER=false;   /*EDITION*/
 const OPEN=true;   /*OPEN*/
 /* 1.54: a third edition, the open one (build/make.py turns OPEN to true). It is the factory edition with the three builds brought back as Press mould, Vacuum bag and Vacuum table (= the strut mould and shared cassette plate), ABS sidewalls, and no ordering. */
-const OPENNOTE="Untested designs. Build at your own risk.",HOMENOTE=OPEN?OPENNOTE:HOMENOTE0;
+const OPENNOTE="Not a guide, build at your own risk.",HOMENOTE=OPEN?OPENNOTE:HOMENOTE0;
 const HOME=OPEN,FAC=!CUSTOMER,FACON=FAC;   // beta 1.41: the home builds (MDF rib mould, home press, vacuum bag kit, old cassette, ABS sidewalls) are switched off, not deleted. HOME=true brings them back. FAC = the factory edition: every core, hickory, and the shared cassette plate
 let WHOLE=1;try{if(localStorage.getItem("hobcad.whole")==="0")WHOLE=0;}catch(e){}   // customer edition: the Core page shows the whole core blank unless its tick box is cleared (kept per browser, not per board)
 const BANDITCORE=CUSTOMER?"Birch / Paulownia / Poplar":"Poplar";   // customer edition: both Bandits come with the dearer core
@@ -761,7 +764,7 @@ function drawPlate(C){
   s+=`<text x="${x0}" y="${-hw-14}" font-size="22">cassette plate ${PL.L} × ${PL.W} × ${PL.T} mm, from above. Board ${esc(N.letter)}: ${esc(N.name)}</text>`;
   s+=`<text x="${x0}" y="${hw+28}" font-size="18">${N.on?"light dots":"green circles"}: this board's 12 pins. green rings: the 4 pins with a core post. small dark holes with a letter: other boards on the plate.</text>`;
   s+=`<text x="${x0+34}" y="${hw-12}" font-size="18">nose</text><text x="${x1-34}" y="${hw-12}" text-anchor="end" font-size="18">tail</text>`;
-  const PLn=plateLines(N);PLn.forEach((t,i)=>s+=`<text x="${x0}" y="${hw+78+i*30}" font-size="20"${i<1?' style="fill:var(--fg)"':""}>${esc(t)}</text>`);
+  const PLn=plateLines(N).filter(t=>!/not tested/.test(t));PLn.forEach((t,i)=>s+=`<text x="${x0}" y="${hw+78+i*30}" font-size="20"${i<1?' style="fill:var(--fg)"':""}>${esc(t)}</text>`);
   {const yT=hw+78+PLn.length*30+70,cy=yT+26+hw;                                  // the top plate belongs to the cassette set-up, so it is drawn here, under the notes
     s+=`<text x="${x0}" y="${yT}" font-size="22">top plate, ${ST.alTop} mm aluminium, ${PL.L} × ${PL.W} mm. One plain sheet with the same six notches, reused for every board</text>`;
     s+=`<g transform="translate(0 ${cy})"><rect x="${x0}" y="${-hw}" width="${PL.L}" height="${PL.W}" rx="10" fill="#c9ced6" stroke="var(--board-edge)" stroke-width="1.5" ${NS}/>`+notchSvg(x0,0,"#555")+`<path d="${path(g.outline)}Z" fill="none" stroke="#7d828a" stroke-dasharray="5 6" ${NS}/></g>`;
@@ -842,7 +845,7 @@ function drawStruts(C){
   const lx=cx+520,rows=[["Membrane, in the lid","","#555"],...leg.slice().reverse().map(([n,t,c])=>[n,f1(t)+" mm",c]),["Camber struts, "+ST.n,ST.t+" mm MDF","#a9783f"],["Table","","#dcc59f"]];
   rows.forEach(([n,t,c],i)=>s+=`<rect x="${lx}" y="${Ys-z*k+i*30-14}" width="22" height="16" fill="${c}" stroke="#111" stroke-width=".6" ${NS}/><text x="${lx+34}" y="${Ys-z*k+i*30}" font-size="18">${esc(n)}${t?", "+t:""}</text>`);
   s+=`<text x="${lx}" y="${Ys-z*k+rows.length*30+6}" font-size="16">top of the list is the top of the stack. Release film: under the cassette plate, on it, and over the board.</text>`;
-  strutLines(S).forEach((t,i)=>s+=`<text x="${x0}" y="${Ys+ST.table*k+50+i*30}" font-size="20"${S.over&&/too shallow/.test(t)?' style="fill:var(--warn)"':""}>${esc(t)}</text>`);
+  strutLines(S).filter(t=>!/Not tested/.test(t)).forEach((t,i)=>s+=`<text x="${x0}" y="${Ys+ST.table*k+50+i*30}" font-size="20"${S.over&&/too shallow/.test(t)?' style="fill:var(--warn)"':""}>${esc(t)}</text>`);
   return s;
 }
 function strutFiles(stem,g){                                             // one strut, the nine nested on MDF sheets, and the profile as a table. Zero at the strut's bottom-left corner: nose end, slot floor
@@ -926,7 +929,7 @@ function drawCassette(C0){
   const tx=xs+W+90,ty=Y-half/2;                                          // the top sheet, half size, standing on the same line as the section
   s+=`<g transform="translate(${tx-xs/2} ${ty}) scale(.5)"><path d="${path(C.plate)}Z" fill="#b9bec6" fill-opacity=".35" stroke="#b9bec6" stroke-width="1.2" ${NS}/><path d="${path(g.outline)}Z" fill="none" stroke="#7d828a" stroke-dasharray="6 5" ${NS}/>`+C.pins.map(q=>`<circle cx="${q.x}" cy="${q.y}" r="${C.clrD/2}" fill="#16181b" stroke="#111" ${NS}/><circle cx="${q.x}" cy="${q.y}" r="22" fill="none" stroke="var(--accent)" stroke-width="1.5" ${NS}/>`).join("")+`</g>`;
   s+=`<text x="${tx}" y="${Y+30}" font-size="18">top sheet ${Math.round(L)} × ${W} × ${f1(P.casTop)} mm, half size. green rings: Ø${C.clrD} mm clearance holes over the locating pins</text>`;
-  cassetteLines(C).forEach((t,i)=>s+=`<text x="${xs}" y="${C.Y3+i*30}" font-size="20"${i<3?' style="fill:var(--fg)"':""}>${esc(t)}</text>`);
+  cassetteLines(C).filter(t=>!/not tested/.test(t)).forEach((t,i)=>s+=`<text x="${xs}" y="${C.Y3+i*30}" font-size="20"${i<3?' style="fill:var(--fg)"':""}>${esc(t)}</text>`);
   return s;
 }
 /* HØB Custom: nothing to set up, so the page just shows the board that is being ordered. */
@@ -1186,7 +1189,7 @@ function kit(p,g){
   add("","Top glass",1,p.glassT,"",over,"cut 20 oversize");
   if(p.carbonOpt!=="None")add("","Carbon",1,p.carbonOpt,"","","between core and glass");
   add("","Topsheet",1,p.topMat.replace(/ \(.*\)/,"")+(topOf(p).fin?", "+topOf(p).fin:""),f2(p.topT),(b=>`${Math.round(b.w)} × ${b.h}`)(sheetOf(g,"Top")),K&&!K.shared?"printed sheet, punch 4 pin holes":"printed sheet, not cut");
-  return{M,K,rows:R,h:130+R.length*28+70};
+  return{M,K,rows:R,h:130+R.length*28+70+kitMore(R)};
 }
 function kitSteps(M){
   const K=M.K,n=M.ly.length,m=M.cx.length,sk=P.moSkin>0,S=[];
@@ -1216,7 +1219,7 @@ function drawKit(C){
   ["Mark","Part","Qty","Material","Thickness","Size, mm","Drawing / source"].forEach((t,i)=>s+=`<text x="${X[i]}" y="${y}" font-size="16">${t}</text>`);
   s+=`<line x1="-900" y1="${y+9}" x2="900" y2="${y+9}" stroke="var(--muted)" ${NS}/>`;y+=10;
   for(const r of rows){if(r.sec){y+=34;s+=`<text x="-900" y="${y}" font-size="17" style="fill:var(--accent)">${esc(r.sec.toUpperCase())}</text>`;continue;}
-    y+=28;[r.mark,r.name,r.qty,r.mat,r.th,r.size,r.dwg].forEach((t,i)=>{if(t)s+=`<text x="${X[i]}" y="${y}" font-size="18"${i===1||i===2?' style="fill:var(--fg)"':""}>${esc(t)}</text>`;});}
+    y+=28;let nl=1;[r.mark,r.name,r.qty,r.mat,r.th,r.size,r.dwg].forEach((t,i)=>{if(t){const L=kitWrap(t,KITN[i]);nl=Math.max(nl,L.length);s+=`<text x="${X[i]}" y="${y}" font-size="18"${i===1||i===2?' style="fill:var(--fg)"':""}>${L.map((l,j)=>`<tspan x="${X[i]}" dy="${j?21:0}">${esc(l)}</tspan>`).join("")}</text>`;}});y+=(nl-1)*21;}
   y+=44;s+=`<text x="-900" y="${y}" font-size="16">Drawings are the files in the cut package with those names. The marks are engraved on the parts and shown on the mould plan. Resin, release film and tape are not listed.</text>`;
   return s;
 }
@@ -1340,7 +1343,7 @@ function draw(){
   if(g.waist<230)w.push(`Waist is ${Math.round(g.waist)} mm, narrow for most boots. Raise the sidecut radius or the widths.`);
   if(g.holes.some(([x])=>Math.abs(x)>h-20))w.push("Some inserts sit outside the running length. Reduce stance width, setback or rows.");
   if((WS==="layup"||WS==="core")&&g.holes.length){const mn=insCore(P,g),hh=insHt(P,g);if(hh>mn+.05)w.push(`The inserts are ${f2(hh)} mm tall. The core is ${f1(mn)} mm at its thinnest insert.`);}
-  if(WS==="layup"&&STEPEDGE[P.edgeType]&&Math.abs(STEPEDGE[P.edgeType].base-baseTh(P))>.05)w.push(`This step edge suits a ${f2(STEPEDGE[P.edgeType].base)} mm base. The base chosen is ${f2(baseTh(P))} mm.`);
+  if((WS==="layup"||WS==="export")&&STEPEDGE[P.edgeType]&&Math.abs(STEPEDGE[P.edgeType].base-baseTh(P))>EDGETOL)w.push(`This step edge suits a ${f2(STEPEDGE[P.edgeType].base)} mm base. The base chosen is ${f2(baseTh(P))} mm.`);
   if(WS==="core"){const bl=blankOf(P),wl=Math.round(x1-P.tsp-x0-P.nsp),abs=P.sidewall==="ABS",need=Math.round(widest+(abs?0:2*P.bit));
     if(wl>bl.L)w.push(`The wood is ${wl} mm long and the ${P.coreMat} blank is ${bl.L} mm. ${abs?`Spacers ${Math.ceil((wl-bl.L)/10)*5} mm longer at each end would make it fit.`:`A Custom core would cover it.`}`);
     if(widest>bl.W)w.push(`The board is ${Math.round(widest)} mm at its widest and the ${P.coreMat} blank is ${bl.W} mm wide.`);
@@ -1590,7 +1593,7 @@ function histGo(d){if(histT)histCommit();const i=HI+d;if(i<0||i>=HIST.length)ret
 
 /* ───────── Palette ───────── */
 const ACTIONS={};
-const SELHOOK={edgeType(v){edgeBase(v);},sidewall(v){if(v==="ABS"&&P.sidewall!=="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}if(v==="ABS"&&isHP(P)){P.build=BUILDS[1];P.moP=3;setTimeout(()=>{normBuild();buildPalette();draw();$("note").textContent=OPEN?"ABS sidewalls go with the Press mould and Vacuum bag builds, so the build in Export is now Press mould.":"ABS is for home builds, so the build in Export is now Home build press.";},0);}},build(v){if(v!==P.build){P.exView="Board 3D";P.facView="Board";}if(v!==P.build&&!isHP({build:v}))P.moP=v===BUILDS[2]?.9:3;}};
+const SELHOOK={baseMat(v){baseEdge(v);},sidewall(v){if(v==="ABS"&&P.sidewall!=="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}if(v==="ABS"&&isHP(P)){P.build=BUILDS[1];P.moP=3;setTimeout(()=>{normBuild();buildPalette();draw();$("note").textContent=OPEN?"ABS sidewalls go with the Press mould and Vacuum bag builds, so the build in Export is now Press mould.":"ABS is for home builds, so the build in Export is now Home build press.";},0);}},build(v){if(v!==P.build){P.exView="Board 3D";P.facView="Board";}if(v!==P.build&&!isHP({build:v}))P.moP=v===BUILDS[2]?.9:3;}};
 function buildPalette(){
   const pal=$("palette");pal.innerHTML="";
   const slider=([k,label,min,max,step,grp])=>{
@@ -1619,7 +1622,7 @@ function buildPalette(){
       else if(it.btn){const[id,label,cls,grp]=it.btn;el=document.createElement("button");el.type="button";el.id="b_"+id;el.className="pbtn"+(cls?" "+cls:"");el.textContent=typeof label==="function"?label():label;if(grp)el.dataset.grp=grp;
         el.addEventListener("click",()=>ACTIONS[id]&&ACTIONS[id]());}
       else if(it.price){el=document.createElement("div");el.className="price";el.id="priceBox";}
-      else{el=document.createElement("div");el.className="ptxt";el.textContent=it.txt;if(it.grp)el.dataset.grp=it.grp;}
+      else{if(WS==="export"&&it.txt!==OPENNOTE)continue;el=document.createElement("div");el.className="ptxt";el.textContent=it.txt;if(it.grp)el.dataset.grp=it.grp;}
       box.appendChild(el);
     }
     d.appendChild(box);pal.appendChild(d);
