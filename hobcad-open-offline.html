@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.88</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.89</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -300,7 +300,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const lab=document.querySelector(".build"),file=document.querySelector(".top .file");if(!lab)return;
   const web=/^https?:$/.test(location.protocol),cur=((lab.textContent||"").match(/\d+(\.\d+)+/)||[""])[0];
   document.head.appendChild(Object.assign(document.createElement("style"),{textContent:"#offCopy{color:var(--muted);font:400 12px var(--sans);padding:7px 2px 7px 8px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}#offCopy:hover{color:var(--accent)}#updNote{font:400 11px var(--sans);letter-spacing:0;margin-left:10px;color:var(--accent);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}"}));
-  if(web&&file&&!window.SIDE){const a=document.createElement("a");a.id="offCopy";a.textContent="Offline copy";a.title="Download HØBcad as one file that runs on your computer with no internet";a.href="hobcad-open-offline.html";a.download="hobcad-open-"+cur+".html";file.appendChild(a);}
+  if(web&&file&&!window.SIDE){const a=document.createElement("a");a.id="offCopy";a.textContent="Download app";a.title="Download HØBcad as one file that runs on your computer with no internet";a.href="hobcad-open-offline.html";a.download="hobcad-open-"+cur+".html";file.appendChild(a);}
   if(!cur||typeof fetch!=="function")return;
   fetch((web?"":OPEN_HOME)+"version.txt",{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{
     const v=((t||"").trim().match(/^\d+(\.\d+)+$/)||[""])[0];if(!v||!verNewer(v,cur))return;
