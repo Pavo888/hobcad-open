@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.89</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.90</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -300,14 +300,28 @@ document.addEventListener("DOMContentLoaded",()=>{
   const lab=document.querySelector(".build"),file=document.querySelector(".top .file");if(!lab)return;
   const web=/^https?:$/.test(location.protocol),cur=((lab.textContent||"").match(/\d+(\.\d+)+/)||[""])[0];
   document.head.appendChild(Object.assign(document.createElement("style"),{textContent:"#offCopy{color:var(--muted);font:400 12px var(--sans);padding:7px 2px 7px 8px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}#offCopy:hover{color:var(--accent)}#updNote{font:400 11px var(--sans);letter-spacing:0;margin-left:10px;color:var(--accent);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}"}));
-  if(web&&file&&!window.SIDE){const a=document.createElement("a");a.id="offCopy";a.textContent="Download app";a.title="Download HØBcad as one file that runs on your computer with no internet";a.href="hobcad-open-offline.html";a.download="hobcad-open-"+cur+".html";file.appendChild(a);}
-  if(!cur||typeof fetch!=="function")return;
-  fetch((web?"":OPEN_HOME)+"version.txt",{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{
-    const v=((t||"").trim().match(/^\d+(\.\d+)+$/)||[""])[0];if(!v||!verNewer(v,cur))return;
-    const a=document.createElement("a");a.id="updNote";a.textContent="New version "+v+" available, "+(web?"reload":"download");a.href=web?location.href:OPEN_HOME;if(!web){a.target="_blank";a.rel="noopener";}
+  if(web&&file&&!window.SIDE){const a=document.createElement("a");a.id="offCopy";a.textContent="Download app";a.title="Download HØBcad as one file that runs on your computer with no internet";a.href="hobcad-open-offline.html?v="+cur;a.download="hobcad-open-"+cur+".html";file.appendChild(a);}
+  if(web&&/[?&]v=[\d.]+$/.test(location.search))try{history.replaceState(null,"",location.pathname+location.hash);}catch(_){}   // tidy the address after an automatic update
+  if(!cur)return;
+  let touched=false;const touch=()=>{touched=true;};addEventListener("pointerdown",touch,true);addEventListener("keydown",touch,true);
+  verAsk(web?"":OPEN_HOME,v=>{
+    if(!v||!verNewer(v,cur))return;
+    if(web){                                  // the live page: the browser showed an older stored copy, so fetch the new one by itself, once, and only before anything has been touched
+      let tried="";try{tried=sessionStorage.getItem("hobcad.open.upd")||"";}catch(_){}
+      if(tried===v||touched)return;
+      try{sessionStorage.setItem("hobcad.open.upd",v);}catch(_){return;}
+      location.replace(location.pathname+"?v="+v+location.hash);return;}
+    const a=document.createElement("a");a.id="updNote";a.textContent="New version "+v+" available, download";a.href=OPEN_HOME;a.target="_blank";a.rel="noopener";   // a copy on someone's computer cannot replace itself: point to the download
     lab.insertAdjacentElement("afterend",a);
-  }).catch(()=>{});
+  });
 });
+/* The version number comes from version.js beside the page, loaded as a script: that needs no permission header from the server, works from a file on disk,
+   follows a redirect to another address, and the time stamp in the address gets past any stored copy. Any failure is silent. */
+function verAsk(base,cb){
+  const s=document.createElement("script");let done=false;
+  const fin=v=>{if(done)return;done=true;try{delete window.HOBCAD_VERSION;}catch(_){}s.remove();cb(/^\d+(\.\d+)+$/.test(v)?v:"");};
+  window.HOBCAD_VERSION=v=>fin(String(v).trim());s.onerror=()=>fin("");s.src=base+"version.js?t="+Date.now();document.head.appendChild(s);setTimeout(()=>fin(""),10000);
+}
 </script>
 <script>
 "use strict";
