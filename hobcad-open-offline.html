@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.92</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.93</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -345,6 +345,32 @@ function linkBoard(){
   document.getElementById("note").textContent=msg;saveToast(msg);
 }
 document.addEventListener("DOMContentLoaded",linkBoard);
+/* 1.93: Mould in 3D. slab3 = a sheet bent over the mould with rectangular holes or edge notches cut through it (tab slots in the skins, the six notches in the table layers).
+   u runs along the mould, z across it; holes are [ua,ub,za,zb]; f0/f1 give the under and upper face height at u; xo shifts u into the scene. */
+function slab3(u0,u1,zA,zB,holes,f0,f1,xo,mat,lineM){
+  const T3=THREE,G=new T3.Group(),cut=a=>[...new Set(a.map(v=>Math.round(v*100)/100))].sort((p,q)=>p-q);
+  const us=[],zs=[zA,zB];for(let u=u0;u<u1-1e-6;u+=10)us.push(u);us.push(u1);
+  for(const h of holes){if(h[0]>u0&&h[0]<u1)us.push(h[0]);if(h[1]>u0&&h[1]<u1)us.push(h[1]);if(h[2]>zA&&h[2]<zB)zs.push(h[2]);if(h[3]>zA&&h[3]<zB)zs.push(h[3]);}
+  const U=cut(us),Z=cut(zs),nu=U.length-1,nz=Z.length-1,solid=(i,j)=>{if(i<0||j<0||i>=nu||j>=nz)return false;const u=(U[i]+U[i+1])/2,z=(Z[j]+Z[j+1])/2;return!holes.some(h=>u>h[0]&&u<h[1]&&z>h[2]&&z<h[3]);};
+  const pos=[],quad=(a,b,c,d)=>pos.push(...a,...b,...c,...a,...c,...d),pt=(u,f,z)=>[xo+u,f(u),z];
+  for(let i=0;i<nu;i++)for(let j=0;j<nz;j++){if(!solid(i,j))continue;const a=U[i],b=U[i+1],c=Z[j],d=Z[j+1];
+    quad(pt(a,f1,c),pt(a,f1,d),pt(b,f1,d),pt(b,f1,c));quad(pt(a,f0,c),pt(b,f0,c),pt(b,f0,d),pt(a,f0,d));
+    if(!solid(i-1,j))quad(pt(a,f0,c),pt(a,f0,d),pt(a,f1,d),pt(a,f1,c));if(!solid(i+1,j))quad(pt(b,f0,c),pt(b,f1,c),pt(b,f1,d),pt(b,f0,d));
+    if(!solid(i,j-1))quad(pt(a,f0,c),pt(a,f1,c),pt(b,f1,c),pt(b,f0,c));if(!solid(i,j+1))quad(pt(a,f0,d),pt(b,f0,d),pt(b,f1,d),pt(a,f1,d));}
+  const geo=new T3.BufferGeometry();geo.setAttribute("position",new T3.Float32BufferAttribute(pos,3));geo.computeVertexNormals();G.add(new T3.Mesh(geo,mat));
+  if(lineM)for(const h of holes){const a=Math.max(u0,h[0]),b=Math.min(u1,h[1]),c=Math.max(zA,h[2]),d=Math.min(zB,h[3]),p=[];if(b<=a||d<=c)continue;
+    for(const f of[f1,f0]){p.push(pt(a,f,c),pt(a,f,d),pt(a,f,d),pt(b,f,d),pt(b,f,d),pt(b,f,c),pt(b,f,c),pt(a,f,c));}
+    p.push(pt(a,f0,c),pt(a,f1,c),pt(a,f0,d),pt(a,f1,d),pt(b,f0,c),pt(b,f1,c),pt(b,f0,d),pt(b,f1,d));
+    G.add(new T3.LineSegments(new T3.BufferGeometry().setFromPoints(p.map(q=>new T3.Vector3(q[0],q[1],q[2]))),lineM));}
+  return G;
+}
+/* The usual − + Fit buttons, top right, also work the mould in 3D (the hint text that sat there is gone). */
+document.addEventListener("DOMContentLoaded",()=>{
+  const on=()=>typeof V3!=="undefined"&&V3.cv&&V3.cv.style.display!=="none"&&V3.scene;
+  const hook=(id,fn)=>{const b=document.getElementById(id);if(b)b.addEventListener("click",e=>{if(!on())return;e.stopImmediatePropagation();fn();render3d();},true);};
+  const zoom=k=>{V3.dist=Math.max(300,Math.min(9000,V3.dist*k));};
+  hook("zin",()=>zoom(1/1.25));hook("zout",()=>zoom(1.25));hook("zfit",()=>{V3.dist=V3.last&&V3.last.M?V3.last.M.L*1.35:2700;});
+});
 </script>
 <script>
 "use strict";
@@ -976,13 +1002,15 @@ function buildStrut3d(S,g){                                              // the 
   const box=new T3.BoxGeometry(2400,ST.table,900);box.translate(0,-ST.table/2-.3,0);put(box,lam(0xe6dcc6),gTab,1);
   for(let i=0;i<ST.n;i++){const zc=(i-(ST.n-1)/2)*ST.pitch;put(ext(Math.abs(i-(ST.n-1)/2)<(ST.n-1)/2?S.pts:S.ptsT,ST.t,(u,v,e)=>[x0+u,v,zc-ST.t/2+e]),lam(0xb98850),gStr,1);}
   const band=(z0,t,W)=>{const u=[],d=[];for(let a=S.s0;a<=S.sEnd+.01;a+=10){u.push([a,S.top(a)+z0+t]);d.push([a,S.top(a)+z0]);}return ext([...u,...d.reverse()],W,(x,y,e)=>[x0+x,y,e-W/2]);};
-  put(band(0,ST.skin,PL.W),lam(0xc9a877),gSkin);put(band(ST.skin,ST.pad,PL.W),lam(0x9a6a5a),gSkin);put(band(ST.skin+ST.pad,ST.bed,PL.W),lam(0xd9603b),gSkin);
-  put(band(S.under-PL.T,PL.T,PL.W),lam(0xaab0b9),gCas);
+  const nh=S.tabs.flatMap(([a,b],i)=>{const c=(a+b)/2,l=(i===1?ST.tab.snug:ST.tab.slide)/2;return[-1,1].map(sg=>sg<0?[c-l,c+l,-PL.W/2-1,-PL.W/2+ST.tab.deep]:[c-l,c+l,PL.W/2-ST.tab.deep,PL.W/2+1]);});   // the six locating notches, cut through every layer
+  const lay=(f0,f1,col,grp)=>grp.add(slab3(S.s0,S.sEnd,-PL.W/2,PL.W/2,nh,f0,f1,x0,lam(col),lineM));
+  lay(a=>S.top(a),a=>S.top(a)+ST.skin,0xc9a877,gSkin);lay(a=>S.top(a)+ST.skin,a=>S.top(a)+ST.skin+ST.pad,0x9a6a5a,gSkin);lay(a=>S.top(a)+ST.skin+ST.pad,a=>S.top(a)+ST.skin+ST.pad+ST.bed,0xd9603b,gSkin);
+  lay(a=>S.top(a)+S.under-PL.T,a=>S.top(a)+S.under,0xaab0b9,gCas);
   for(const zc of[-1,1])for(const[a,b]of S.tabs){const tb=new T3.BoxGeometry(b-a,ST.tab.h+.6,ST.t+.6);tb.translate(x0+(a+b)/2,S.top((a+b)/2)+ST.tab.h/2,zc*(ST.n-1)/2*ST.pitch);put(tb,lam(0xe0703a),gStr,1);}   // the three tabs on the front and back struts, picked out in orange
   const N=plateNow(P,g),matPn=lam(0xf2f3f5);
   for(const[u,v,k]of N.holes){const a=S.sOf(u+S.xm),h=PL.headH+(k==="p"?PL.postH:0),m=new T3.Mesh(new T3.CylinderGeometry(k==="p"?PL.post/2+1:PL.head/2,PL.head/2,h,16),matPn);m.position.set(x0+a,S.top(a)+S.under+h/2,v);gCas.add(m);}
   const inv=X=>g.sx(X-x0+S.X0),fb=X=>S.top(X-x0)+S.under,ft=X=>fb(X)+S.thick(inv(X));
-  {const u=[],d=[];for(let a=S.s0;a<=S.sEnd+.01;a+=10){const h=ft(x0+a);u.push([a,h+ST.alTop]);d.push([a,h]);}put(ext([...u,...d.reverse()],PL.W,(x,y,e)=>[x0+x,y,e-PL.W/2]),lam(0xd5d9df),gTop);}
+  lay(a=>ft(x0+a),a=>ft(x0+a)+ST.alTop,0xd5d9df,gTop);
   for(const[ol,f0,f1,col,grp]of[[g.outline,fb,ft,0x78a78c,gBd]]){const pts=ol.map(([x,y])=>[x0+S.sOf(x),y]),pos=[],idx=[],b=bbox(pts),step=12,xe=b.x+b.w;   // the board bent over the mould, in narrow strips so it follows the curve
     for(const f of[f0,f1])for(let a=b.x;a<xe-1e-6;a+=step){const pc=clipX(pts,a,Math.min(a+step,xe));if(pc.length<3)continue;
       const tris=T3.ShapeUtils.triangulateShape(pc.map(q=>new T3.Vector2(q[0],q[1])),[]),o=pos.length/3;for(const[x,y]of pc)pos.push(x,f(x),y);for(const t of tris)idx.push(o+t[0],o+t[1],o+t[2]);}
@@ -1483,7 +1511,7 @@ function ensure3d(host){
     b.addEventListener("click",()=>{V3[k]=V3[k]?0:1;apply3d();});bar.appendChild(b);});
   const rb=document.createElement("button");rb.type="button";rb.textContent="Reset view";rb.style.cssText="padding:2px 9px;background:var(--panel);color:var(--muted)";
   rb.addEventListener("click",()=>{V3.yaw=-.62;V3.pitch=.48;V3.dist=V3.last&&V3.last.M?V3.last.M.L*1.35:2700;render3d();});bar.appendChild(rb);
-  const hint=document.createElement("div");hint.textContent="drag to turn, scroll to zoom";hint.style.cssText="position:absolute;right:10px;top:12px;z-index:2;font:12px var(--mono);color:var(--muted);pointer-events:none";host.appendChild(hint);V3.hint=hint;
+  const hint=document.createElement("div");hint.textContent="";hint.style.cssText="position:absolute;right:10px;top:12px;z-index:2;font:12px var(--mono);color:var(--muted);pointer-events:none";host.appendChild(hint);V3.hint=hint;
   host.appendChild(bar);V3.bar=bar;
   let d=null;
   cv.addEventListener("pointerdown",e=>{d={x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId);}catch(_){}cv.style.cursor="grabbing";});
@@ -1504,8 +1532,10 @@ function build3d(M,g){
     else{const y0=base+(r.off||0),x0=r.x-T/2;put(ext(r.pts,T,(u,v,e)=>[x0+e,y0+v,u-M.W/2]),tp?matT:matB,tp?topCross:bot,1);}}
   if(M.SH)for(const j of[0,M.ly.length-1])for(const x of M.tabX){const tb=new T3.BoxGeometry(M.tabL+.8,M.tabH+.8,T+.8);tb.translate(x,M.ribTop(x)+M.tabH/2,M.ly[j]);put(tb,lam(0xe0703a),botLong,1);}   // the six locating tabs, picked out in orange as on the vacuum table
   const band=(f0,f1)=>{const u=[],d=[];for(let x=M.xs;x<=M.xe;x+=6){u.push([x,f1(x)]);d.push([x,f0(x)]);}return ext([...u,...d.reverse()],M.W,(x,y,e)=>[x,y,e-M.W/2]);};
-  if(P.moSkin>0){V3.skins.push(put(band(M.ribTop,M.surf),matS,bot));
-    if(M.press)V3.skins.push(put(band(x=>M.surf(x)+M.lift+M.thick(x),x=>M.surf(x)+M.lift+M.thick(x)+P.moSkin),matS,top));}
+  if(P.moSkin>0){const hs=xl=>M.tabH?[0,M.ly.length-1].flatMap(j=>xl.map(x=>[x-M.slotL/2,x+M.slotL/2,M.ly[j]-M.slotW/2,M.ly[j]+M.slotW/2])):[],pg=M.pegs.map(q=>[q.x-M.pegW/2,q.x+M.pegW/2,q.y-M.pegW/2,q.y+M.pegW/2]);
+    const sk=(f0,f1,h,grp)=>{const G=slab3(M.xs,M.xe,-M.W/2,M.W/2,h,f0,f1,0,matS,lineM);grp.add(G);V3.skins.push(G);};   // skins with their tab slots cut through
+    sk(M.ribTop,M.surf,[...hs(M.tabX),...pg],bot);
+    if(M.press)sk(x=>M.surf(x)+M.lift+M.thick(x),x=>M.surf(x)+M.lift+M.thick(x)+P.moSkin,hs(M.SH?[...M.tabXT,...M.tabX]:M.tabX),top);}
   const sheet=(pts,f0,f1,mat,grp,edges)=>{                              // a flat part bent over the mould: cut into narrow strips across the board so it follows the curve, not just its corners
     const pos=[],idx=[],b=bbox(pts),step=12,xe=b.x+b.w;
     for(const f of[f0,f1])for(let a=b.x;a<xe-1e-6;a+=step){const pc=clipX(pts,a,Math.min(a+step,xe));if(pc.length<3)continue;
@@ -1531,7 +1561,7 @@ function build3d(M,g){
 }
 function apply3d(){
   if(!V3.scene)return;
-  const m=V3.last&&V3.last.M;V3.zf=V3.expl?(V3.groups.fac?1.25:(m&&m.press?1.45:1.3)):1;if(V3.hint){V3.hint.style.whiteSpace="pre";V3.hint.style.textAlign="right";V3.hint.textContent="drag to turn, scroll to zoom"+(!V3.groups.fac&&V3.expl&&m&&m.SH?"\nexploded, bottom up: cross ribs, long ribs with six tabs, skin,\ncassette plate with 12 pins, board, top plate"+(m.press?", top mould":""):"");}
+  const m=V3.last&&V3.last.M;V3.zf=V3.expl?(V3.groups.fac?1.25:(m&&m.press?1.45:1.3)):1;
   if(V3.groups.fac){const[a,b,c,d,t]=V3.groups.fac,e=V3.expl?90:0;b.visible=!!V3.skin;c.visible=!!V3.cas;d.visible=t.visible=!!V3.board;a.position.y=e;b.position.y=2*e;c.position.y=3*e;d.position.y=4*e;t.position.y=5*e;V3.tgt[1]=V3.tgt0+2*e;
     V3.bar.querySelectorAll("button[data-k]").forEach(q=>{const on=!!V3[q.dataset.k];q.style.color=on?"var(--accent)":"var(--muted)";q.style.borderColor=on?"var(--accent)":"var(--line)";});render3d();return;}
   const e=V3.expl?P.moH*1.4:0,G=V3.groups;                 // exploded: each long rib lifts out of its slots, then skin, pegs, cassette plate, board, top sheet and the top mould in turn
@@ -1551,7 +1581,7 @@ function render3d(){
 }
 function show3d(M,g){
   const host=document.querySelector(".draw"),fac=FAC&&WS==="export"&&isHP(P)&&P.facView==="Mould 3D",on=fac||(!!M&&P.exView==="Mould 3D");
-  $("zin").parentNode.style.display=on?"none":"";
+  {const z=$("zin").parentNode;z.style.display="";z.style.zIndex=on?"3":"";$("zgrid").style.display=on?"none":"";}
   if(!on){if(V3.cv){V3.cv.style.display="none";V3.bar.style.display="none";V3.hint.style.display="none";}return;}
   V3.last=fac?{S:struts(P,g),g,fac:1}:{M,g};
   loadThree().then(()=>{if(!V3.last||WS!=="export"||(V3.last.fac?!(FAC&&isHP(P)&&P.facView==="Mould 3D"):P.exView!=="Mould 3D"))return;
