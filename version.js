@@ -1,1 +1,1 @@
-window.HOBCAD_VERSION&&window.HOBCAD_VERSION("1.93");
+window.HOBCAD_VERSION&&window.HOBCAD_VERSION("1.94");

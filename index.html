@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.93</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.94</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -772,7 +772,7 @@ function mould(p,g){
   const bear=Fm/((n*L+m*W-n*m*t)*t);
   const nest=nestRibs(ribs,p),nB=nestRibs(ribs.filter(r=>r.mould==="bottom"),p).sheets.length,nT=press?nestRibs(ribs.filter(r=>r.mould==="top"),p).sheets.length:0,hcm=Math.max(...ribs.filter(r=>r.kind==="cross").map(r=>r.h));
   let maxS=0;for(let x=xs;x<=xe;x+=5)maxS=Math.max(maxS,press?topOff+gmax-gmin+H:surf(x)+lift+thick(x));
-  const Y1=W/2+90+maxS,Y2=Y1+110+hcm,Ys=Y2+80,Y3=Ys+24+Math.max(W/2,250)+70;
+  const Y1=W/2+90+maxS,Y2=Y1+110+hcm,Ys=Y2+80,Y3=Ys+24+(press&&skin>0?W+190:Math.max(W/2,250)+70);
   return{xs,xe,L,W,cx,ly,surf,ribTop,Gt,thick,zE,topOff,press,ribs,skins,Ab,Am,Fb,Fm,sag,span,span01,bear,nest,nB,nT,w,r,tipN,tipT,K,KR,RX,cas,tsh,lift,tabL,tabH:tabHB,tabX,SH,locUp,locN,tabXT,slotL,slotW,pegs,pegW,pegNotch,pegLen,Y1,Y2,Ys,Y3,below:Y3+9*30+40};
 }
 /* Shelf nesting of the ribs onto MDF sheets, with room for the cutter between parts. */
@@ -1246,7 +1246,13 @@ function drawMould(C){                                                 // plan o
     for(const[x,y]of sk.slots)s+=`<path d="${path(rectPts(xs+x*k2,sy+(y+W/2)*k2,M.slotL*k2,M.slotW*k2))}Z" fill="#17181a" stroke="var(--accent)" ${NS}/>`;
     for(const[x,y]of sk.pegs)s+=`<circle cx="${xs+x*k2}" cy="${sy+(y+W/2)*k2}" r="${K.pegD/2*k2}" fill="var(--accent)"/>`;
     s+=`<text x="${xs+10}" y="${sy+sk.w*k2-8}" font-size="16">nose</text>`;
-    [sk.slots.length?`${sk.slots.length} slots ${f1(M.slotL)} × ${f1(M.slotW)} mm drop over the rib tabs.`:"",(sk.pegs.length?`${sk.pegs.length} holes Ø${K.pegD} mm take the cassette pegs. `:"")+"",...(M.press?[`T-SKIN: top skin, same size and material, on the top mould ribs.`,M.SH?`Not drawn: same outline, ${M.skins[1].slots.length} slots: its own rib tabs plus six that clear the tabs.`:"Not drawn: the same outline, without the peg holes."]:["No T-SKIN: the vacuum bag build has no top mould."])].filter(Boolean).forEach((t,i)=>s+=`<text x="${xs}" y="${sy+sk.w*k2+24+i*21}" font-size="16">${t}</text>`);}
+    [sk.slots.length?`${sk.slots.length} slots ${f1(M.slotL)} × ${f1(M.slotW)} mm drop over the rib tabs.`:"",(sk.pegs.length?`${sk.pegs.length} holes Ø${K.pegD} mm take the cassette pegs. `:"")+"",...(M.press?[]:["No T-SKIN: the vacuum bag build has no top mould."])].filter(Boolean).forEach((t,i)=>s+=`<text x="${xs}" y="${sy+sk.w*k2+24+i*21}" font-size="16">${t}</text>`);
+    const tk=M.skins[1];if(tk){const ty=sy+sk.w*k2+100,ry=ty+16;   // the top skin as its own part: it has more slots than the bottom skin
+      s+=`<text x="${xs}" y="${ty}" font-size="20" style="fill:var(--fg)">${tk.mark}: top skin, ${tk.l} × ${tk.w} × ${f1(P.moSkin)} mm, same material. It lies on the top mould ribs, over the top plate. Drawn laid flat, half size</text>`;
+      s+=`<rect x="${xs}" y="${ry}" width="${tk.l*k2}" height="${tk.w*k2}" fill="#6d5a45" fill-opacity=".55" stroke="var(--board-edge)" ${NS}/><line x1="${xs}" y1="${ry+tk.w*k2/2}" x2="${xs+tk.l*k2}" y2="${ry+tk.w*k2/2}" stroke="#7d828a" stroke-dasharray="14 10" ${NS}/>`;
+      for(const[x,y]of tk.slots)s+=`<path d="${path(rectPts(xs+x*k2,ry+(y+W/2)*k2,M.slotL*k2,M.slotW*k2))}Z" fill="#17181a" stroke="var(--accent)" ${NS}/>`;
+      s+=`<text x="${xs+10}" y="${ry+tk.w*k2-8}" font-size="16">nose</text>`;
+      s+=`<text x="${xs}" y="${ry+tk.w*k2+24}" font-size="16">${tk.slots.length} slots ${f1(M.slotL)} × ${f1(M.slotW)} mm${M.SH?`: ${2*M.tabXT.length} drop over the top rib tabs, ${2*M.tabX.length} clear the locating tabs when the press closes.`:" drop over the top rib tabs. No peg holes."}</text>`;}}
   const k=4,rh=26,yb0=sy+190,zy=z=>yb0-z*k,zs=rh+P.moSkin;let dx=xs+(sk?sk.l*k2+80:0);
   const cap=(x0,a,b,c)=>`<text x="${x0}" y="${yb0+30}" font-size="18" style="fill:var(--fg)">${a}</text><text x="${x0}" y="${yb0+52}" font-size="14">${b}</text><text x="${x0}" y="${yb0+70}" font-size="14">${c}</text>`;
   if(M.pegs.length){const c=dx+140,hw=M.pegW/2*k,pr=K.pegD/2*k;
