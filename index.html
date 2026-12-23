@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.91</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.92</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -324,6 +324,26 @@ function verAsk(base,cb){
   const fin=v=>{if(done)return;done=true;try{delete window.HOBCAD_VERSION;}catch(_){}s.remove();cb(/^\d+(\.\d+)+$/.test(v)?v:"");};
   window.HOBCAD_VERSION=v=>fin(String(v).trim());s.onerror=()=>fin("");s.src=base+"version.js?t="+Date.now();document.head.appendChild(s);setTimeout(()=>fin(""),10000);
 }
+/* 1.92: a board can arrive in the address, after #board= (the website version's "Build it yourself" button puts it there). Nothing is uploaded: the part after # never leaves the browser.
+   The board that was open is kept under My boards unless it is already saved. Bad or missing data is ignored. */
+let LINK_HAD=false;try{LINK_HAD=!!localStorage.getItem("hobcad.design");}catch(_){}
+function linkBoard(){
+  const m=/^#board=([A-Za-z0-9_-]+)$/.exec(location.hash||"");if(!m)return;
+  try{history.replaceState(null,"",location.pathname+location.search);}catch(_){}
+  let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")))));}catch(_){return;}
+  const src=d&&d.design&&typeof d.design==="object"?d.design:null;if(!src||typeof src.rl!=="number"||typeof src.nw!=="number")return;
+  const prev={...P},pj=JSON.stringify(prev),snap=artSnap(),all=savedBoards(),isSaved=Object.values(all).some(b=>b&&typeof b==="object"&&Object.keys(b).every(k=>k==="name"||b[k]===prev[k]));
+  const name=String(d.board||"").slice(0,60),art=d.art&&typeof d.art==="object"?d.art:{};
+  loadDesign(src,name);ART.Top=topIn(art.t?{std:+art.t}:null);ART.Base=art.b?artIn({std:+art.b}):null;
+  let kept="";
+  if(LINK_HAD&&!isSaved&&JSON.stringify(P)!==pj){
+    const t=new Date(),p2=n=>String(n).padStart(2,"0");kept=(prev.name?prev.name+", kept ":"Kept board ")+t.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][t.getMonth()]+" "+p2(t.getHours())+":"+p2(t.getMinutes());
+    try{all[kept]={...prev,name:kept};localStorage.setItem("hobcad.saved",JSON.stringify(all));SAVEDC=null;artPut("board:"+kept,snap).catch(()=>{});fillShapes();}catch(_){kept="";}}
+  artKeep();buildPalette();draw();
+  const msg="Opened "+(name?"“"+name+"”":"your board")+" from the HØB website."+(art.c?" Graphics are not carried over: add them again on the Graphics page.":"")+(kept?" The board you had open is saved as “"+kept+"” in the shapes menu.":"");
+  document.getElementById("note").textContent=msg;saveToast(msg);
+}
+document.addEventListener("DOMContentLoaded",linkBoard);
 </script>
 <script>
 "use strict";
