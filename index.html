@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.94</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.95</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1268,6 +1268,8 @@ function drawMould(C){                                                 // plan o
     s+=`<line x1="${c-sw}" y1="${zy(zs)}" x2="${c+sw}" y2="${zy(zs)}" stroke="var(--accent)" stroke-dasharray="4 4" ${NS}/>`;
     if(M.SH){const nh=ST.tab.snug/2*k,tb=8;
       for(const z0 of[zs,zs+M.cas+tb])for(const[a,b]of[[dx+8,c-nh],[c+nh,dx+272]])s+=`<rect x="${a}" y="${zy(z0+2)}" width="${b-a}" height="${2*k}" fill="${z0===zs?"#9aa1ab":"#d5d9df"}"/>`;
+      if(!M.press){const y1=zy(zs+M.cas+tb+4+1.5),y2=Math.min(y1,zy(rh+M.tabH+1.5));   // the felt lies on the top plate and over the tab
+        s+=`<path d="M${dx+8} ${y1}H${c-hw-14}L${c-hw-3} ${y2}H${c+hw+3}L${c+hw+14} ${y1}H${dx+272}" fill="none" stroke="#b9ad98" stroke-width="${3*k}" stroke-linejoin="round"/><text x="${dx+288}" y="${zy(zs+M.cas+tb+2)-12}" font-size="15">felt, under the bag</text>`;}
       s+=`<text x="${dx+288}" y="${zy(zs+M.cas+tb+2)+8}" font-size="15">top plate</text><text x="${dx+288}" y="${zy(zs+2)+8}" font-size="15">cassette plate</text>`+(P.moSkin>0?`<text x="${dx+288}" y="${zy(zs)+22}" font-size="15">skin</text>`:"")+`<text x="${dx+288}" y="${zy(rh)+50}" font-size="15">long rib</text>`;
       s+=cap(dx,`locating tab detail, ×${k}`,`${M.tabL} × ${f1(M.tabH)} mm tab, three on each of ribs L1 and L${n},`,`up through the skin and the notches in both plates`);dx+=450;
       const k8=8,c8=dx+170,y0=yb0-14,Z=z=>y0-z*k8,R=(x0,x1,z0,z1,fill,ex="")=>`<rect x="${x0}" y="${Z(z1)}" width="${x1-x0}" height="${(z1-z0)*k8}" fill="${fill}" ${ex}/>`,e=c8-PL.out*k8,bt=baseTh(P),zc=PL.T+bt+.6;
@@ -1306,6 +1308,7 @@ function kit(p,g){
   for(const k of M.skins)add(k.mark,k.name==="bottom-skin"?"Bottom skin":"Top skin",1,"Hardboard or thin ply",f1(p.moSkin),`${k.l} × ${k.w}`,"mould-"+k.name);
   if(M.pegs.length)add("PEG","Cassette pegs",M.pegs.length,"Hardwood dowel",`Ø${K.pegD}`,`${f1(M.pegLen)} long`,"cut from dowel");
   add("","Release sheet",2,"","",(q=>`${q[0]} × ${q[1]}`)(K?[Math.round(K.L),K.W]:[Math.round(M.L),M.W]),"");
+  if(!M.press)add("","Breather felt",1,"Polyester breather felt","",(q=>`${q[0]+100} × ${q[1]+100}`)(K?[Math.round(K.L),K.W]:[Math.round(M.L),M.W]),"over the "+(K?K.shared?"top plate":"top sheet":"board")+", under the bag");
   if(K){sec("Cassette");
     add("CAS","Cassette plate",1,"Aluminium 6061-T6",f1(plateT(p)),`${Math.round(K.L)} × ${K.W}`,"cassette-plate");
     if(K.shared)add("PIN","Post pins",4,`Drop-in pin, ${PL.head} mm head, ${PL.post} mm post`,`Ø${PL.d}`,`${f1(K.pinH)} above the plate`,"holes in cassette-plate");else add("PIN","Locating pins",4,"Steel dowel pin",`Ø${K.pd}`,`${f1(plateT(p)+K.pinH)} long`,"holes in cassette-plate");
@@ -1338,7 +1341,7 @@ function kitSteps(M){
     S.push([K.shared?"Glass, then the core over the four post pins":"Glass, then the core over the four tall pins",K.shared?`Lay the bottom glass on the base. Lower the core so the four post holes in its urethane edge drop over the four post pins.`:`Lay the bottom glass on the base. ${K.corner?"Lower the core so the holes in the corners of its nose and tail spacer pieces drop over the four tall pins.":"Lower the core so the holes in its four urethane ears drop over the tall pins."}`]);
     S.push(K.shared?["Top glass, topsheet, then the top plate",`Lay the top glass, then the topsheet, then the aluminium top plate, its notches over the same six tabs. Nothing is punched: the pins stay below the top of the board.`]:["Top glass, topsheet, then the top sheet",`Lay the top glass, then the topsheet with its punched holes over the tall pins, then the aluminium top sheet with its holes over the same pins.`]);
   }else S.push(["Lay up the board",`Base and edges, bottom glass, core, top glass and topsheet, straight onto the ${sk?"skin":"ribs"} over release film.`]);
-  S.push(M.press?["Close the press",`Build the top mould the same way from the T- parts${sk?", tape T-SKIN onto its tabs":""}, turn it over onto the stack and line it up with the bottom mould at both ends. Press at ${f1(P.moP)} bar.`]:["The whole mould goes in the bag",`Sand off any sharp edge or burr first. Slide the whole mould, with everything on it, into the bag and pull ${f1(P.moP)} bar of vacuum.`]);
+  S.push(M.press?["Close the press",`Build the top mould the same way from the T- parts${sk?", tape T-SKIN onto its tabs":""}, turn it over onto the stack and line it up with the bottom mould at both ends. Press at ${f1(P.moP)} bar.`]:["Felt, then the whole mould goes in the bag",`Sand off any sharp edge or burr first. Lay the breather felt over the ${K?K.shared?"top plate":"top sheet":"board"} and out to the vacuum port. Slide the whole mould, with everything on it, into the bag and pull ${f1(P.moP)} bar of vacuum.`]);
   return S;
 }
 function kitText(g){
@@ -1386,7 +1389,9 @@ function drawSteps(C){                                                 // one pi
       if(M.press){const tz=x=>zt(x)+M.tsh+P.moSkin;
         for(const r of tops)if(r.kind==="cross")s+=poly([[0,0],[W,0],[W,r.h],[0,r.h]].map(([u,v])=>pr(r.x,u-W/2,M.topOff+r.off+v)),NEW);
         for(const r of tops)if(r.kind==="long"){const top=M.topOff+bbox(r.pts).y+bbox(r.pts).h;s+=poly([...xsm.map(x=>[x,tz(x)]),[M.xe,top],[M.xs,top]].map(([x,z])=>pr(x,M.ly[r.j],z)),NEW);}}
-      else{const e=35,q=[[M.xs-e,-W/2-e],[M.xe+e,-W/2-e],[M.xe+e,W/2+e],[M.xs-e,W/2+e]].map(([x,y])=>pr(x,y,M.surf(x<0?M.xs:M.xe)+M.lift+20)),t=pr(M.xs,W/2+e,M.surf(M.xs)+M.lift+20);
+      else{const fb=bbox(K?K.plate:[[M.xs,-W/2],[M.xe,W/2]]),fz=x=>(c=>zb(c)+M.thick(c)+M.tsh+6)(Math.max(M.xs,Math.min(M.xe,x))),ft=pr(fb.x+fb.w+50,fb.y-50,fz(M.xe));   // the felt, 50 mm bigger all round than the plate
+        s+=flat([[fb.x-50,fb.y-50],[fb.x+fb.w+50,fb.y-50],[fb.x+fb.w+50,fb.y+fb.h+50],[fb.x-50,fb.y+fb.h+50]],fz,NEW)+`<text x="${ft[0]-14}" y="${ft[1]-8}" text-anchor="end" font-size="15" style="fill:var(--accent)">felt</text>`;
+        const e=35,q=[[M.xs-e,-W/2-e],[M.xe+e,-W/2-e],[M.xe+e,W/2+e],[M.xs-e,W/2+e]].map(([x,y])=>pr(x,y,M.surf(x<0?M.xs:M.xe)+M.lift+20)),t=pr(M.xs,W/2+e,M.surf(M.xs)+M.lift+20);
         s+=`<path d="${path(q)}Z" fill="var(--accent)" fill-opacity=".12" stroke="var(--accent)" stroke-dasharray="8 6" stroke-width="1.6" ${NS}/><text x="${t[0]+14}" y="${t[1]-8}" font-size="15" style="fill:var(--accent)">vacuum bag</text>`;}}
     const a=pr(M.xs,W/2,0),b=pr(M.xe,W/2,0);s+=`<text x="${a[0]}" y="${a[1]+20}" font-size="14">nose</text><text x="${b[0]}" y="${b[1]+20}" text-anchor="end" font-size="14">tail</text>`;
   });
@@ -1558,11 +1563,14 @@ function build3d(M,g){
     else{for(const q of K.pins)cyl(q.x,q.y,M.surf(q.x),M.cas+K.pinH,K.pd/2,matPn,casG);for(const[x,y]of K.studs)cyl(x,y,M.surf(x),M.cas+K.studH,K.sd/2,matPn,casG);}
     for(const q of M.pegs)cyl(q.x,q.y,M.ribTop(q.x)-M.pegNotch,M.pegLen,K.pegD/2,matPg,pegG);
     sheet(K.plate,x=>M.surf(x)+M.cas+M.thick(x),x=>M.surf(x)+M.cas+M.thick(x)+M.tsh,matA2,tshG,1);}
+  const feltG=new T3.Group();   // vacuum bag build: the breather felt over the top plate, 50 mm bigger all round
+  if(!M.press){const fb=bbox(K?K.plate:[[M.xs,-M.W/2],[M.xe,M.W/2]]),fz=x=>(c=>M.surf(c)+M.cas+M.thick(c)+M.tsh+1)(Math.max(M.xs,Math.min(M.xe,x)));
+    sheet([[fb.x-50,fb.y-50],[fb.x+fb.w+50,fb.y-50],[fb.x+fb.w+50,fb.y+fb.h+50],[fb.x-50,fb.y+fb.h+50]],fz,x=>fz(x)+3,lam(0xe6dfd0,{transparent:true,opacity:.7,depthWrite:false}),feltG,1);}
   const grid=new T3.GridHelper(3600,36,0x3d4148,0x25282c);grid.position.y=-1;
   sc.add(new T3.AmbientLight(0xffffff,.62));const d1=new T3.DirectionalLight(0xffffff,.8);d1.position.set(-.4,1,.7);sc.add(d1);const d2=new T3.DirectionalLight(0xffffff,.35);d2.position.set(.8,.4,-.6);sc.add(d2);
-  sc.add(grid,bot,top,mid,casG,pegG,tshG);
+  sc.add(grid,bot,top,mid,casG,pegG,tshG,feltG);
   if(V3.scene)V3.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();});
-  V3.scene=sc;V3.groups={top,mid,botLong,topCross,casG,pegG,tshG};V3.tgt0=(M.press?M.topOff+60:M.surf(0)+10)/2;V3.tgt=[0,V3.tgt0,0];
+  V3.scene=sc;V3.groups={top,mid,botLong,topCross,casG,pegG,tshG,feltG};V3.tgt0=(M.press?M.topOff+60:M.surf(0)+10)/2;V3.tgt=[0,V3.tgt0,0];
 }
 function apply3d(){
   if(!V3.scene)return;
@@ -1570,7 +1578,7 @@ function apply3d(){
   if(V3.groups.fac){const[a,b,c,d,t]=V3.groups.fac,e=V3.expl?90:0;b.visible=!!V3.skin;c.visible=!!V3.cas;d.visible=t.visible=!!V3.board;a.position.y=e;b.position.y=2*e;c.position.y=3*e;d.position.y=4*e;t.position.y=5*e;V3.tgt[1]=V3.tgt0+2*e;
     V3.bar.querySelectorAll("button[data-k]").forEach(q=>{const on=!!V3[q.dataset.k];q.style.color=on?"var(--accent)":"var(--muted)";q.style.borderColor=on?"var(--accent)":"var(--line)";});render3d();return;}
   const e=V3.expl?P.moH*1.4:0,G=V3.groups;                 // exploded: each long rib lifts out of its slots, then skin, pegs, cassette plate, board, top sheet and the top mould in turn
-  V3.skins.forEach(m=>m.visible=!!V3.skin);G.mid.visible=!!V3.board;G.casG.visible=G.pegG.visible=G.tshG.visible=!!V3.cas;
+  V3.skins.forEach(m=>m.visible=!!V3.skin);G.mid.visible=!!V3.board;G.casG.visible=G.pegG.visible=G.tshG.visible=G.feltG.visible=!!V3.cas;G.feltG.position.y=5.8*e;
   G.botLong.position.y=e;if(V3.skins[0])V3.skins[0].position.y=2*e;G.pegG.position.y=2.7*e;G.casG.position.y=3.4*e;G.mid.position.y=4.2*e;G.tshG.position.y=5*e;G.top.position.y=6.2*e;if(V3.skins[1])V3.skins[1].position.y=-.6*e;G.topCross.position.y=e;
   V3.tgt[1]=V3.tgt0+(V3.expl?3*e:0);
   V3.bar.querySelectorAll("button[data-k]").forEach(b=>{const on=!!V3[b.dataset.k];b.style.color=on?"var(--accent)":"var(--muted)";b.style.borderColor=on?"var(--accent)":"var(--line)";});
