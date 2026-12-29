@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.98</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">1.99</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -298,7 +298,7 @@ const newArt=p=>({top:custArt("Top")&&!(hasM(p)&&p.sameTop),base:custArt("Base")
 function priceOf(p){const L=[["Board",PRICE.board]],k=PRICE.core[p.coreMat]||0;if(k)L.push(["Core, "+p.coreMat,k]);if(!hasM(p))L.push(["Mould, one-off",PRICE.mould]);const cb=CARBON[p.carbonOpt]||{},c=cb.full?PRICE.carbonFull:(cb.n||0)*(cb.w||0)*PRICE.carbonMm;if(c)L.push(["Carbon, "+p.carbonOpt,c]);const gr=newArt(p);if(gr.top)L.push(["Top sheet graphic",PRICE.graphicTop]);if(gr.base)L.push(["Base graphic",PRICE.graphicBase]);return{lines:L,total:L.reduce((s,l)=>s+l[1],0)};}
 const money=v=>PRICE.cur+v.toLocaleString("en-US");
 /* Step edges, named by the base thickness they suit. w = steel width seen on the base (the base is cut this far inside the outline), h = edge thickness (height of the steel), base = the base it is made for. */
-const STEPEDGE={"Step 0.9":{w:1.3,h:1.6,base:.9,label:"0.9 mm base",m:"1.3 mm wide (0.9 mm base)"},"Step 1.2 Lite":{w:1.7,h:2,base:1.2,label:"1.2 mm base, Lite",m:"1.7 mm wide, Lite (1.2 mm base)"},"Step 1.2":{w:1.8,h:2.15,base:1.2,label:"1.2 mm base",m:"1.8 mm wide (1.2 mm base)"},"Step 1.5":{w:2.1,h:1.8,base:1.5,label:"1.5 mm base",m:"2.1 mm wide (1.5 mm base)"},"Step 1.8":{w:2.5,h:2.2,base:1.8,label:"1.8 mm base",m:"2.5 mm wide (1.8 mm base)"}};
+const STEPEDGE={"Step 0.9":{w:1.6,h:1.3,base:.9,label:"0.9 mm base",m:"1.6 mm wide (0.9 mm base)"},"Step 1.2 Lite":{w:2,h:1.7,base:1.2,label:"1.2 mm base, Lite",m:"2 mm wide, Lite (1.2 mm base)"},"Step 1.2":{w:2.15,h:1.8,base:1.2,label:"1.2 mm base",m:"2.15 mm wide (1.2 mm base)"},"Step 1.5":{w:1.8,h:2.1,base:1.5,label:"1.5 mm base",m:"1.8 mm wide (1.5 mm base)"},"Step 1.8":{w:2.2,h:2.5,base:1.8,label:"1.8 mm base",m:"2.2 mm wide (1.8 mm base)"}};
 const f2=v=>String(+(+v).toFixed(2));
 /* Base sheet by its real name. Each entry: name, thickness, the widths it is sold in. The app takes the narrowest width that covers the part. */
 const BASEL=[["IS 7500 sintered, clear, 1.2 mm (sublimation)",1.2,[330,340,350]],["IS 7200 sintered, black, 1.2 mm",1.2,[320,330,340]],["IS 7500 sintered, black, 1.2 mm",1.2,[320,330,340]],["IS 7115X sintered, black, recycled, 1.2 mm",1.2,[320,330,340,360]],
@@ -450,7 +450,7 @@ const DEF={
   nfull:55,nblunt:60,tfull:55,tblunt:60,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
   /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
-  /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:2.15,edgeW:1.8,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
+  /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
   /* export */ build:"HØB Custom",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,ex_cas:1,fmtT:"DXF",lock:0,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
@@ -1528,14 +1528,14 @@ function draw(){
 }
 
 /* ───────── HØBpress mould (factory edition only) ─────────
-   One bottom mould and one top form for each board shape, slotted together from form ply with no glue, bolts or screws. Sizes follow the HØBpress drawings (rev C, 28 Dec 2026). Calculated, not tested.
+   One bottom mould and one top form for each board shape, slotted together from form ply with no glue, bolts or screws. Sizes follow the HØBpress drawings (rev C, 28 Dec 2026; top form on its pins, 29 Dec 2026). Calculated, not tested.
    s = distance from the nose end of the bottom ribs, y = distance across from the centreline. Bottom parts are measured up from the steel bed, top parts from the beam line (the underside of the top beams): below it is minus.
    Bottom mould: nine long ribs on seven cross ribs. Same top curve, tabs and length as the vacuum table struts, on a 30 mm foot. The key notches sit over four keys on the bed, off centre along the mould, so it cannot go in end for end.
-   Top form: seven load ribs, two outer ribs, ten cross ribs. Every form is the same length with its cross ribs, spring hooks and pins in the same places, whatever the board. A notch in both outer ribs drops over a steel key on each top beam, off centre along the press, so it cannot go up end for end. The top skin hangs on two hooks on each outer rib. They face the tail on the front rib and the nose on the back rib, so once the cross ribs are in the skin is locked both ways. */
+   Top form: seven load ribs, two outer ribs, ten cross ribs. Every form is the same length with its cross ribs, spring hooks and pins in the same places, whatever the board. The form hangs on four pins that pass through its outer ribs into U-slotted steel lugs on the press beams. The top skin hangs on two hooks on each outer rib. They face the tail on the front rib and the nose on the back rib, so once the cross ribs are in the skin is locked both ways. */
 const PR={cav:270,foot:30,ribs:9,pitch:49.75,cb:[110,314,710,1090,1470,1670,1870],cbW:440,cbMax:80,cbGap:5,half:20,
   keyS:437,keyL:40.5,keyY:24.9,keyW:30.4,keyD:12,keys:[[437,199,40,10],[437,-199,40,10],[314,-24.9,10,30],[1670,-24.9,10,30]],
-  f0:88,f1:1897,load:[-150,-100,-50,0,50,100,150],outY:199,up:45,ct:[314,520,710,900,1090,1280,1470,1670],end:20,pins:[430,1390],pinD:13,pinY:18,skinHook:{at:[437,1537],stem:-1,stop:23,tip:35,h:15,lip:8.8,gap:3.6},fkS:805,fkW:11,fkey:[10,41,11,191.5],
-  flange:176,step:30,wing:235,hookY:222,hookW:7,hookUp:97,hookEnd:18,seat:.5,sandwich:5.5,track:25,hose:35,skin:3,shallow:45,flat:{f0:50,f1:1930,ct:[320,510,700,890,1090,1280,1470,1660]},sheet:[2400,1200],
+  f0:88,f1:1897,load:[-150,-100,-50,0,50,100,150],outY:199,up:58,ct:[314,520,710,900,1090,1280,1470,1670],end:20,pins:[430,1390],pinD:13,pinY:35,skinHook:{at:[437,1537],stem:-1,stop:23,tip:35,h:15,lip:8.8,gap:3.6},
+  flange:190,step:30,wing:235,hookY:222,hookW:7,hookUp:106,hookEnd:18,seat:.5,sandwich:5.5,track:25,hose:35,skin:3,shallow:45,flat:{f0:50,f1:1930,ct:[320,510,700,890,1090,1280,1470,1660]},sheet:[2400,1200],
   bars:80,barP:25.8};
 const isPress=()=>PRESSF;
 /* A slot or notch with dog-bone corners, as points from its left foot to its right foot. xl, xr = the two walls, yl, yr = where each wall meets the part's edge, ye = the closed end. */
@@ -1565,7 +1565,7 @@ function topForm(depth,p,F){                                             // dept
     const seat=e?PR.hookEnd:PR.hookUp-H,cut=H>=75&&!e?-20:-10,wb=Math.max(-H+15,Math.min(seat-30,cut-30)),wt=Math.max(seat+12,PR.step);return{s,e,H,seat,cut,wb,wt};});   // cut = where the outer rib and the cross rib share the joint; the wing below it is what stops the outer rib sliding off
   const slot=(q,ye)=>({a:q.s-w/2,b:q.s+w/2,ye}),hooks=d=>PR.skinHook.at.map(c=>skinHook(c,d,edge,p));
   const load=[[F.f0,0],...longEdge(F.f0,F.f1,edge,X.map(q=>slot(q,-q.H/2+PR.seat)),[],r),[F.f1,0]];
-  const topEdge=longEdge(F.f0,F.f1,()=>PR.up,[...X.map(q=>slot(q,q.cut-PR.seat)),{a:PR.fkS-PR.fkW/2,b:PR.fkS+PR.fkW/2,ye:-PR.seat}],[],r).filter((q,i,a)=>i===0||i===a.length-1||q[1]!==PR.up||a[i-1][1]!==PR.up||a[i+1][1]!==PR.up);
+  const topEdge=longEdge(F.f0,F.f1,()=>PR.up,X.map(q=>slot(q,q.cut-PR.seat)),[],r).filter((q,i,a)=>i===0||i===a.length-1||q[1]!==PR.up||a[i-1][1]!==PR.up||a[i+1][1]!==PR.up);
   topEdge.reverse();const outer=[...longEdge(F.f0,F.f1,edge,[],hooks(1),r),...topEdge],outerB=[...longEdge(F.f0,F.f1,edge,[],hooks(-1),r),...topEdge];
   X.forEach(q=>{const y=PR.outY,h=[[y-w/2,-q.H],...bone(y-w/2,y+w/2,-q.H,q.wb,q.cut+PR.seat,r).slice(1),[PR.wing,q.wb],[PR.wing,q.wt],...bone(PR.hookY-PR.hookW/2,PR.hookY+PR.hookW/2,q.wt,q.wt,q.seat,r).reverse(),[PR.flange,q.wt],[PR.flange,0]],
       top=PR.load.flatMap(c=>bone(c-w/2,c+w/2,0,0,-q.H/2-PR.seat,r)).reverse();
@@ -1581,7 +1581,7 @@ function pressMould(p,g,S){
   const sl=PR.cb.map(s=>({a:s-w/2,b:s+w/2,ye:PR.half+PR.seat})),flat=q=>longEdge(0,ST.L,()=>0,q,[],r).filter((q,i,a)=>i===0||i===a.length-1||q[1]!==0||a[i-1][1]!==0||a[i+1][1]!==0).reverse();
   const rib=[...longEdge(0,ST.L,h,[],[],r,fine),...flat(sl)],
     ribT=[...longEdge(0,ST.L,h,[],S.tabs.map(([a,b])=>({a,b,h:ST.tab.h})),r,fine),...flat([...sl,{a:PR.keyS-PR.keyL/2,b:PR.keyS+PR.keyL/2,ye:PR.keyD}])];
-  /* the top form's edge: the top of the stack with the board's real thickness, then heater sandwich, bar track, hoses and skin, square to the curve. Past each tip it does what the bottom mould below it does: keeps the kick radius for S.on, then levels off and runs on to the standard end, so the gap between them is even */
+  /* the top form's edge: the top of the stack with the board's real thickness, then the allowance for the top heater mat, bar track, hoses and skin, square to the curve. Past each tip it does what the bottom mould below it does: keeps the kick radius for S.on, then levels off and runs on to the standard end, so the gap between them is even */
   const c=S.on,eN=E.end(g.X0,1,E.Rn,c),eT=E.end(g.X1,-1,E.Rt,c),zB=X=>X<g.X0?E.zI(g.X0)+eN(g.X0-X):X>g.X1?E.zI(g.X1)+eT(X-g.X1):E.zI(X),raw=[],lift=ST.alTop+PR.sandwich+PR.track+PR.hose+PR.skin;
   for(let s=-150;s<=ST.L+150.01;s+=5){const X=S.X0+s,dz=(zB(X+1)-zB(X-1))/2,n=Math.hypot(1,dz),d=S.thick(g.sx(Math.max(g.X0,Math.min(g.X1,X))))+lift;raw.push([s-dz/n*d,zB(X)+d/n-E.lo+ST.low+PR.foot]);}
   const face=s=>{let i=1;while(i<raw.length-1&&raw[i][0]<s)i++;const a=raw[i-1],b=raw[i];return a[1]+(b[1]-a[1])*(s-a[0])/((b[0]-a[0])||1);};
@@ -1619,9 +1619,8 @@ function pressLines(M,N){const T=M.T,L=[
   `Bottom mould: ${PR.ribs} long ribs, ${ST.L} mm, slotted down onto ${PR.cb.length} cross ribs. The front and back ribs have the three cassette tabs`,
   `It sits on the flat steel bed over four keys. The rib notch is ${PR.keyS} mm from the nose end, so it cannot go in end for end`,
   `Top form: seven load ribs and two outer ribs, ${T.F.f1-T.F.f0} mm, with ten cross ribs. No glue, bolts or screws`,
-  `It hangs on four 12 mm pins, ${PR.pins.join(" and ")} mm from the nose end of the bottom ribs`,
+  `It hangs on four 12 mm pins that pass through its outer ribs into U-slotted steel lugs on the press beams, ${PR.pins.join(" and ")} mm from the nose end of the bottom ribs`,
   `The top skin hangs on two hooks on each outer rib. They face the tail on the front rib and the nose on the back rib, so the slotted-together form locks the skin on`,
-  `A steel key on each top beam drops into the notch at ${PR.fkS} mm in both outer ribs, so it cannot go in end for end`,
   `Top form depth ${f1(T.min)} to ${f1(T.max)} mm. Past each tip it keeps the kick radius for ${Math.round(M.keep)} mm, or to its end if that comes first`,
   `Slots ${f2p(M.w)} mm: sheet ${f1(P.fpT)} + clearance ${f2p(P.fpC)}. Measure the sheet first and test one slot in an offcut`,
   `${N.sheets.length} sheet${N.sheets.length>1?"s":""} of ${PR.sheet.join(" × ")} form ply for both`,"Calculated, not tested"];return L;}
@@ -1638,7 +1637,7 @@ function drawPress(C){                                                   // the 
   s+=`<rect x="${-1090}" y="${Y0}" width="2180" height="10" fill="#7d828a"/><line x1="-1090" y1="${Yb}" x2="1090" y2="${Yb}" stroke="#b9bec6" stroke-dasharray="10 6" ${NS}/>`;
   s+=`<text x="${x0+ST.L+4}" y="${Yb-8}" text-anchor="end" font-size="15">beam line</text><text x="${x0}" y="${Y0+30}" font-size="15">nose end</text><text x="${x0+ST.L}" y="${Y0+30}" text-anchor="end" font-size="15">steel bed</text>`;
   s+=`<text x="${x0+PR.keyS}" y="${Y0+30}" text-anchor="middle" font-size="15" style="fill:var(--fg)">key notch</text><text x="0" y="${Yb+PR.cav*.6}" text-anchor="middle" font-size="15">springs, bar track, hoses and top heater go in this gap</text>`;
-  s+=`<text x="${x0+PR.pins[0]}" y="${Yb-PR.up-8}" text-anchor="middle" font-size="15" style="fill:var(--fg)">pin</text><text x="${x0+PR.pins[1]}" y="${Yb-PR.up-8}" text-anchor="middle" font-size="15" style="fill:var(--fg)">pin</text><text x="${x0+PR.fkS}" y="${Yb-PR.up-8}" text-anchor="middle" font-size="15" style="fill:var(--fg)">key notch</text>`;
+  s+=`<text x="${x0+PR.pins[0]}" y="${Yb-PR.up-8}" text-anchor="middle" font-size="15" style="fill:var(--fg)">pin</text><text x="${x0+PR.pins[1]}" y="${Yb-PR.up-8}" text-anchor="middle" font-size="15" style="fill:var(--fg)">pin</text>`;
   const k=.42,Ys=160;s+=`<text x="${x0}" y="${Ys-14}" font-size="20" style="fill:var(--fg)">cutting layout, ${N.sheets.length} sheets of form ply ${PR.sheet.join(" × ")}</text>`;
   N.sheets.forEach((q,i)=>{const ox=x0+i%2*(N.SW*k+24),oy=Ys+Math.floor(i/2)*(N.SH*k+20)+N.SH*k;s+=`<rect x="${ox}" y="${oy-N.SH*k}" width="${N.SW*k}" height="${N.SH*k}" fill="none" stroke="#7d828a" ${NS}/>`;for(const it of q.items)s+=`<path d="${path(it.pts.map(([a,b])=>[ox+a*k,oy-b*k]))}Z" fill="#8a6242" stroke="${E}" stroke-width=".7" ${NS}/>`;});
   const Yt=Ys+Math.ceil(N.sheets.length/2)*(N.SH*k+20)+24;
@@ -1668,8 +1667,8 @@ function pressFiles(stem,g){
     "To take the skin off, lift the load ribs and cross ribs out, slide each outer rib back and lift it away.",
     "The skin can move 2 to 5 mm each way on its hooks. That is room for the aluminium to grow with heat. Sand a small round on the hook tips.",
     `The number on each cross rib is its distance from the nose end of the bottom ribs. The form itself starts ${T.F.f0} mm in from there.`,
-    `The gap for the bar track (${PR.track}), hoses (${PR.hose}), top heater sheets (${PR.sandwich}) and skin (${PR.skin}) is built in, measured from this board's real thickness.`,
-    `Keys on the top beams: one steel key ${PR.fkey[0]} along the press x ${PR.fkey[1]} across x ${PR.fkey[2]} high on the outer edge of each beam's bottom flange, ${PR.fkS} mm from the nose end. Both the board form and the flat form have the notch.`,"",
+    `The gap for the bar track (${PR.track}), hoses (${PR.hose}), top heater mat on the cassette top plate (${PR.sandwich}) and skin (${PR.skin}) is built in, measured from this board's real thickness.`,
+    `Pins: four 12 mm pins pass through the outer ribs into U-slotted steel lugs on the press beams, ${PR.pins.join(" and ")} mm from the nose end of the bottom ribs. The ${PR.pinD} mm holes in the outer ribs are ${PR.pinY} mm above the beam line. Both the board form and the flat form have them.`,"",
     "CUTTING",`Files: one drawing per part, press-sheets with everything laid out, press-skin and top-plate cut once for all boards.`,"Layer PRESS_CUT is the cut. LABELS is text to engrave lightly or switch off. SHEET_REF is the sheet edge, not a cut.",
     "Form ply varies in thickness. Measure the sheet, set it in HØBcad, and test one slot in an offcut before cutting.","Lightly chamfer the tops of the tabs across the rib. Wax the cut edges.","","Calculated, not built or tested. The press needs an engineer's sign-off before it is pressurised.","Generated by HØBcad. Check every file in your CAM program before cutting."].join("\r\n")+"\r\n"]);
   return F;
@@ -1684,8 +1683,7 @@ function press3d(S,g,{put,ext,lam,x0,gTab,gStr,sc}){                       // ad
   M.cb.forEach(c=>put(ext(c.pts,t,(u,v,e)=>[x0+c.s-t/2+e,v+b0,u]),ply(),gTab,1));
   for(let i=0;i<PR.ribs;i++){const y=(i-(PR.ribs-1)/2)*PR.pitch,o=i===0||i===PR.ribs-1;put(ext(o?M.ribT:M.rib,t,(u,v,e)=>[x0+u,v+b0,y-t/2+e]),ply2(),gStr,1);}
   const gC=new T3.Group(),gL=new T3.Group(),gS=new T3.Group(),gH=new T3.Group(),F=M.T;
-  for(const y of[-PR.outY,PR.outY]){put(ext(y>0?F.outer:F.outerB,t,(u,v,e)=>[x0+u,v+b1,y-t/2+e]),ply2(),gC,1);for(const s of PR.pins){const c=new T3.CylinderGeometry(6,6,75,16);c.rotateX(Math.PI/2);c.translate(x0+s,b1+PR.pinY,y*.9);put(c,lam(0x2a2c2f),gC);}
-    bx(PR.fkS,Math.sign(y)*PR.fkey[3],b1,PR.fkey[0],PR.fkey[1],PR.fkey[2],orange,gC);}
+  for(const y of[-PR.outY,PR.outY]){put(ext(y>0?F.outer:F.outerB,t,(u,v,e)=>[x0+u,v+b1,y-t/2+e]),ply2(),gC,1);for(const s of PR.pins){const c=new T3.CylinderGeometry(6,6,75,16);c.rotateX(Math.PI/2);c.translate(x0+s,b1+PR.pinY,y*.9);put(c,lam(0x2a2c2f),gC);}}
   F.X.forEach(c=>put(ext(c.pts,t,(u,v,e)=>[x0+c.s-t/2+e,v+b1,u]),ply(),gC,1));
   for(const y of PR.load)put(ext(F.load,t,(u,v,e)=>[x0+u,v+b1,y-t/2+e]),ply2(),gL,1);
   const band=(z0,z1,W,yc,col,G,a0,a1)=>{const u=[],d=[];for(let a=a0;;a=Math.min(a+10,a1)){u.push([a,M.face(a)+b0-z0]);d.push([a,M.face(a)+b0-z1]);if(a>=a1)break;}put(ext([...u,...d.reverse()],W,(x,y,e)=>[x0+x,y,yc+e-W/2]),lam(col),G);};
