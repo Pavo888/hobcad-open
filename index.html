@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.02</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.03</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -890,7 +890,7 @@ function plateLines(N){const L=[
 function drawPlate(C){
   const{g}=C,N=plateNow(P,g),xm=N.xm,hw=PL.W/2,x0=xm-PL.L/2,x1=xm+PL.L/2;let s="";
   s+=`<rect x="${x0}" y="${-hw}" width="${PL.L}" height="${PL.W}" rx="10" fill="#7f8792" fill-opacity=".5" stroke="#b9bec6" stroke-width="1.2" ${NS}/>`;
-  s+=notchSvg(x0,0,"#b9bec6")+`<text x="${x0+ST.tab.nAt[1]+34}" y="${-hw+15}" font-size="14">notches for the mould tabs, three each side</text>`;
+  s+=notchSvg(x0,0,"#b9bec6")+(P.exBagM?`<text x="${x0+ST.tab.nAt[1]+34}" y="${-hw+15}" font-size="14">notches for the mould tabs, three each side</text>`:"");
   s+=`<path d="${path(g.outline)}Z" fill="#2b2e33" fill-opacity=".85" stroke="var(--board-edge)" stroke-width="1.2" ${NS}/>`+holesSvg(g,"#565b63");
   s+=`<line x1="${xm}" y1="${-hw}" x2="${xm}" y2="${hw}" stroke="#7d828a" stroke-dasharray="10 8" ${NS}/><line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="#7d828a" stroke-dasharray="14 10" ${NS}/>`;
   for(const b of N.others)for(const[u,v]of b.holes)s+=`<circle cx="${u+xm}" cy="${v}" r="${PL.d/2}" fill="#16181b" stroke="#9aa0a8" ${NS}/><text x="${u+xm+4}" y="${v+(v<0?-4:11)}" font-size="9">${esc(b.letter)}</text>`;
@@ -901,9 +901,9 @@ function drawPlate(C){
   s+=`<text x="${x0+34}" y="${hw-12}" font-size="18">nose</text><text x="${x1-34}" y="${hw-12}" text-anchor="end" font-size="18">tail</text>`;
   const PLn=plateLines(N).filter(t=>!/not tested/.test(t));PLn.forEach((t,i)=>s+=`<text x="${x0}" y="${hw+78+i*30}" font-size="20"${i<1?' style="fill:var(--fg)"':""}>${esc(t)}</text>`);
   {const yT=hw+78+PLn.length*30+70,cy=yT+26+hw;                                  // the top plate belongs to the cassette set-up, so it is drawn here, under the notes
-    s+=`<text x="${x0}" y="${yT}" font-size="22">top plate, ${ST.alTop} mm aluminium, ${PL.L} × ${PL.W} mm. One plain sheet with the same six notches, reused for every board</text>`;
+    s+=`<text x="${x0}" y="${yT}" font-size="22">top plate, ${ST.alTop} mm aluminium, ${PL.L} × ${PL.W} mm. One plain sheet${P.exBagM?" with the same six notches":""}, reused for every board</text>`;
     s+=`<g transform="translate(0 ${cy})"><rect x="${x0}" y="${-hw}" width="${PL.L}" height="${PL.W}" rx="10" fill="#c9ced6" stroke="var(--board-edge)" stroke-width="1.5" ${NS}/>`+notchSvg(x0,0,"#555")+`<path d="${path(g.outline)}Z" fill="none" stroke="#7d828a" stroke-dasharray="5 6" ${NS}/></g>`;
-    s+=`<text x="${x0}" y="${cy+hw+30}" font-size="18">dashed: where this board lies under it. It drops over the same six tabs as the cassette plate. Cut file: top-plate.dxf, cut once.</text>`;}
+    s+=`<text x="${x0}" y="${cy+hw+30}" font-size="18">dashed: where this board lies under it.${P.exBagM?" It drops over the same six tabs as the cassette plate.":""} Cut file: top-plate.dxf, cut once.</text>`;}
   return s;
 }
 function plateDxf(N,g,Z){                                                 // the whole plate: zero at its bottom-left corner, nose end on the left, every board's holes on a layer of their own
@@ -917,7 +917,7 @@ function plateDxf(N,g,Z){                                                 // the
    The top edge is the board's pressed base curve set lower, square to the curve, by the layers under the base. Past each tip it carries the kick radius on for 40 mm, so the change of bend is clear of the board, then turns back to level on a 300 mm radius, because the plate runs on past the board. Lowest point 15 mm above the table. s = distance along the strut from its nose end, h = height above the table top. */
 const ST={n:9,t:12,L:1980,pitch:49,slot:31,table:49,low:15,lid:140,back:300,end:1922,lead:50,skin:3,pad:3,bed:2.5,alTop:2,felt:6,feltL:2200,feltW:700,endR:30,sheet:[2440,1220],gap:10,tab:{at:[437,987,1537],len:40,h:25,nAt:[400,950,1500],deep:20.5,snug:40.5,slide:50,bone:1.6},mat:[1850,370]};
 /* Six locating notches, three in each long edge of every plate and layer: the middle pair is snug on its tabs, the outer pairs are longer so the plate can slide as it heats and bends. x0 = the plate's nose end, yc = its centre line. */
-const notchList=(x0,yc)=>ST.tab.nAt.flatMap((c,i)=>[-1,1].map(sg=>{const L=i===1?ST.tab.snug:ST.tab.slide;return{a:x0+c-L/2,b:x0+c+L/2,e:yc+sg*PL.W/2,i:yc+sg*(PL.W/2-ST.tab.deep),sg};}));
+const notchList=(x0,yc)=>!P.exBagM?[]:ST.tab.nAt.flatMap((c,i)=>[-1,1].map(sg=>{const L=i===1?ST.tab.snug:ST.tab.slide;return{a:x0+c-L/2,b:x0+c+L/2,e:yc+sg*PL.W/2,i:yc+sg*(PL.W/2-ST.tab.deep),sg};}));
 const notchEnts=(x0,yc)=>notchList(x0,yc).flatMap(n=>{const r=ST.tab.bone,k=r/Math.SQRT2;return[{layer:"LOCATING_NOTCH_CUT",pts:[[n.a,n.e],[n.a,n.i],[n.b,n.i],[n.b,n.e]]},{layer:"LOCATING_NOTCH_CUT",c:[n.a+k,n.i+n.sg*k,r]},{layer:"LOCATING_NOTCH_CUT",c:[n.b-k,n.i+n.sg*k,r]}];});   // dog-bone relief in the two inside corners so a square tab seats
 const notchSvg=(x0,yc,st)=>notchList(x0,yc).map(n=>`<rect x="${n.a}" y="${Math.min(n.e,n.i)}" width="${n.b-n.a}" height="${ST.tab.deep}" fill="#17181a" stroke="${st}" ${NS}/>`).join("");
 /* Registration (table plans, side tabs): the FRONT and BACK struts (slots 1 and 9) each have three tabs, 25 mm high, at fixed places. Skin, pad, hot bed, cassette plate and top plate each have six notches in their long edges that drop over the tabs. The middle pair is snug and sets the place along and across; the outer pairs let the layer slide 5 mm each way.
@@ -2365,7 +2365,7 @@ ACTIONS.mould=()=>save(fileStem()+"-mould.zip",zip(mouldFiles(fileStem(),P.fmt==
 if(!CUSTOMER)ACTIONS.order=async()=>save(fileStem()+(OPEN?"-cut-package.zip":"-order-pack.zip"),await orderPack());
 /* Open edition: the vacuum table plans, its cutting file and the sublimation notes are plain files that sit beside the page. */
 const sideFile=n=>{const a=document.createElement("a");a.href=sideHref(n);a.download=n;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();$("note").textContent="Downloading "+n+".";};
-ACTIONS.vtPlans=()=>sideFile("vacuum-table-plans.pdf");ACTIONS.vtCut=()=>sideFile("vacuum-table-cutting-file.dxf");ACTIONS.vtSub=()=>sideFile("sublimation-on-the-vacuum-table.pdf");ACTIONS.plPin=()=>sideFile("cassette-pin-detail.pdf");                       // everything a factory needs to quote and build
+ACTIONS.vtPlans=()=>sideFile("vacuum-table-plans.pdf");ACTIONS.vtCut=()=>sideFile("vacuum-table-cutting-file.dxf");ACTIONS.vtSub=()=>sideFile("sublimation-on-the-vacuum-table.pdf");ACTIONS.plPin=()=>sideFile(P.exBagM?"cassette-pin-detail-mould.pdf":"cassette-pin-detail.pdf");                       // everything a factory needs to quote and build
 /* ───────── Ordering: pay in the shop first, then the order pack uploads by itself ─────────
    Off until all three are filled in. host = the only site the flow runs on, shop = the shop product page, upload = the upload script address. */
 const ORDER={host:"",shop:"",upload:""};
