@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.05</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.11</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -472,7 +472,7 @@ const SECTIONS={
  core:[
   {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",Object.keys(INSERT).map(v=>[v,INSERT[v].label]),"full"]},{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
   {t:"Core",items:[{sel:["sidewall","Sidewalls",[["Urethane","Urethane"],["ABS",OPEN?"ABS":"ABS (home build)"]],"homeb"]},{sel:["swCol","Urethane colour",Object.keys(URE),"ure"]},["swW","Sidewall width",0,30,1,"full"],
-    {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],{chk:["hard","Hickory stringers","full"]},
+    {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],{chk:["hard","Hardwood stringers","full"]},
     {chk:["blank","Whole core"]},["bit","+ CNC bit Ø",0,60,1,"ureblank"],["coreShift","Core shift",-200,200,5,"blank"],
     ["nsp","Nose spacer",30,300,5,"abs"],["tsp","Tail spacer",30,300,5,"abs"],{btn:["abstpl","Download glue-up template (PDF)",0,"abs"]},{txt:"Full-size template for gluing the ABS strips and the nose and tail spacer pieces to the core, with the four pin holes marked. One PDF with a full-length page and A4 tiles. Print at 100 %.",grp:"abs"}]},
   {t:"Core profile",items:[["ctn","Nose",2,7,.1],["cfe","Front entry",20,400,5],["ctf","Front stance",2,7,.1],["cfx","Front exit",20,400,5],["ctc","Centre",2,7,.1],
@@ -1332,7 +1332,7 @@ function kit(p,g){
   const over=(b=>`${Math.round(b.w)+40} × ${Math.round(b.h)+40}`)(bbox(o));
   add("","Base",1,p.baseMat.replace(/ \(.*\)/,"")+(w=>w?", "+w+" wide sheet":"")(baseSheetW(p,bbox(pt.base).h)),f1(baseTh(p)),dim(pt.base),"base");
   add("","Steel edge",1,"Snowboard edge, "+(STEPEDGE[p.edgeType]?"step, for a "+STEPEDGE[p.edgeType].label:p.edgeType.toLowerCase()),`${f2(p.edgeH)} × ${f2(p.edgeW)}`,`${f1(per/1000)} m long`,"bent round the base");
-  add("","Core blank",1,p.coreMat+(p.hard?", hickory stringers":""),`${bl.T}, cut to ${f1(Math.max(p.ctf,p.ctc,p.ctr))}`,`${bl.L} × ${bl.W}`+(bl.custom?`, ${p.lamN} × ${p.lamW} laminates`:""),abs?"core":"core, sidewall-channel");
+  add("","Core blank",1,p.coreMat+(p.hard?", hardwood stringers":""),`${bl.T}, cut to ${f1(Math.max(p.ctf,p.ctc,p.ctr))}`,`${bl.L} × ${bl.W}`+(bl.custom?`, ${p.lamN} × ${p.lamW} laminates`:""),abs?"core":"core, sidewall-channel");
   if(abs){add("","Sidewall strips",2,"ABS sidewall strip",f1(Math.max(p.ctf,p.ctc,p.ctr)),`${p.swW} wide, ${f1(per/2000)} m long`,"sidewall");}
   else add("","Sidewall urethane",1,"Urethane, "+p.swCol.toLowerCase(),"","poured in the channel","sidewall-channel");
   add("","Inserts",g.holes.length,"Threaded insert M6, "+(INSERT[p.insType]||INSERT["Round flange"]).label.toLowerCase(),f1(insHt(p,g)),"","positions in core");
@@ -2010,7 +2010,7 @@ function specSheet(g){
    `SHAPE`,`Length ${Math.round(g.pressed)} mm pressed, tip to tail in a straight line`,`Material length ${Math.round(g.length)} mm, measured along the board (nose ${P.nl}, running ${P.rl}, tail ${P.tl}). Parts are cut to this.`,`Widths nose ${P.nw}, waist ${f1(g.waist)}, tail ${P.tw} mm`,`Sidecut ${P.type}, ${rad}`,
    `Stance ${P.stance} mm, setback ${P.setback} mm`,`Inserts ${g.holes.length/2} per foot, 40 mm across, front rows at ${P.space<30?20:40} mm`,insSpec(P),
    `Camber ${P.camber} mm, peak ${f1(g.cs)} mm behind the centre of the running length (${P.camW?"on the waist":"free"}, shift ${P.cset} mm), early rise nose ${P.crn} / tail ${P.crt} mm`,`Kick: true arcs, radius nose ${P.tipr} / tail ${P.tailr} mm, over the nose and tail lengths. Tip height nose ${f1(g.noseH)} / tail ${f1(g.tailH)} mm`,``,
-   `CORE`,`${P.coreMat} core blank ${blankTxt(P).replace(/×/g,"x")} mm${P.hard?" with hickory stringers under the inserts":""}, sidewall ${P.sidewall}${P.sidewall==="Urethane"?" ("+P.swCol+") "+P.swW+" mm, channel adds "+P.bit+" mm bit, routed "+f1(blankOf(P).T-1)+" mm deep, leaving 1 mm of blank under it":" strip "+P.swW+" mm, glued to the core"}`,
+   `CORE`,`${P.coreMat} core blank ${blankTxt(P).replace(/×/g,"x")} mm${P.hard?" with hardwood stringers under the inserts":""}, sidewall ${P.sidewall}${P.sidewall==="Urethane"?" ("+P.swCol+") "+P.swW+" mm, channel adds "+P.bit+" mm bit, routed "+f1(blankOf(P).T-1)+" mm deep, leaving 1 mm of blank under it":" strip "+P.swW+" mm, glued to the core"}`,
    `Thickness nose ${f1(P.ctn)}, front stance ${f1(P.ctf)}, centre ${f1(P.ctc)}, rear stance ${f1(P.ctr)}, tail ${f1(P.ctt)} mm`,
    `Stations from centre: front entry ${Math.round(cp.FE)}, front exit ${Math.round(cp.FX)}, rear entry ${Math.round(cp.RE)}, rear exit ${Math.round(cp.RX)} mm`,
    ...(P.sidewall==="ABS"?[`Nose and tail spacers: ${parts(P,g).sp.map(q=>`${q.nose?"nose":"tail"} ${Math.round(q.len)} x ${q.W} mm`).join(", ")}, cut square and trimmed with the board after pressing`]:[`No tip spacers: the core runs full length`]),``,
@@ -2041,7 +2041,7 @@ function packageFiles(){
   if(on("ex_base"))F.push([`${st}-base.${fm}`,doc([{layer:"BASE_CUT",pts:pt.base},ref,cl])]);
   const CA=!hp&&P.ex_cas&&!SHARED(P)?cassette(P,g):null,earEnts=CA?CA.pins.flatMap(q=>[...(CA.corner?[]:[{layer:"CORE_EAR",pts:q.ear}]),pinEnt(CA,q,"PIN_HOLES")]):[];
   const PN=FAC&&(hp||SHARED(P)&&!!P.ex_cas)?plateNow(P,g):null,postEnts=PN?PN.holes.filter(q=>q[2]==="p").map(q=>({layer:"POST_HOLES",c:[q[0]+PN.xm,q[1],(PL.post+.3)/2]})):[];   // factory: the four post pins of the shared cassette plate go up into the urethane, so the core is drilled for them
-  if(on("ex_core"))F.push([`${st}-core.${fm}`,doc([{layer:"CORE_WOOD",pts:pt.wood},...(P.hard?(b=>[[10,30],[-30,-10]].map(([a,c])=>({layer:"HICKORY_STRINGERS",pts:[[b.x,a],[b.x+b.w,a],[b.x+b.w,c],[b.x,c]]})))(bbox(pt.wood)):[]),...pt.sp.map(s=>({layer:"TIP_SPACER",pts:s.rect})),...earEnts,...postEnts,ref,cl,...insEnts(g)])]);
+  if(on("ex_core"))F.push([`${st}-core.${fm}`,doc([{layer:"CORE_WOOD",pts:pt.wood},...(P.hard?(b=>[[10,30],[-30,-10]].map(([a,c])=>({layer:"HARDWOOD_STRINGERS",pts:[[b.x,a],[b.x+b.w,a],[b.x+b.w,c],[b.x,c]]})))(bbox(pt.wood)):[]),...pt.sp.map(s=>({layer:"TIP_SPACER",pts:s.rect})),...earEnts,...postEnts,ref,cl,...insEnts(g)])]);
   if(on("ex_sw"))F.push(P.sidewall==="ABS"?[`${st}-sidewall.${fm}`,doc([{layer:"SIDEWALL_INNER",pts:pt.woodFull},{layer:"SIDEWALL_OUTER",pts:g.outline},cl])]
     :[`${st}-sidewall-channel.${fm}`,doc([{layer:"CHANNEL_INNER",pts:pt.woodFull},{layer:"CHANNEL_OUTER",pts:pt.chanOut},...(CA?CA.pins.map(q=>({layer:"POUR_POCKET",pts:q.pocket})):[]),ref,cl])]);
   if(hp){const seen=new Set(),one=all.filter(e=>{const k=e.layer+"|"+JSON.stringify(e.pts?[e.pts.length,e.pts[0],e.pts[e.pts.length>>1]]:e.c||e.line);if(seen.has(k))return false;seen.add(k);return true;});
