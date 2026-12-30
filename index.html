@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.03</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.04</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -878,7 +878,7 @@ function plateNow(p,g){                                                  // this
 function plateLines(N){const L=[
   N.on?`This board is on the plate as board ${N.letter}.`:`This board is not on the plate yet. It would be board ${N.letter}.`,
   `12 location pins: 4 snug along each side, ${PL.out} mm outside the steel edge, and 2 at the nose and 2 at the tail set ${PL.tipGap} mm clear for heat growth`,
-  `The 4 ringed pins carry a ${PL.post} mm post, ${PL.postH} mm high, up into the urethane just outside the outline. They hold the core (POST_HOLES in the core drawing)`,
+  `The 4 ringed pins carry a ${PL.post} mm post, ${PL.postH} mm high, up into the urethane just outside the outline. They hold the core (POST_HOLES in the core drawing, drilled straight through the urethane)`,
   `Every hole is a plain ${PL.d} mm hole. Pins drop in through the release film: head ${PL.head} mm across, ${PL.headH} mm high`,
   `Plate ${PL.L} × ${PL.W} × ${PL.T} mm aluminium: ${N.others.length+1} board${N.others.length?"s":""}, ${N.count} holes, the closest two ${f1(Math.floor(N.near*10)/10)} mm apart`,
   `The steel edge is glued to the base before lay-up. The top sheet has no holes`];
@@ -1285,9 +1285,10 @@ function drawMould(C){                                                 // plan o
       s+=R(dx,c8-PL.d/2*k8,0,PL.T,"#9aa1ab")+R(c8+PL.d/2*k8,dx+330,0,PL.T,"#9aa1ab");
       s+=R(dx,e-P.edgeW*k8,PL.T,PL.T+bt,"#2c2e33",`stroke="#8a9099" ${NS}`)+R(e-P.edgeW*k8,e,PL.T,PL.T+P.edgeH,"#c9ced6");
       s+=R(dx,e-P.swW*k8,zc,zc+7,"var(--wood)")+R(e-P.swW*k8,e+9*k8,zc,zc+7,"#e0703a",`fill-opacity=".8"`);
+      s+=R(c8-(PL.post+.3)/2*k8,c8+(PL.post+.3)/2*k8,PL.T+PL.headH,zc+7,"#17181a");
       s+=R(c8-PL.d/2*k8,c8+PL.d/2*k8,0,PL.T,"#f2f3f5")+R(c8-PL.head/2*k8,c8+PL.head/2*k8,PL.T,PL.T+PL.headH,"#f2f3f5",`stroke="#111" ${NS}`)+R(c8-PL.post/2*k8,c8+PL.post/2*k8,PL.T+PL.headH,PL.T+PL.headH+PL.postH,"#f2f3f5",`stroke="#111" ${NS}`);
       s+=`<text x="${c8+52}" y="${Z(zc+3)}" font-size="15">urethane sidewall</text><text x="${c8+52}" y="${Z(PL.T+.4)}" font-size="15">pin head, against the steel edge</text><text x="${dx+4}" y="${Z(-1.9)}" font-size="15">cassette plate</text><text x="${dx+4}" y="${Z(zc+8)}" font-size="15">core</text>`;
-      s+=cap(dx,`post pin detail, ×${k8}`,`Ø${PL.d} drop-in pin, ${PL.head} mm head ${PL.headH} high, Ø${PL.post} × ${PL.postH} post in the urethane,`,`${PL.out} mm outside the steel edge. The 8 edge pins have no post`);}
+      s+=cap(dx,`post pin detail, ×${k8}`,`Ø${PL.d} drop-in pin, ${PL.head} mm head ${PL.headH} high, Ø${PL.post} × ${PL.postH} post in a hole straight through the urethane,`,`${PL.out} mm outside the steel edge. The 8 edge pins have no post`);}
     else s+=cap(dx,`skin tab detail, ×${k}`,`${M.tabL} × ${f1(M.tabH)} mm tab on ribs L1 and L${n},`,`slot ${f1(M.slotL)} × ${f1(M.slotW)}, tab 0.5 mm below the face`);}
   /* press load */
   const N=M.nest,kN=v=>f1(v/1000)+" kN ("+f1(v/9806.65)+" t)",ln=[
@@ -2021,7 +2022,7 @@ function specSheet(g){
      C.corner?`The four locating pins go through holes in the outside corners of the square nose and tail spacer pieces (TIP_SPACER and PIN_HOLES in the core drawing, and on the glue-up template). The topsheet is the full printed sheet, punched at each pin. Everything outside the board is trimmed off after pressing.`:`The core carries four urethane ears with pin holes (CORE_EAR and PIN_HOLES in the core drawing, POUR_POCKET in the sidewall channel drawing). The topsheet is the full printed sheet, punched at each pin. Trim the ears off with the flash after pressing.`,``])(cassette(P,g)):[]),
    ...(FAC&&(isHP(P)||SHARED(P)&&P.ex_cas)?(N=>[`CASSETTE`,`The board is laid up on the shared ${PL.T} mm aluminium cassette plate, ${PL.L} x ${PL.W} mm. ${N.on?`It is board ${N.letter} on the plate.`:`It is NOT on the plate record yet (it would be board ${N.letter}): add it in Export before cutting, so the holes are kept.`}`,
      `12 plain ${PL.d} mm holes (cassette-plate.dxf, layer PIN_HOLES_${N.letter}; ${isHP(P)?"zero at the plate's bottom-left corner":"same zero as the board drawings"}, nose end on the left). Drop-in pins with a ${PL.head} mm head, ${PL.headH} mm high: 4 snug along each side ${PL.out} mm outside the steel edge, 2 at the nose and 2 at the tail ${PL.tipGap} mm clear.`,
-     `Four of the side pins carry a ${PL.post} mm post, ${PL.postH} mm high, that holds the core: POST_HOLES in the core drawing, in the urethane ${PL.out} mm outside the outline. The steel edge is glued to the base before lay-up. The top sheet has no holes.`,``])(plateNow(P,g)):[]),
+     `Four of the side pins carry a ${PL.post} mm post, ${PL.postH} mm high, that holds the core: POST_HOLES in the core drawing, drilled straight through the urethane ${PL.out} mm outside the outline. The steel edge is glued to the base before lay-up. The top sheet has no holes.`,``])(plateNow(P,g)):[]),
    `NOTES`,isHP(P)?`All drawings are DXF, full size in millimetres, with the board lying horizontal and the nose on the left. Zero is ${FACM} mm outside the bottom-left corner of the finished board (nose tip at X ${FACM}, lowest point of the outline at Y ${FACM}), so every coordinate is positive. Every drawing shares that zero, so the parts overlay.`:`All drawings are full size in millimetres, with the board lying horizontal and the nose on the left. Zero is ${FACM} mm outside the bottom-left corner of the cassette plate, so every coordinate is positive. The board and cassette drawings all share that zero, so the parts overlay and the pin holes line up. Each mould sheet and skin has zero at its own bottom-left corner.`,
    `The profile CSVs measure x from the nose tip.`,`In the finished outline drawing the insert circles mark centres at 6 mm diameter. The core drawing carries the routing sizes.`,`Base print files (PDF, SVG, PSD) are mirrored across the board, ready to print on the back of a clear base.`,
    `Generated by HØBcad. Check every file in your CAM program before cutting.`);
