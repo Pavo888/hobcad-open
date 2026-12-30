@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.12</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.16</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -261,6 +261,106 @@ function linkBoard(){
   document.getElementById("note").textContent=msg;saveToast(msg);
 }
 document.addEventListener("DOMContentLoaded",linkBoard);
+/* 2.13 (Pav, 2026-12-30): tail cuts. The tail can be left round (as before), cut square, cut to a swallowtail or notched. The cut is made in geometry(), so every drawing,
+   cutting file, the plate, the mould and the print files follow it. Lengths stay true: the finished tips still reach the tail length, and the depth is measured from them.
+   Corners are rounded to one radius so a steel edge or the base can follow them. tcFillet rounds one corner of a line of points; tailCut builds the +y half of the tail. */
+const TCMIN=15,TCWRAP=12,TCWRAPI=8,   /* 2.16: with the steel edge wrapping the cut, corners go no tighter than 12 mm (8 mm inside a notch) */
+  TCUTS=["Round","Square","Swallowtail","Notch"],tcKind=p=>p.tailCut==="Square cut"?"Square":p.tailCut,tcOn=p=>!!p.tailCut&&p.tailCut!=="Round"&&TCUTS.includes(tcKind(p));
+function tcFillet(Q,i,R){
+  const C=Q[i],a=Q[i-1],b=Q[i+1],s=Math.sign((C[0]-a[0])*(b[1]-C[1])-(C[1]-a[1])*(b[0]-C[0]))||1;
+  const sg=j=>{const p=Q[j],q=Q[j+1],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;return{p,dx,dy,n:[-dy/l*s,dx/l*s]};};
+  for(let r=R;r>=1;r*=.85){let best=null;
+    for(let ka=0;ka<70&&i-1-ka>=0;ka++){if(ka&&Q[i-ka][2])break;const A=sg(i-1-ka);
+      for(let kb=0;kb<70&&i+kb+1<Q.length;kb++){if(kb&&Q[i+kb][2])break;if(best&&ka+kb>=best.k)break;const B=sg(i+kb);
+        const ax=A.p[0]+A.n[0]*r,ay=A.p[1]+A.n[1]*r,bx=B.p[0]+B.n[0]*r,by=B.p[1]+B.n[1]*r,den=A.dx*B.dy-A.dy*B.dx;if(Math.abs(den)<1e-9)continue;
+        const t=((bx-ax)*B.dy-(by-ay)*B.dx)/den,u=((bx-ax)*A.dy-(by-ay)*A.dx)/den,tol=.25;
+        if(t<-tol||t>1+tol||u<-tol||u>1+tol)continue;best={k:ka+kb,ka,kb,A,B,t:Math.max(0,Math.min(1,t)),u:Math.max(0,Math.min(1,u))};}}
+    if(!best)continue;
+    const{A,B,t,u}=best,Ta=[A.p[0]+A.dx*t,A.p[1]+A.dy*t],Tb=[B.p[0]+B.dx*u,B.p[1]+B.dy*u],c=[(Ta[0]+A.n[0]*r+Tb[0]+B.n[0]*r)/2,(Ta[1]+A.n[1]*r+Tb[1]+B.n[1]*r)/2];
+    const a0=Math.atan2(Ta[1]-c[1],Ta[0]-c[0]);let da=Math.atan2(Tb[1]-c[1],Tb[0]-c[0])-a0;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+    const n=Math.max(2,2*Math.ceil(Math.abs(da)/Math.max(.16,1.6/r))),arc=[Ta];for(let k=1;k<n;k++)arc.push([c[0]+r*Math.cos(a0+da*k/n),c[1]+r*Math.sin(a0+da*k/n)]);arc.push(Tb);
+    return{pts:[...Q.slice(0,i-best.ka),...arc,...Q.slice(i+best.kb+1)],r,Ta,Tb};}
+  const o=Q.slice();o[i]=[C[0],C[1]];return{pts:o,r:0,Ta:C,Tb:C};
+}
+function tailCut(p,h,te,endF,hw){
+  if(!tcOn(p))return te;
+  const tip=h+p.tl,y0=te.y0,kind=tcKind(p),R0=p.tcr==null||!isFinite(+p.tcr)?TCMIN:Math.max(p.tcWrap?TCWRAP:0,+p.tcr),D=Math.max(10,Math.min(p.tl,+p.tcd||60));
+  const sl=(hw(h)-hw(h-.5))/.5,cv=Math.max(0,(hw(h)-2*hw(h-20)+hw(h-40))/400),ysc=u=>y0+sl*u+cv*u*u/2,nf=1.5+2.5*Math.max(0,Math.min(100,p.tfull))/100;   // the sidecut carried on past the contact point: a swallowtail can flare out along it
+  const flare=(X,Wd)=>{const L=X-h,k=Math.max(0,ysc(L)-Wd/2),c=[[h,y0]];for(let i=1;i<=28;i++){const t=i/28;c.push([h+L*t,ysc(L*t)-k*Math.pow(t,nf),i===28?1:0]);}c.forEach(q=>{if(!q[2])q.length=2;});return c;};
+  const yAt=(c,X)=>{for(let i=1;i<c.length;i++)if(c[i][0]>=X){const a=c[i-1],b=c[i];return a[1]+(b[1]-a[1])*(X-a[0])/((b[0]-a[0])||1);}return 0;};
+  const curve=L=>[[h,y0],...endF(L).pts];
+  const upTo=(c,X)=>[...c.filter(q=>q[0]<X-.5),[X,yAt(c,X),1]];                                     // the tail curve as far as station X, ending in a marked corner
+  const wide=(X,W)=>{let a=X-h,b=40*(X-h);if(yAt(curve(b),X)<W/2)return curve(b);for(let i=0;i<40;i++){const m=(a+b)/2;if(yAt(curve(m),X)<W/2)a=m;else b=m;}return curve(b);};   // the same tail curve, drawn longer, so it is W wide where it is cut off at X
+  const rad=(v,f)=>v==null||!isFinite(+v)?R0:Math.max(p.tcWrap?f:0,+v),NO=rad(p.tcro,TCWRAP),NI=rad(p.tcri,TCWRAPI);let Ro=NO,Ri=NI,uo=NO,ui=NI;   // notch: outside corners (tail meets cut) and inside corners (bottom of the slot) each have their own radius
+  let xT=tip,xR=tip-D,half=null,used=R0,start=tip,W=0,E=null;
+  for(let it=0;it<14;it++){let K;used=R0;
+    if(kind==="Notch"){const c=curve(xT-h);W=Math.max(10,Math.min(Math.max(10,2*y0-4*R0-20),+p.tcw||40));let j=c.length-1;while(j>1&&c[j-1][1]<W/2)j--;
+      const a=c[j-1],b=c[j],xi=a[0]+(b[0]-a[0])*(a[1]-W/2)/((a[1]-b[1])||1),xr=Math.min(xR,xi-5);K=[...c.slice(0,j),[xi,W/2,1],[xr,W/2,2],[xr,0]];
+      const cap=Math.max(0,xi-xr-1),im=Math.min(W/2-.01,cap);                                        // the side of the slot has to hold both corners: the one being changed gives way to the other
+      if(p.tcPri==="i"){Ro=Math.min(NO,cap);Ri=Math.max(0,Math.min(NI,im,cap-Ro));}else{Ri=Math.min(NI,im);Ro=Math.max(0,Math.min(NO,cap-Ri));}uo=Ro;ui=Ri;}
+    else if(kind==="Swallowtail"){W=Math.max(80,Math.min(LIMITS.maxWidth,2*ysc(xT-h),+p.tcw||120));K=[...flare(xT,W),[Math.min(xR,xT-5),0,1]];}
+    else{W=Math.max(2*R0+10,Math.min(1.8*y0,+p.tcw||120));const c=upTo(wide(xT,W),xT);W=2*c[c.length-1][1];K=[...c,[xT,0]];}
+    let F=[...K,...K.slice(0,-1).reverse().map(q=>[q[0],-q[1],q[2]])];start=tip;
+    for(let g=0;g<8;g++){const i=F.findIndex(q=>q[2]);if(i<0)break;
+      const fl=F[i][2],want=kind==="Notch"?(fl===2?Ri:Ro):kind==="Square"?Math.min(R0,W/2-.5):R0;if(want<.5){start=Math.min(start,F[i][0]);F=F.slice();F[i]=[F[i][0],F[i][1]];used=Math.min(used,R0);if(kind==="Notch"){if(fl===2)ui=0;else uo=0;}continue;}
+      const f=tcFillet(F,i,want);if(kind==="Notch"){if(fl===2)ui=Math.min(ui,f.r);else uo=Math.min(uo,f.r);}
+      if(f.r<want-.01&&!(F[i][2]===2&&f.r>=W/2-.02))used=Math.min(used,f.r);else if(F[i][2]===2)used=Math.min(used,want);
+      start=Math.min(start,f.Ta[0],f.Tb[0]);F=f.pts;}
+    half=[];for(let i=0;i<F.length;i++){const q=F[i];if(i&&q[1]<=1e-6){const a=F[i-1];half.push(Math.abs(q[1])<=1e-6?[q[0],0]:[a[0]+(q[0]-a[0])*a[1]/(a[1]-q[1]),0]);break;}half.push([q[0],q[1]]);}
+    const mx=Math.max(...half.map(q=>q[0])),xr=half[half.length-1][0];E={mx,xr};
+    xT+=tip-mx;if(kind!=="Square")xR+=tip-D-xr;}
+  {const o=[half[0]];for(let i=1;i<half.length;i++){const q=half[i],l=o[o.length-1];if(i===half.length-1||Math.hypot(q[0]-l[0],q[1]-l[1])>.6)o.push(q);}half=o;}
+  const B=endF(Math.max(p.tl,xT-h));
+  return{pts:half.slice(1),p1:B.p1,p2:B.p2,y0,hf:B.hf,hb:[Math.min(B.hb[0],start),B.hb[1]],cut:{kind,R:kind==="Notch"?Math.min(uo,ui):used,want:kind==="Notch"?Math.min(uo,ui):R0,Ro:uo,Ri:ui,W,D:kind==="Square"?0:tip-E.xr,start,root:E.xr}};
+}
+/* Where the steel edge ends on a cut tail: a set distance past the tail contact point (so the edge still covers the part that meets the snow), never into the cut itself. 0 = the edge wraps the cut. */
+function tcEdgeEnd(p,g){const c=g.te&&g.te.cut;if(!c||p.tcWrap)return 0;return Math.max(g.h,Math.min(g.h+Math.max(0,+p.tcEdge||0),g.h+p.tl));}
+/* which outline points carry the steel edge: the outer run as far as the edge end. The inside of the cut (from each tip in to the centreline) never does unless the edge wraps. */
+function tcEdged(p,g){const o=g.outline,n=o.length,xe=tcEdgeEnd(p,g);if(!xe)return null;
+  let T=1;while(T<n&&Math.abs(o[T][1])>1e-6)T++;let k=0;for(let i=1;i<=T;i++)if(o[i][0]>o[k][0]+1e-9)k=i;
+  const E=o.map(q=>q[0]<=xe+1e-9);for(let i=k+1;i<=T;i++){E[i]=false;if(i<T)E[n-i]=false;}return E;}
+/* Offsets of a cut tail: the plain offset, then any point that ended up nearer the outline than the offset itself (a loop at a tight corner) is dropped. Only the tail is checked. */
+function tcClean(o,q,d,on){const x0=o.tcx-40,S=[];for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];if(Math.max(a[0],b[0])>=x0-20)S.push([a,b]);}
+  const near=c=>{let m=1e9;for(const[a,b]of S){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((c[0]-a[0])*dx+(c[1]-a[1])*dy)/((dx*dx+dy*dy)||1)));m=Math.min(m,Math.hypot(c[0]-a[0]-t*dx,c[1]-a[1]-t*dy));}return m;};
+  let r=q.filter((c,i)=>c[0]<x0||(on&&!on[i])||near(c)>=Math.abs(d)-.06);
+  for(let pass=0;pass<6;pass++){let hit=0;const n=r.length;                                          // any small loop still left: cut it out at the crossing
+    for(let i=0;i<n&&!hit;i++){const a=r[i],b=r[(i+1)%n];if(Math.max(a[0],b[0])<x0)continue;
+      for(let k=2;k<40&&k<n-2&&!hit;k++){const j=(i+k)%n,c=r[j],e=r[(j+1)%n],den=(b[0]-a[0])*(e[1]-c[1])-(b[1]-a[1])*(e[0]-c[0]);if(Math.abs(den)<1e-12)continue;
+        const t=((c[0]-a[0])*(e[1]-c[1])-(c[1]-a[1])*(e[0]-c[0]))/den,u=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/den;
+        if(t>1e-9&&t<1-1e-9&&u>1e-9&&u<1-1e-9){const X=[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])],gone=new Set();for(let m=1;m<=k;m++)gone.add((i+m)%n);
+          const o2=[];for(let m=0;m<n;m++){if(!gone.has(m))o2.push(r[m]);if(m===i)o2.push(X);}r=o2;hit=1;}}}
+    if(!hit)break;}
+  return r;}
+function tcOffset(o,d){return tcClean(o,offset(o.slice(),d),d);}
+function tcBase(p,g,base){const xe=tcEdgeEnd(p,g),o=g.outline,E=tcEdged(p,g);if(!E)return base;
+  const raw=offset(o.slice(),p.edgeW),out=[],on=[],n=o.length,at=(a,b)=>{const t=(xe-a[0])/((b[0]-a[0])||1);return[xe,a[1]+t*(b[1]-a[1])];};
+  for(let i=0;i<n;i++){const j=(i+1)%n;out.push(E[i]?raw[i]:o[i]);on.push(E[i]);
+    if(E[i]!==E[j]&&(o[i][0]-xe)*(o[j][0]-xe)<0){const A=at(raw[i],raw[j]),B=at(o[i],o[j]);out.push(...(E[i]?[A,B]:[B,A]));on.push(0,0);}}
+  return tcClean(o,out,p.edgeW,on);}
+const tcMark=g=>{const x=tcEdgeEnd(P,g);if(!x)return"";const y=halfAt(g,x);return`<line x1="${x}" y1="${y+10}" x2="${x}" y2="${y+44}" stroke="var(--accent)" ${NS}/><text x="${x}" y="${y+72}" text-anchor="middle" font-size="24">edge ends</text>`;};
+const tcSpec=(p,g)=>{const c=g.te&&g.te.cut;if(!c)return[];const xe=tcEdgeEnd(p,g);
+  return[`Tail cut: ${c.kind.toLowerCase()}${c.kind==="Square"?`, ${Math.round(c.W)} mm wide at the end`:`, ${Math.round(c.D)} mm deep, ${Math.round(c.W)} mm wide`}${c.kind==="Notch"?`, corner radius ${f1(c.Ro)} mm outside, ${f1(c.Ri)} mm inside`:c.R<.5?", square corners":`, corners rounded to ${f1(c.R)} mm radius`}`,
+    xe?`Steel edge ends ${Math.round(xe-g.h)} mm past the tail contact points (${g.h+p.tl-xe<.5?"right to the tail tip":Math.round(g.h+p.tl-xe)+" mm before the tail tip"}). From there the base is cut to the outline and the sidewall carries on round the cut.`:`Steel edge wraps the tail cut, bent to ${f1(c.R)} mm radius.`];};
+let TCPREV=null;
+function tcPre(p){if(p.tailCut==="Square cut")p.tailCut="Square";if(p.tailCut!=="Notch"){TCPREV=null;return;}                 // which notch radius was moved last: that one gives way when the slot runs out of room
+  if(TCPREV){if(p.tcri!==TCPREV[1])p.tcPri="i";else if(p.tcro!==TCPREV[0])p.tcPri="o";}}
+function tcSync(p,g){if(!tcOn(p))return;const fix=(k,v)=>{if(p[k]!==v){p[k]=v;for(const id of["n_"+k,"r_"+k]){const e=document.getElementById(id);if(e)e.value=v;}}};
+  if(p.tcd>p.tl)fix("tcd",p.tl);if(p.tcEdge>p.tl)fix("tcEdge",p.tl);
+  const c=g&&g.te&&g.te.cut;
+  if(c&&c.kind==="Notch"){for(const[k,v]of[["tcro",c.Ro],["tcri",c.Ri]]){if(p[k]>v+.05)fix(k,Math.floor(v));else{const f=k==="tcro"?TCWRAP:TCWRAPI;if(p.tcWrap&&p[k]<f&&v>=f)fix(k,f);}}TCPREV=[p.tcro,p.tcri];}
+  else if(p.tcWrap&&p.tcr<TCWRAP)fix("tcr",TCWRAP);}
+function tcWarn(p,g,w){const c=g.te&&g.te.cut;if(!c)return;
+  if(c.R<c.want-.05)w.push(`The tail cut has room for ${f1(c.R)} mm corners only, not ${c.want} mm. Make the cut wider or shallower for a bigger radius.`);
+  if(p.tcWrap&&c.R<=20)w.push(`Steel edge bent to ${f1(c.R)} mm round the tail cut. As a guide, edge bends to about 20 to 30 mm cold and 8 to 12 mm softened with a torch. These are calculated, not tested: try a bend on scrap edge first.`);}
+/* spinning 3D board: the inside of a swallowtail or notch. inn = the cut's edge from one tip down to the centreline; yin(x) = how far out from the centreline the cut reaches at a station. */
+function tcInner(g,fine){const c=g.te&&g.te.cut;if(!c||c.kind==="Square")return null;
+  const o=g.outline;let k=0;for(let i=1;i<o.length&&o[i][1]>=-1e-6;i++)if(o[i][0]>o[k][0])k=i;
+  const inn=[];for(let i=k;i<o.length;i++){inn.push(o[i]);if(o[i][1]<=1e-6)break;}
+  const root=inn[inn.length-1][0],yin=x=>{if(x<=root)return 0;for(let i=1;i<inn.length;i++){const a=inn[i-1],b=inn[i];if((a[0]-x)*(b[0]-x)<=0)return a[0]===b[0]?Math.max(a[1],b[1]):a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}return 0;};
+  const wAt=x=>{for(let i=1;i<fine.length;i++)if(fine[i][0]>=x){const a=fine[i-1],b=fine[i];return a[1]+(b[1]-a[1])*(x-a[0])/((b[0]-a[0])||1);}return fine[fine.length-1][1];};
+  const add=[root-.02,...inn.map(q=>q[0])].filter(x=>x<fine[fine.length-1][0]-.3&&fine.every(f=>Math.abs(f[0]-x)>.3)).map(x=>[x,wAt(x)]);
+  fine.push(...add);fine.sort((a,b)=>a[0]-b[0]);
+  return{inn,yin:x=>Math.min(yin(x),wAt(x))};}
 </script>
 <script>
 "use strict";
@@ -443,7 +543,7 @@ const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0])
 const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
-  nfull:55,nblunt:60,tfull:55,tblunt:60,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
+  nfull:55,nblunt:60,tfull:55,tblunt:60,tailCut:"Round",tcw:120,tcd:60,tcr:15,tcro:15,tcri:15,tcPri:"o",tcWrap:1,tcEdge:40,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
   /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
   /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
@@ -468,6 +568,7 @@ const SECTIONS={
     ["r","Radius",4000,30000,100,"radial"],["qt","Tip and tail",4000,30000,100,"quad"],["qc","Between feet",4000,30000,100,"quad"],["rn","Nose",4000,30000,100,"prog"],["rc","Centre",4000,30000,100,"prog"],["rt","Tail",4000,30000,100,"prog"],["bias","Waist offset",-200,200,1]]},
   {t:"Stance",items:[["stance","Stance width",400,700,5],["setback","Setback",-100,100,5],{chk:["follow","Waist follows stance"]}]},
   {t:"Nose and tail shape",items:[["nfull","Nose fullness",10,100,1],["nblunt","Nose bluntness",0,100,1],["tfull","Tail fullness",10,100,1],["tblunt","Tail bluntness",0,100,1]]},
+  {t:"Tail cut",items:[{sel:["tailCut","Tail shape",TCUTS]},["tcw","Cut width",10,340,1,"tcOn"],["tcd","Cut depth",10,400,1,"tcDeep"],["tcr","Corner radius",0,80,1,"tcOne"],["tcro","Outside radius",0,150,1,"tcNotch"],["tcri","Inside radius",0,150,1,"tcNotch"],{chk:["tcWrap","Steel edge wraps the cut","tcOn"]},["tcEdge","Edge runs past",0,400,5,"tcStop"]]},
   {t:"Camber",items:[["camber","Camber height",-5,10,1],["cset","Camber shift",-300,300,5],{chk:["camW","Camber follows waist"]},["crn","Nose early rise",0,200,5],["crt","Tail early rise",0,150,5],["tipr","Nose kick",250,5000,10],["tailr","Tail kick",250,5000,10]]}],
  core:[
   {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",Object.keys(INSERT).map(v=>[v,INSERT[v].label]),"full"]},{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
@@ -507,7 +608,7 @@ const SECTIONS={
 };
 {const E=SECTIONS.export,m=E.splice(E.findIndex(s=>s.grp==="plsec"),1)[0];E.splice(E.findIndex(s=>s.grp==="oldcas")+1,0,m);}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
-const VIS={press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
+const VIS={tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
   full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide]),inscustom:()=>!CUSTOMER&&P.insH===0};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
@@ -600,9 +701,9 @@ function geometry(p){
     for(let i=1;i<=28;i++)pts.push(B(i/28));
     return{pts,p1,p2,y0,hf:B(1/3),hb:B(2/3)};                          // hf, hb: the points on the edge that fullness and bluntness pull hardest, where their handles sit
   }
-  const ne=end(-1,p.nl,p.nfull,p.nblunt),te=end(1,p.tl,p.tfull,p.tblunt),nose=ne.pts,tail=te.pts;
+  const ne=end(-1,p.nl,p.nfull,p.nblunt),te=tailCut(p,h,end(1,p.tl,p.tfull,p.tblunt),L=>end(1,L,p.tfull,p.tblunt),hw),nose=ne.pts,tail=te.pts;
   const top=[...nose.slice().reverse(),...side,...tail];               // nose tip → tail tip, +y edge
-  const outline=[...top,...top.slice(1,-1).reverse().map(([x,y])=>[x,-y])];
+  const outline=[...top,...top.slice(1,-1).reverse().map(([x,y])=>[x,-y])];if(te.cut){outline.tc=1;outline.tcx=te.cut.start;}
   const mx=a=>2*Math.max(...a.map(q=>q[1])),maxWn=Math.max(p.nw,mx(nose)),maxWt=Math.max(p.tw,mx(tail)),maxWs=mx(side);
   let waist=1e9,waistX=0,wi=0;side.forEach(([x,y],i)=>{if(2*y<waist){waist=2*y;waistX=x;wi=i;}});
   if(wi>0&&wi<N){const a=side[wi-1][1],b=side[wi][1],c2=side[wi+1][1],d=a-2*b+c2,st=p.rl/N;       // the true narrowest point, between the drawn stations, so the waist mark follows the offset smoothly
@@ -623,7 +724,7 @@ function geometry(p){
   return{h,hw,z,outline,side,waist,waistX,holes,fc,rc,profile,px,sx,ang,X0,X1,pressed:X1-X0,length:p.nl+p.rl+p.tl,noseH:z(-h-p.nl),tailH:z(h+p.tl),effR,ne,te,maxWn,maxWt,maxWs,spl,xa,xb,cs};
 }
 /* Offsets a closed outline. d > 0 moves it inward, d < 0 outward. Good for offsets that are small against the board's curves. */
-function offset(pts,d){
+function offset(pts,d){if(pts.tc&&d)return tcOffset(pts,d);
   if(!d)return pts.map(q=>[q[0],q[1]]);
   const n=pts.length,out=[];let A=0;for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n];A+=a[0]*b[1]-b[0]*a[1];}
   const sg=A>0?1:-1;
@@ -657,7 +758,7 @@ function parts(p,g){
   const chanOut=offset(g.outline,p.sidewall==="ABS"?0:-p.bit);          // urethane: the routed channel runs from the wood out past the outline by the bit diameter. ABS: the strip ends at the outline
   const top=offset(g.outline,-p.bleed);                                 // topsheet and print run oversize by the bleed
   const noseSp=p.nsp>0?clipX(g.outline,-1e9,tipN+p.nsp):null,tailSp=p.tsp>0?clipX(g.outline,tipT-p.tsp,1e9):null;
-  return{base,wood,woodFull,chanOut,top,noseSp,tailSp,tipN,tipT,sp:spacers(p,g)};
+  return{base:tcBase(p,g,base),wood,woodFull,chanOut,top,noseSp,tailSp,tipN,tipT,sp:spacers(p,g)};
 }
 /* Core thickness along the board: thin tips, a flat platform under each foot, and a centre value between the feet. */
 function coreProfile(p,g){
@@ -853,7 +954,7 @@ function cassette0(p,g){
 const PL={L:1900,W:420,T:2,d:4,head:7,headH:1.8,out:3.5,tipGap:1,post:3,postH:4,gap:10,tipY:60,inn:40,edge:8};
 function plateBook(){try{const o=JSON.parse(localStorage.getItem("hobcad.plate")||"null");if(o&&Array.isArray(o.boards))return o;}catch(e){}return{v:1,boards:[]};}
 function plateKeep(b){try{localStorage.setItem("hobcad.plate",JSON.stringify(b));}catch(e){}}
-const plateKey=p=>SHAPEKEYS.map(k=>p[k]).join("|")+"|"+(p.type==="radial"?p.r:p.type==="quadratic"?p.qt+"/"+p.qc:"");
+const plateKey=p=>SHAPEKEYS.map(k=>p[k]).join("|")+"|"+(p.type==="radial"?p.r:p.type==="quadratic"?p.qt+"/"+p.qc:"")+(tcOn(p)?"|"+[p.tailCut,p.tcw,p.tcd,p.tcr,p.tcro,p.tcri].join("/"):"");
 const plateLetter=B=>{for(let i=0;;i++){const l=String.fromCharCode(65+i%26)+(i>=26?Math.floor(i/26):"");if(!B.boards.some(b=>b.letter===l))return l;}};
 const plateName=p=>p.name||((STOCK.find(([n])=>shapeIs(p,n))||[])[1])||"HØB "+Math.round(pressedLen(p)/10);
 function plateHoles(p,g,taken0){
@@ -1102,7 +1203,7 @@ function drawDesign(C){
   s+=`<line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="#7d828a" stroke-dasharray="14 10" ${NS}/>`;
   s+=`<line x1="${P.setback}" y1="${-g.hw(P.setback)}" x2="${P.setback}" y2="${g.hw(P.setback)}" stroke="#7d828a" stroke-dasharray="14 10" ${NS}/>`;   // centre of the stance, edge to edge
   for(const c of[g.fc,g.rc])s+=`<line x1="${c}" y1="-46" x2="${c}" y2="46" stroke="#7d828a" ${NS}/>`;
-  s+=holesSvg(g,"#565b63");
+  s+=holesSvg(g,"#565b63")+tcMark(g);
   const tick=(x,top,label,w)=>`<line x1="${x}" y1="${-top-10}" x2="${x}" y2="${-top-44}" stroke="var(--accent)" ${NS}/><text x="${x}" y="${-top-52}" text-anchor="middle" font-size="24">${label} ${Math.round(w)}</text>`;
   s+=tick(-h,P.nw/2,"nose",P.nw)+tick(g.waistX,g.waist/2,"waist",g.waist)+tick(h,P.tw/2,"tail",P.tw);
   /* side profile, heights ×3 */
@@ -1415,7 +1516,7 @@ const WSDRAW={design:drawDesign,core:drawCore,layup:drawLayup,graphics:drawGraph
 
 function loadDesign(...a){for(const k in FLAT0)FLAT0[k]=NaN;return loadDesign0(...a);}
 const FLAT0={cfe:NaN,cfx:NaN,cre:NaN,crx:NaN};
-function draw(){
+function draw(){tcPre(P);
   GRID=GR[WS]?1:0;$("zgrid").classList.toggle("on",!!GRID);
   let held=fitLength(),hpSw=false;normBuild();
   for(const k of["ctn","ctf","ctc","ctr","ctt"])if(P[k]>7){P[k]=7;held=true;}                    // 7 mm is the thickest core the factory can do
@@ -1491,7 +1592,7 @@ function draw(){
   const saved=sv?`<span><b>${esc(P.name)}${same?"":"*"}</b></span>`:"";      // the name shows once the board is saved, and says so when the design has moved on since
   $("stats").innerHTML=`${saved}<span>Length <b>${f1(g.pressed/10)} cm</b></span><span>Running <b>${P.rl} mm</b></span><span>Widths <b>${P.nw} / ${Math.round(g.waist)} / ${P.tw} mm</b></span><span>Sidecut <b>${rad}</b></span>`+extra;
 
-  const w=[];
+  const w=[];tcSync(P,g);if(WS==="design"||WS==="layup"||WS==="export")tcWarn(P,g,w);
   if(WS==="graphics"&&P.gSide==="Top"&&!topOf(P).sub)w.push("The top sheet chosen in Layup can\u2019t be sublimated. It takes solvent ink or screen print only.");
   if(!CUSTOMER&&WS==="layup"&&(b=>b.h+2>sheetOf(g,"Top").h)(bbox(g.outline)))w.push(`The board is ${Math.round(bbox(g.outline).h)} mm wide. This top sheet comes ${sheetOf(g,"Top").h} mm wide at most.`);
   if(WS==="layup"&&BASEW[P.baseMat]&&!baseSheetW(P,bbox(parts(P,g).base).h))w.push(`The base cut is ${Math.round(bbox(parts(P,g).base).h)} mm wide. This base comes ${BASEW[P.baseMat].slice(-1)[0]} mm wide at most.`);
@@ -1782,7 +1883,7 @@ function show3d(M,g){
   loadThree().then(()=>{if(!V3.last||WS!=="export"||(V3.last.fac?!(FAC&&isHP(P)&&P.facView==="Mould 3D"):!rib3()))return;
     ensure3d(host);const{M:m,g:gg}=V3.last;
     if(V3.last.fac){const key="F"+JSON.stringify([P,plateNow(P,gg).holes]);V3.cv.style.display="";V3.bar.style.display="flex";V3.hint.style.display="";if(key!==V3.key||!V3.scene){V3.key=key;buildStrut3d(V3.last.S,gg);}if(!V3.dist)V3.dist=2700;apply3d();return;}
-    const key=JSON.stringify([P.moType,P.moT,P.moN,P.moS,P.moH,P.moM,P.moSkin,P.moClr,P.moBit,P.nl,P.rl,P.tl,P.nw,P.tw,P.camber,P.cset,P.crn,P.crt,P.tipr,P.tailr,P.type,P.r,P.qt,P.qc,P.rn,P.rc,P.rt,P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.glassB,P.glassT,P.baseMat,P.nfull,P.nblunt,P.tfull,P.tblunt,P.bias,P.stance,P.setback,P.cw,P.ffw,P.bfw,P.ffx,P.bfx,P.edgeGlass,P.ex_cas,P.sidewall,plateKey(P),JSON.stringify(plateBook().boards.length),plateT(P),P.casTop,P.casM,P.casS,P.casPin,P.casPos,P.casStud,P.casClr,P.topT]);
+    const key=JSON.stringify([P.moType,P.moT,P.moN,P.moS,P.moH,P.moM,P.moSkin,P.moClr,P.moBit,P.nl,P.rl,P.tl,P.nw,P.tw,P.camber,P.cset,P.crn,P.crt,P.tipr,P.tailr,P.type,P.r,P.qt,P.qc,P.rn,P.rc,P.rt,P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.glassB,P.glassT,P.baseMat,P.nfull,P.nblunt,P.tfull,P.tblunt,P.tailCut,P.tcw,P.tcd,P.tcr,P.tcro,P.tcri,P.tcPri,P.bias,P.stance,P.setback,P.cw,P.ffw,P.bfw,P.ffx,P.bfx,P.edgeGlass,P.ex_cas,P.sidewall,plateKey(P),JSON.stringify(plateBook().boards.length),plateT(P),P.casTop,P.casM,P.casS,P.casPin,P.casPos,P.casStud,P.casClr,P.topT]);
     V3.cv.style.display="";V3.bar.style.display="flex";V3.hint.style.display="";
     if(key!==V3.key||!V3.scene){V3.key=key;build3d(m,gg);}
     if(!V3.dist)V3.dist=m.L*1.35;
@@ -1820,7 +1921,7 @@ function b3face(g,side,im,x0,L,HW){                                     // one f
   if(b&&im&&!(side==="Base"&&dark)){x.save();x.translate(b.X,b.Y);x.rotate(b.rot*Math.PI/180);try{x.drawImage(im,-b.w/2,-b.hh/2,b.w,b.hh);}catch(e){}x.restore();}
   const out=()=>{x.beginPath();g.outline.forEach(([px,py],i)=>i?x.lineTo(px,py):x.moveTo(px,py));x.closePath();};
   if(side==="Top"){for(const[hx,hy]of g.holes){x.beginPath();x.arc(hx,hy,4.2,0,7);x.fillStyle="#8d9299";x.fill();x.beginPath();x.arc(hx,hy,2.6,0,7);x.fillStyle="#1b1c1e";x.fill();}}
-  else{out();x.lineWidth=2*P.edgeW;x.strokeStyle="#aeb4bc";x.stroke();}                               // the steel edge shows as a rim round the base
+  else{const EG=tcEdged(P,g);if(EG){x.beginPath();g.outline.forEach((q,i)=>{const j=(i||g.outline.length)-1,a=g.outline[j];if(EG[i]&&EG[j]){x.moveTo(a[0],a[1]);x.lineTo(q[0],q[1]);}});}else out();x.lineWidth=2*P.edgeW;x.strokeStyle="#aeb4bc";x.stroke();}                               // the steel edge shows as a rim round the base
   return c;
 }
 function b3build(g,imgs){
@@ -1828,6 +1929,7 @@ function b3build(g,imgs){
   const tipN=-g.h-P.nl,tipT=g.h+P.tl,L=tipT-tipN,thick=x=>baseTh(P)+gB+cp.t(Math.max(tipN,Math.min(tipT,x)))+gT+P.topT;
   const st=[];for(const[x,y]of g.outline){if(st.length&&x<st[st.length-1][0]-1e-6)break;st.push([x,Math.max(0,y)]);}        // the edge, nose tip to tail tip
   const fine=[];for(let i=0;i<st.length;i++){if(i){const a=st[i-1],b=st[i],n=Math.min(6,Math.ceil((b[0]-a[0])/8));for(let j=1;j<n;j++)fine.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);}fine.push(st[i]);}
+  const TC=tcInner(g,fine),XE=tcEdgeEnd(P,g);
   const HW=Math.max(...fine.map(q=>q[1]))+4;
   const mesh=(rows,mat,uv)=>{const pos=[],uvs=[],idx=[];               // rows of two points each, joined into a strip
     rows.forEach(([a,b,ua,ub],i)=>{pos.push(...a,...b);if(uv)uvs.push(...ua,...ub);if(i){const o=2*i-2;idx.push(o,o+1,o+2,o+1,o+3,o+2);}});
@@ -1837,9 +1939,8 @@ function b3build(g,imgs){
   const mTop=ph({map:tex("Top"),shininess:gloss?GL_S:14,specular:gloss?GL_C:0x1c1c1c}),mBase=ph({map:tex("Base"),shininess:40,specular:0x333333});
   const mSw=ph({color:P.sidewall==="ABS"?0x17181b:new T3.Color(URE[P.swCol]||URE.Orange),shininess:30,specular:0x222222}),mEdge=ph({color:0xaeb4bc,shininess:90,specular:0x888888});
   /* each station is a point of the flat material, placed where it ends up once pressed; the thickness stands square to the curve. The artwork stays mapped to the flat material, as it is printed. */
-  const at=(x,w,d)=>{const a=g.ang(x);return[g.px(x)-d*Math.sin(a),w,g.z(x)+d*Math.cos(a)];},u=x=>(x-tipN)/L,vT=w=>(w+HW)/(2*HW),grp=new T3.Group(),eh=x=>Math.min(P.edgeH,3,thick(x)*.5);
-  grp.add(mesh(fine.map(([x,w])=>[at(x,-w,thick(x)),at(x,w,thick(x)),[u(x),vT(-w)],[u(x),vT(w)]]),mTop,1));           // model y runs opposite to the drawing's, so the top reads the right way round from outside
-  grp.add(mesh(fine.map(([x,w])=>[at(x,-w,0),at(x,w,0),[u(x),1-vT(-w)],[u(x),1-vT(w)]]),mBase,1));
+  const at=(x,w,d)=>{const a=g.ang(x);return[g.px(x)-d*Math.sin(a),w,g.z(x)+d*Math.cos(a)];},u=x=>(x-tipN)/L,vT=w=>(w+HW)/(2*HW),grp=new T3.Group(),eh=x=>XE&&x>XE?0:Math.min(P.edgeH,3,thick(x)*.5);
+  for(const sg of TC?[-1,1]:[0]){const lo=(x,w)=>sg>0?TC.yin(x):-w,hi=(x,w)=>sg<0?-TC.yin(x):w;grp.add(mesh(fine.map(([x,w])=>[at(x,lo(x,w),thick(x)),at(x,hi(x,w),thick(x)),[u(x),vT(lo(x,w))],[u(x),vT(hi(x,w))]]),mTop,1));grp.add(mesh(fine.map(([x,w])=>[at(x,lo(x,w),0),at(x,hi(x,w),0),[u(x),1-vT(lo(x,w))],[u(x),1-vT(hi(x,w))]]),mBase,1));if(sg){const ei=x=>XE?0:eh(x);grp.add(mesh(TC.inn.map(([x,y])=>[at(x,sg*y,0),at(x,sg*y,ei(x))]),mEdge));grp.add(mesh(TC.inn.map(([x,y])=>[at(x,sg*y,ei(x)),at(x,sg*y,thick(x))]),mSw));}}           // model y runs opposite to the drawing's, so the top reads the right way round from outside
   for(const sg of[-1,1]){grp.add(mesh(fine.map(([x,w])=>[at(x,sg*w,0),at(x,sg*w,eh(x))]),mEdge));
     grp.add(mesh(fine.map(([x,w])=>[at(x,sg*w,eh(x)),at(x,sg*w,thick(x))]),mSw));}
   let zmin=1e9,zmax=-1e9;for(const[x]of fine){zmin=Math.min(zmin,g.z(x));zmax=Math.max(zmax,at(x,0,thick(x))[2]);}
@@ -2008,7 +2109,7 @@ function specSheet(g){
   const rad=P.type==="progressive"?`${P.rn} / ${P.rc} / ${P.rt} mm (nose / centre / tail)`:P.type==="spline"?"blended five point":P.type==="quadratic"?`${P.qt} tip and tail / ${P.qc} between feet mm`:`${P.r} mm`;
   L.push(`HØBcad spec sheet`,`Board: ${P.name||"unnamed"}`,`Build method: ${BNAME(P.build)}`,``,
    `SHAPE`,`Length ${Math.round(g.pressed)} mm pressed, tip to tail in a straight line`,`Material length ${Math.round(g.length)} mm, measured along the board (nose ${P.nl}, running ${P.rl}, tail ${P.tl}). Parts are cut to this.`,`Widths nose ${P.nw}, waist ${f1(g.waist)}, tail ${P.tw} mm`,`Sidecut ${P.type}, ${rad}`,
-   `Stance ${P.stance} mm, setback ${P.setback} mm`,`Inserts ${g.holes.length/2} per foot, 40 mm across, front rows at ${P.space<30?20:40} mm`,insSpec(P),
+   ...tcSpec(P,g),`Stance ${P.stance} mm, setback ${P.setback} mm`,`Inserts ${g.holes.length/2} per foot, 40 mm across, front rows at ${P.space<30?20:40} mm`,insSpec(P),
    `Camber ${P.camber} mm, peak ${f1(g.cs)} mm behind the centre of the running length (${P.camW?"on the waist":"free"}, shift ${P.cset} mm), early rise nose ${P.crn} / tail ${P.crt} mm`,`Kick: true arcs, radius nose ${P.tipr} / tail ${P.tailr} mm, over the nose and tail lengths. Tip height nose ${f1(g.noseH)} / tail ${f1(g.tailH)} mm`,``,
    `CORE`,`${P.coreMat} core blank ${blankTxt(P).replace(/×/g,"x")} mm${P.hard?" with hardwood stringers under the inserts":""}, sidewall ${P.sidewall}${P.sidewall==="Urethane"?" ("+P.swCol+") "+P.swW+" mm, channel adds "+P.bit+" mm bit, routed "+f1(blankOf(P).T-1)+" mm deep, leaving 1 mm of blank under it":" strip "+P.swW+" mm, glued to the core"}`,
    `Thickness nose ${f1(P.ctn)}, front stance ${f1(P.ctf)}, centre ${f1(P.ctc)}, rear stance ${f1(P.ctr)}, tail ${f1(P.ctt)} mm`,
@@ -2038,7 +2139,7 @@ function packageFiles(){
   const doc=e=>{e=moveEnts(e,zero);all.push(...e);return fm==="svg"?svgDoc(e):dxfDoc(e);},on=k=>P[k],x0=pt.tipN;
   const holes=g.holes.map(q=>({layer:"INSERTS",c:[q[0],q[1],3]})),ref={layer:"FINISHED_OUTLINE_REF",pts:g.outline},cl={layer:"CENTRELINE",line:[pt.tipN,0,pt.tipT,0]};
   if(on("ex_out"))F.push([`${st}-finished-outline.${fm}`,doc([{layer:"OUTLINE",pts:g.outline},cl,...holes])]);
-  if(on("ex_base"))F.push([`${st}-base.${fm}`,doc([{layer:"BASE_CUT",pts:pt.base},ref,cl])]);
+  if(on("ex_base"))F.push([`${st}-base.${fm}`,doc([{layer:"BASE_CUT",pts:pt.base},...(x=>x?[1,-1].map(sy=>({layer:"EDGE_END",line:[x,sy*(halfAt(g,x)-12),x,sy*(halfAt(g,x)+6)]})):[])(tcEdgeEnd(P,g)),ref,cl])]);
   const CA=!hp&&P.ex_cas&&!SHARED(P)?cassette(P,g):null,earEnts=CA?CA.pins.flatMap(q=>[...(CA.corner?[]:[{layer:"CORE_EAR",pts:q.ear}]),pinEnt(CA,q,"PIN_HOLES")]):[];
   const PN=FAC&&(hp||SHARED(P)&&!!P.ex_cas)?plateNow(P,g):null,postEnts=PN?PN.holes.filter(q=>q[2]==="p").map(q=>({layer:"POST_HOLES",c:[q[0]+PN.xm,q[1],(PL.post+.3)/2]})):[];   // factory: the four post pins of the shared cassette plate go up into the urethane, so the core is drilled for them
   if(on("ex_core"))F.push([`${st}-core.${fm}`,doc([{layer:"CORE_WOOD",pts:pt.wood},...(P.hard?(b=>[[10,30],[-30,-10]].map(([a,c])=>({layer:"HARDWOOD_STRINGERS",pts:[[b.x,a],[b.x+b.w,a],[b.x+b.w,c],[b.x,c]]})))(bbox(pt.wood)):[]),...pt.sp.map(s=>({layer:"TIP_SPACER",pts:s.rect})),...earEnts,...postEnts,ref,cl,...insEnts(g)])]);
