@@ -136,13 +136,14 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.17</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.24</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
       <button type="button" class="tab" data-ws="layup">Layup</button>
       <button type="button" class="tab" data-ws="graphics">Graphics</button>
       <button type="button" class="tab" data-ws="export">Export</button>
+      <button type="button" class="tab" data-ws="cam">CAM</button>
     </nav>
     <span class="sp"></span>
     <div class="file">
@@ -222,7 +223,7 @@ function brandApply(){
    BRAND.hide = menu choices left out, by the menu's key. A menu with one choice left, or none, is not shown.
    BRAND.fix  = written when the copy is saved: the value on screen of every menu and tick box that is not shown. Every board in that copy is held to it.
    A slider that is not shown is not held: the board keeps its own number. With nothing left out all of this changes nothing. */
-const BRAND_PAGES=[["design","Design"],["core","Core"],["layup","Layup"],["export","Export"]];let BRAND_RAW=false;
+const BRAND_PAGES=[["design","Design"],["core","Core"],["layup","Layup"],["export","Export"],["cam","CAM"]];let BRAND_RAW=false;
 const brandSecs=ws=>ws==="design"?SECTIONS[ws].filter(x=>x.t==="Tail cut"):SECTIONS[ws];   // 2.15: on Design only the Tail cut section can be left out
 const brandKey=it=>Array.isArray(it)?it[0]:it.sel?it.sel[0]:it.chk?it.chk[0]:it.btn?it.btn[0]:null;
 const brandOffer=(key,all)=>{const h=BRAND.hide[key];if(BRAND_RAW||!h||!h.length)return all;const r=all.filter(x=>!h.includes(String(x)));return r.length?r:[key in BRAND.fix?BRAND.fix[key]:P[key]];};
@@ -382,7 +383,7 @@ function cassette(p,g){
   return{...C,shared:true,N,corner:false,SP:[],xs,xe,L:PL.L,W:PL.W,pins,studs,plate,pegs,pegD,pegY,pd:PL.d,sd:PL.d,pinH:PL.headH+PL.postH,studH:PL.headH,
     kg:PL.L*PL.W*PL.T*ALU.rho/1e6,topKg:PL.L*PL.W*ST.alTop*ALU.rho/1e6,rMin:Math.ceil(plateR(PL.T)),kickR,grown:false,pinOK:true,inMould:true,clrD:0,yE:0,jE:0,slot:1,below:PL.W/2-176+930};
 }
-function topPlateFile(){return["top-plate.dxf",dxfDoc([{layer:"TOP_PLATE_CUT",pts:roundCorners([[0,0],[PL.L,0],[PL.L,-PL.W],[0,-PL.W]],()=>true)},...notchEnts(0,-PL.W/2),{layer:"LABELS",text:[40,-60,8,"TOP PLATE  "+ST.alTop+" MM ALUMINIUM  SAME FOR EVERY BOARD"]}])];}
+function topPlateFile(){return["top-plate.dxf",dxfDoc(moveEnts([{layer:"TOP_PLATE_CUT",pts:roundCorners([[0,0],[PL.L,0],[PL.L,-PL.W],[0,-PL.W]],()=>true)},...notchEnts(0,-PL.W/2),{layer:"LABELS",text:[40,-60,8,"TOP PLATE  "+ST.alTop+" MM ALUMINIUM  SAME FOR EVERY BOARD"]}],mcCen()?[PL.L/2,-PL.W/2]:[0,0]))];}   // 2.18: zero at the middle of the plate when the machine is set to Centre
 /* 1.64: a small Feedback link in the header. It opens a pop-up with one button that starts an email to the developer in the person's own mail app
    (subject only, with the version filled in). Nothing is sent from the page itself. */
 (()=>{
@@ -561,6 +562,422 @@ function tcInner(g,fine){const c=g.te&&g.te.cut;if(!c||c.kind==="Square")return 
   const add=[root-.02,...inn.map(q=>q[0])].filter(x=>x<fine[fine.length-1][0]-.3&&fine.every(f=>Math.abs(f[0]-x)>.3)).map(x=>[x,wAt(x)]);
   fine.push(...add);fine.sort((a,b)=>a[0]-b[0]);
   return{inn,yin:x=>Math.min(yin(x),wAt(x))};}
+
+/* 2.18 (Pav, 2026-12-30): Machine section in Export. Step 1 only: no G-code. The controller is only recorded. Units and zero go into the DXF drawings; the bed size feeds the "fits the bed" line. It sits on its own CAM page beside Export (Pav).
+   The settings belong to the workshop, not to a board: they are kept in localStorage ("hobcad.machine"), never in a design, a saved board, undo or a design file.
+   The CAM page's controls work on the MC object instead of the board (PP, PD below; make.py points the palette builder at them). */
+const MCCTL=["Other / DXF only","GRBL / Shapeoko","Mach3 / Mach4","LinuxCNC","Centroid","Fanuc / Haas"];
+const MCBEDS=[["600 × 400",600,400],["800 × 800",800,800],["1220 × 610 (4 × 2 ft)",1220,610],["1220 × 1220 (4 × 4 ft)",1220,1220],["2440 × 1220 (8 × 4 ft)",2440,1220],["2500 × 1300",2500,1300],["3000 × 1500",3000,1500],["3050 × 1525 (10 × 5 ft)",3050,1525],["Custom"]];
+const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:MCBEDS[4][0],mcBX:2440,mcBY:1220,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
+const MC={...MCDEF};
+try{const s=JSON.parse(localStorage.getItem("hobcad.machine")||"null");if(s&&typeof s==="object")for(const k in MCDEF)if(typeof s[k]===typeof MCDEF[k])MC[k]=s[k];}catch(e){}
+if(!MCCTL.includes(MC.mcCtl))MC.mcCtl=MCDEF.mcCtl;if(MC.mcUnit!=="in")MC.mcUnit="mm";if(MC.mcZero!=="Centre")MC.mcZero="Corner";if(!MCBEDS.some(b=>b[0]===MC.mcBed))MC.mcBed=MCDEF.mcBed;
+for(const k of["mcBX","mcBY"])if(!(MC[k]>=100&&MC[k]<=6000))MC[k]=MCDEF[k];
+for(const[k,a,b]of[["mcDw",1,13],["mcDa",1,13],["mcFw",100,6000],["mcFa",100,6000],["mcZw",.1,12],["mcZa",.1,12],["mcOA",0,30],["mcSw",3000,30000],["mcSa",3000,30000],["mcKO",.1,10],["mcKF",100,6000],["mcKZ",.1,3],["mcPD",.5,3]])if(!(MC[k]>=a&&MC[k]<=b))MC[k]=MCDEF[k];
+MC.mcLoc=MC.mcLoc?1:0;if(MC.mcTool!=="Router cutter")MC.mcTool="Drag knife";
+const PP=()=>WS==="cam"?MC:P,PD=()=>WS==="cam"?MCDEF:DEF;                 // the palette builder reads and writes through these, so the CAM page's controls work on MC and every other page on the board
+function mcKeep(){const b=MCBEDS.find(q=>q[0]===MC.mcBed);if(b&&b[1]){MC.mcBX=b[1];MC.mcBY=b[2];}   // Custom starts from the last bed picked
+  try{const o={};for(const k in MCDEF)o[k]=MC[k];localStorage.setItem("hobcad.machine",JSON.stringify(o));}catch(e){}}
+const mcIn=()=>MC.mcUnit==="in",mcCen=()=>MC.mcZero==="Centre",mcPlain=()=>!mcIn()&&!mcCen()&&MC.mcCtl===MCCTL[0];
+const mcBedSize=()=>{const b=MCBEDS.find(q=>q[0]===MC.mcBed),a=b&&b[1]?[b[1],b[2]]:[MC.mcBX,MC.mcBY];return[Math.max(...a),Math.min(...a)];};   // long side first
+let FITREC=null,MCLAST=[];MC.mcShow="";                                  // while the fit check runs, dxfDoc notes each drawing here. mcShow = which drawing the CAM page shows; not kept
+function mcSize(ents,b){const s=ents.find(e=>e.layer==="SHEET_REF"&&e.pts);return s?bbox(s.pts):b;}   // a nested sheet counts as one sheet
+const mcMid=e=>{if(!mcCen())return e;const b=mcSize(e,bbox(e.flatMap(q=>q.pts||[])));return moveEnts(e,[b.x+b.w/2,b.y+b.h/2]);};   // mould sheets and skins: zero at their own middle
+function mcParts(){                                                      // every DXF the cut package would hold now: name, size in mm, and its lines as they sit from zero
+  const fm=P.fmt,rec=FITREC=new Map();let F=[];P.fmt="DXF";try{F=packageFiles();}catch(e){F=[];}finally{P.fmt=fm;FITREC=null;}
+  const st=fileStem(),[X,Y]=mcBedSize(),o=[];
+  for(const[n,t]of F){const r=typeof t==="string"&&rec.get(t);if(!r||r.ents.some(e=>e.layer==="OUTLINE"))continue;const{w,h}=r.b;   // 2.21: the finished outline is a reference drawing, never cut, so the CAM page leaves it out
+    o.push({name:(n.startsWith(st+"-")?n.slice(st.length+1):n).replace(/\.dxf$/,"").replace(/-/g," "),w,h,ents:r.ents,ok:w<=X+.01&&h<=Y+.01||w<=Y+.01&&h<=X+.01});}
+  return o;
+}
+const mcNames=()=>{const a=mcParts().map(q=>q.name);if(!a.includes(MC.mcShow))MC.mcShow=a[0]||"";return a.length?a:[""];};
+function mcFrame(){                                                      // the CAM page frames the bed, and the drawing where it runs past it
+  mcKeep();MCLAST=mcParts();if(!MCLAST.some(q=>q.name===MC.mcShow))MC.mcShow=MCLAST.length?MCLAST[0].name:"";
+  const[X,Y]=mcBedSize(),c=mcCen(),q=MCLAST.find(q=>q.name===MC.mcShow),pts=[[c?-X/2:0,c?-Y/2:-Y],[c?X/2:X,c?Y/2:0],...(q?q.ents.flatMap(e=>e.pts||(e.c?[[e.c[0],e.c[1]]]:[])):[])],b=bbox(pts),m=Math.max(60,b.w*.06);
+  return{x:b.x-m,y:b.y-m,w:b.w+2*m,h:b.h+2*m};
+}
+function mcDrawView(C){
+  const[X,Y]=mcBedSize(),c=mcCen(),bx=c?-X/2:0,by=c?-Y/2:-Y,q=MCLAST.find(q=>q.name===MC.mcShow),k=C.vw/(document.getElementById("view").clientWidth||900),fs=13*k,col=q&&!q.ok?"var(--warn)":"var(--fg)";
+  let s=`<rect x="${bx}" y="${by}" width="${X}" height="${Y}" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.5" ${NS}/>`
+   +`<text x="${bx+6*k}" y="${by-7*k}" font-size="${fs}" fill="var(--muted)">Bed ${mcLen(X)} × ${mcLen(Y)}${mcIn()?" in":" mm"}</text>`;
+  if(q){for(const e of q.ents){const ref=/REF|CENTRELINE/.test(e.layer),at=`fill="none" stroke="${ref?"var(--muted)":col}" stroke-width="${ref?1:1.4}" ${NS}`;
+      if(e.pts)s+=`<path ${at} d="${e.pts.map((v,i)=>(i?"L":"M")+v[0].toFixed(2)+" "+v[1].toFixed(2)).join("")}Z"/>`;
+      else if(e.c)s+=`<circle ${at} cx="${e.c[0].toFixed(2)}" cy="${e.c[1].toFixed(2)}" r="${e.c[2]}"/>`;
+      else if(e.line)s+=`<line ${at} x1="${e.line[0]}" y1="${e.line[1]}" x2="${e.line[2]}" y2="${e.line[3]}"/>`;}
+    s+=`<text x="${bx+6*k}" y="${by+Y+18*k}" font-size="${fs}" style="fill:${col}">${esc(q.name)} ${mcLen(q.w)} × ${mcLen(q.h)}${mcIn()?" in":" mm"}${q.ok?"":", does not fit"}</text>`;}
+  s+=`<path d="M${-14*k} 0H${14*k}M0 ${-14*k}V${14*k}" stroke="var(--accent)" stroke-width="2" ${NS}/><circle cx="0" cy="0" r="${5*k}" fill="none" stroke="var(--accent)" stroke-width="2" ${NS}/><text x="${9*k}" y="${-9*k}" font-size="${fs}" style="fill:var(--accent)">zero</text>`;
+  s+=cutSvg(q,k);mcFit();cutUI();return s;
+}
+const mcLen=v=>mcIn()?(v/25.4).toFixed(1):String(Math.ceil(v-.01));
+function mcFit(){const box=document.getElementById("fitBox");if(!box)return;const all=MCLAST,bad=all.filter(q=>!q.ok);
+  box.style.whiteSpace="pre-line";box.style.color=bad.length?"var(--warn)":"";
+  box.textContent=!all.length?"No drawings ticked in Export.":!bad.length?`✓ All ${all.length} drawings fit the bed.`:`✗ ${bad.length} of ${all.length} drawings do not fit the bed:\n`+bad.map(q=>`${q.name} ${mcLen(q.w)} × ${mcLen(q.h)}${mcIn()?" in":""}`).join("\n");}
+const mcStats=()=>{const[X,Y]=mcBedSize();return`<span>Machine <b>${esc(MC.mcCtl)}</b></span><span>Bed <b>${mcLen(X)} × ${mcLen(Y)}${mcIn()?" in":" mm"}</b></span><span>Zero <b>${MC.mcZero}</b></span>${cutStat()}`;};
+function mcTab(){const t=document.querySelector('.tab[data-ws="cam"]');if(t&&typeof brandOffSec==="function")t.style.display=SECTIONS.cam.every(sec=>brandOffSec("cam",sec))?"none":"";}   // a branded copy can leave the CAM page out
+/* wording for the spec sheet and the cassette notes; with the machine left as it starts, the old wording stands */
+const mcZeroTxt=()=>mcCen()?"Zero is at the middle of the board's length, on its centreline":`Zero is ${FACM} mm outside the bottom-left corner of the cassette plate, so every coordinate is positive`;
+function mcNote(s){if(mcPlain())return s;const[X,Y]=mcBedSize();
+  return`All DXF drawings are full size in ${mcIn()?"inches":"millimetres"}, with the board lying horizontal and the nose on the left. ${mcZeroTxt()}. The board and cassette drawings all share that zero, so the parts overlay and the pin holes line up. Each mould sheet and skin${mcCen()?", and the top plate, has zero at its own middle":" has zero at its own bottom-left corner"}.${mcIn()?" SVG drawings and the profile CSVs stay in millimetres.":""}`
+   +(MC.mcCtl===MCCTL[0]?"":`\r\nMachine: ${MC.mcCtl}, bed ${X} x ${Y} mm.`);}
+const mcDraw=s=>mcPlain()?s:`DRAWINGS (full size, ${mcIn()?"inches":"millimetres"}, nose on the left, ${mcCen()?"zero at the middle of the board's length on its centreline":`zero ${FACM} mm outside the bottom-left corner of the plate`}, same zero as the board drawings)`;
+
+/* 2.19 (Pav, 2026-12-30, "go"): cut preview on the CAM page. For the drawing shown, the path the centre of the cutter would take is worked out from the drawing's cut layers, and can be
+   played through: the cutter moves, the cut so far fills in, with a time estimate and a count of moves. NO machine code is written and nothing here is downloadable. It is a calculated
+   picture only: nothing has been tried on a machine.
+   What is cut: outlines are cut round the outside, a cutter radius away; shapes inside another shape (slots, the inside of a sidewall strip) round the inside; round holes are plunged,
+   or opened out in rings; the urethane channel is cleared in rings between its two walls; the plate notches are taken out of the plate outline first. Reference layers, labels and the
+   finished outline drawing are not cut. Order: holes, inside cuts, channel, outlines last. Each cut goes down in passes of the set depth to the thickness of the sheet.
+   2.20: the core drawing is cut in its passes instead (cutCore, cutProf, steps in cutJob): sidewall channel, the pour (off the machine), then bottom faced flat, top thickness profile in layers, holes. */
+const CUTSAFE=5,CUTRAPID=5000,CUTSKIP=/REF|CENTRELINE|LABELS|EDGE_END|^OUTLINE$|^INSERTS$|CORE_EAR|TIP_SPACER|STRINGERS|POUR_POCKET/;
+const cutAlu=q=>!!q&&q.ents.some(e=>/^(PLATE|PLATE_CUT|TOP_PLATE_CUT|TOP_SHEET_CUT)$/.test(e.layer));
+let CUTMAT="w",CUTBASE=0;                                                          // which set of cutter settings the sliders show: follows the drawing
+/* 2.23 (Pav, 2026-12-31): the base is cut with a drag knife, not a router cutter. On the base drawing a Tool menu picks Drag knife (the start) or Router cutter.
+   Knife: no spindle, no cutter width. The blade's tip trails its pivot by the blade offset, so the machine is sent along the line itself, moved forward by the offset; at a corner the pivot
+   swings round the corner point so the blade turns on its tip; the cut runs on past its start to close. One pass at the blade depth. */
+const cutBase=q=>!!q&&q.ents.some(e=>e.layer==="BASE_CUT");
+const cutKn=q=>cutBase(q)&&MC.mcTool!=="Router cutter";
+const cutMat=q=>cutKn(q)?"k":cutAlu(q)?"a":"w";
+const cutSet=q=>{const a=cutMat(q);return a==="k"?{D:.5,F:+MC.mcKF,Z:+MC.mcKZ,a}:{D:+MC["mcD"+a],F:+MC["mcF"+a],Z:+MC["mcZ"+a],a};};
+function cutKnife(pts,d){
+  const Q=cutClean(pts),n=Q.length;if(n<3)return null;const tan=i=>{const a=Q[i%n],b=Q[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l,l];};
+  let s=0,best=-2;for(let i=0;i<n;i++){const t=tan(i),p=tan(i+n-1),v=Math.min(t[0],p[0])+(t[2]>2?.001:0);if(v>best){best=v;s=i;}}   // start where the line runs straightest toward X+, so the blade can be set by hand
+  const out=[],T0=tan(s);let pv=null,over=Math.max(2*d,2),lenTip=0;
+  for(let k=0;k<2*n&&over>1e-9;k++){const i=s+k,A=Q[i%n],t=tan(i);let l=t[2];if(k>=n){l=Math.min(l,over);over-=l;}
+    if(!pv)out.push([A[0]+d*t[0],A[1]+d*t[1]]);
+    else{let da=Math.atan2(pv[0]*t[1]-pv[1]*t[0],pv[0]*t[0]+pv[1]*t[1]);
+      if(Math.abs(da)>.01){const a0=Math.atan2(pv[1],pv[0]),m=Math.ceil(Math.abs(da)/.15);for(let j=1;j<=m;j++)out.push([A[0]+d*Math.cos(a0+da*j/m),A[1]+d*Math.sin(a0+da*j/m)]);}}   // a corner: the pivot swings round the corner point
+    out.push([A[0]+l*t[0]+d*t[0],A[1]+l*t[1]+d*t[1]]);lenTip+=l;pv=t;}
+  return{path:cutClean(out).length>1?out:null,dir:T0,at:Q[s],over:Math.max(2*d,2)};
+}
+function cutSheet(q){const has=l=>q.ents.some(e=>e.layer===l),bl=blankOf(P);     // what the drawing is cut from, and how thick
+  return has("BASE_CUT")?["base",+P.baseT||1.2]:has("PLATE")?["aluminium",PL.T]:has("TOP_PLATE_CUT")?["aluminium",ST.alTop]:has("PLATE_CUT")?["aluminium",plateT(P)]:has("TOP_SHEET_CUT")?["aluminium",+P.casTop||2]
+    :has("MOULD_CUT")?["MDF",+P.moT||18]:has("SKIN_CUT")?["skin",+P.moSkin||5]:has("CHANNEL_OUTER")?["core blank",bl.T]:has("SIDEWALL_OUTER")?["ABS",bl.T]:["core blank",bl.T];}
+const cutClean=pts=>{const o=[];for(const q of pts){const l=o[o.length-1];if(!l||Math.hypot(q[0]-l[0],q[1]-l[1])>1e-6)o.push([q[0],q[1]]);}while(o.length>1&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<1e-6)o.pop();return o;};
+const cutArea=p=>{let A=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];A+=a[0]*b[1]-b[0]*a[1];}return A/2;};
+const cutIn=(p,x,y)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
+function cutDist(S,x,y,lim){                                             // distance from a point to a closed line of points, stopping early once it is known to be under lim
+  let m=1e18;const n=S.length;for(let i=0;i<n;i++){const a=S[i],b=S[i+1===n?0:i+1],dx=b[0]-a[0],dy=b[1]-a[1],px=x-a[0],py=y-a[1];let t=(px*dx+py*dy)/((dx*dx+dy*dy)||1);t=t<0?0:t>1?1:t;
+    const ex=px-t*dx,ey=py-t*dy,d=ex*ex+ey*ey;if(d<m){m=d;if(m<lim)return Math.sqrt(m);}}return Math.sqrt(m);}
+/* fewer points: a run of points is replaced by one straight move when every point of the run lies within 0.006 mm of it */
+function cutSimp(p){const n=p.length;if(n<4)return p;const o=[p[0]];let a=0;
+  while(a<n-1){let e=a+1;
+    for(;e+1<n;e++){const c=p[e+1],dx=c[0]-p[a][0],dy=c[1]-p[a][1],l=Math.hypot(dx,dy);let good=l>1e-9;
+      for(let j=a+1;good&&j<=e;j++){const q=p[j],t=((q[0]-p[a][0])*dx+(q[1]-p[a][1])*dy)/(l*l);if(t<0||t>1||Math.abs((q[0]-p[a][0])*dy-(q[1]-p[a][1])*dx)/l>.006)good=false;}
+      if(!good)break;}
+    o.push(p[e]);a=e;}
+  return o;}
+const cutDense=(P0,st)=>{const D=[],n=P0.length;for(let i=0;i<n;i++){const a=P0[i],b=P0[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(l/st));for(let k=0;k<m;k++)D.push([a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m]);}return D;};
+/* A line a set distance outside (d > 0) or inside (d < 0) a closed shape. Outside corners are rounded; at an inside corner the line turns where the two sides' lines meet.
+   Any part of it that would come nearer the shape than d is left out, so the cutter never cuts into the part: a corner or slot too tight for the cutter is simply not reached.
+   Where a stretch is left out, the line is closed at the point where the two ends cross. Nothing left at all = null. */
+function cutOff(pts,d){
+  const P0=cutClean(pts);if(P0.length<3)return null;const s=cutArea(P0)>0?1:-1,D=cutDense(P0,Math.max(1.5,Math.abs(d)*.6));
+  const n=D.length,R=[],sd=Math.sign(d),ad=Math.abs(d),push=q=>{const l=R[R.length-1];if(!l||Math.hypot(q[0]-l[0],q[1]-l[1])>1e-7)R.push(q);};
+  for(let i=0;i<n;i++){const a=D[(i+n-1)%n],b=D[i],c=D[(i+1)%n],l1=Math.hypot(b[0]-a[0],b[1]-a[1])||1,l2=Math.hypot(c[0]-b[0],c[1]-b[1])||1;
+    const n1=[s*(b[1]-a[1])/l1,-s*(b[0]-a[0])/l1],n2=[s*(c[1]-b[1])/l2,-s*(c[0]-b[0])/l2],cr=((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))*s*sd,dot=1+n1[0]*n2[0]+n1[1]*n2[1];
+    if(cr<=1e-9&&dot>.02){push([b[0]+d*(n1[0]+n2[0])/dot,b[1]+d*(n1[1]+n2[1])/dot]);continue;}
+    push([b[0]+d*n1[0],b[1]+d*n1[1]]);
+    if(cr>1e-9){const a0=Math.atan2(sd*n1[1],sd*n1[0]);let da=Math.atan2(sd*n2[1],sd*n2[0])-a0;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+      const m=Math.ceil(Math.abs(da)/.2);for(let k=1;k<m;k++)push([b[0]+ad*Math.cos(a0+da*k/m),b[1]+ad*Math.sin(a0+da*k/m)]);}
+    push([b[0]+d*n2[0],b[1]+d*n2[1]]);}
+  const lim=(ad-.003)*(ad-.003),ok=R.map(q=>cutDist(D,q[0],q[1],lim)>=ad-.003&&cutIn(D,q[0],q[1])===(d<0)),m=R.length;
+  if(!ok.some(v=>v))return null;if(ok.every(v=>v))return cutSimp(R);CUTMISS+=ok.filter(v=>!v).length/m>.01?1:0;
+  const runs=[];{let st=0;while(!(ok[st]&&!ok[(st+m-1)%m]))st++;for(let k=0;k<m;){if(!ok[(st+k)%m]){k++;continue;}let e=k;while(e+1<m&&ok[(st+e+1)%m])e++;runs.push({a:st+k,b:st+e,ta:0,tb:0,X:null});k=e+1;}}
+  const at=i=>R[((i%m)+m)%m],hit=(A,B,C,E)=>{const den=(B[0]-A[0])*(E[1]-C[1])-(B[1]-A[1])*(E[0]-C[0]);if(Math.abs(den)<1e-12)return null;
+    const t=((C[0]-A[0])*(E[1]-C[1])-(C[1]-A[1])*(E[0]-C[0]))/den,u=((C[0]-A[0])*(B[1]-A[1])-(C[1]-A[1])*(B[0]-A[0]))/den;return t>=-1e-9&&t<=1+1e-9&&u>=-1e-9&&u<=1+1e-9?[A[0]+t*(B[0]-A[0]),A[1]+t*(B[1]-A[1])]:null;};
+  runs.forEach((r,ri)=>{const q=runs[(ri+1)%runs.length],la=r.b-r.a,lb=q.b-q.a;                 // the gap after this run: find where the line going in crosses the line coming out, looking a few points back and on
+    search:for(let sum=0;sum<=30;sum++)for(let a=Math.max(0,sum-15);a<=Math.min(sum,15,la);a++){const b=sum-a;if(b>lb)continue;const X=hit(at(r.b-a),at(r.b-a+1),at(q.a+b-1),at(q.a+b));if(X&&cutDist(D,X[0],X[1],lim)>=ad-.003){r.tb=a;q.ta=b;r.X=X;break search;}}});
+  const out=[];for(const r of runs){for(let i=r.a+r.ta;i<=r.b-r.tb;i++)out.push(at(i));if(r.X)out.push(r.X);}
+  return out.length>2?cutSimp(cutClean(out)):null;
+}
+/* The stretches of a closed line that keep at least "min" clear of shape S, on the given side of it. All of it = the line itself, closed; otherwise open pieces. */
+function cutKeep(ring,S,min,inside){
+  const D=cutDense(ring,1),lim=(min-.003)*(min-.003),ok=D.map(q=>cutDist(S,q[0],q[1],lim)>=min-.003&&cutIn(S,q[0],q[1])===inside),m=D.length;
+  if(ok.every(v=>v))return[{pts:[...ring,ring[0]],closed:true}];if(!ok.some(v=>v))return[];
+  let st=0;while(!(ok[st]&&!ok[(st+m-1)%m]))st++;const o=[];let cur=null;
+  for(let k=0;k<m;k++){const i=(st+k)%m;if(ok[i]){if(!cur)cur=[];cur.push(D[i]);}else if(cur){o.push(cur);cur=null;}}if(cur)o.push(cur);
+  return o.filter(c=>c.length>2).map(c=>({pts:cutSimp(c),closed:false}));
+}
+/* Shape A with shape B taken out of it, for a B that crosses A's edge exactly twice (a notch in the side of a plate). Anything else leaves A as it is. */
+function cutMinus(A,B){
+  const X=[];for(let i=0;i<A.length;i++){const a=A[i],b=A[(i+1)%A.length];for(let j=0;j<B.length;j++){const c=B[j],e=B[(j+1)%B.length],den=(b[0]-a[0])*(e[1]-c[1])-(b[1]-a[1])*(e[0]-c[0]);if(Math.abs(den)<1e-12)continue;
+    const t=((c[0]-a[0])*(e[1]-c[1])-(c[1]-a[1])*(e[0]-c[0]))/den,u=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/den;if(t>=0&&t<1&&u>=0&&u<1)X.push({i,t,j,u,p:[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]});}}
+  if(X.length!==2)return A;X.sort((p,q)=>p.i+p.t-q.i-q.t);const[x1,x2]=X,nA=A.length,nB=B.length;
+  const chain=(S,n,fi,ti)=>{const o=[];for(let k=fi;k!==ti;k=(k+1)%n)o.push(S[k]);return o;};
+  const a1=chain(A,nA,(x1.i+1)%nA,(x2.i+1)%nA),a2=chain(A,nA,(x2.i+1)%nA,(x1.i+1)%nA);   // A from the first crossing to the second, and from the second round to the first
+  const first=x1.i===x2.i?[]:a1,mid=c=>c.length?c[c.length>>1]:[(x1.p[0]+x2.p[0])/2,(x1.p[1]+x2.p[1])/2];
+  const keep1=!cutIn(B,...mid(first)),keepA=keep1?first:x1.i===x2.i?[...A.slice(x1.i+1),...A.slice(0,x1.i+1)]:a2;
+  const from=keep1?x2:x1,to=keep1?x1:x2;                                  // the kept run of A ends at "from"; B closes it back to "to"
+  const fw=chain(B,nB,(from.j+1)%nB,(to.j+1)%nB),bw=chain(B,nB,(to.j+1)%nB,(from.j+1)%nB).reverse(),inA=c=>c.length&&cutIn(A,...c[c.length>>1]);
+  const bc=from.j===to.j?(inA(fw)?fw:inA(bw)?bw:[]):inA(fw)?fw:bw;
+  return cutClean([to.p,...keepA,from.p,...bc]);
+}
+const cutRing=(x,y,r)=>{const n=Math.max(12,Math.ceil(2*Math.PI*r/1.2)),o=[];for(let i=0;i<=n;i++)o.push([x+r*Math.cos(2*Math.PI*i/n),y+r*Math.sin(2*Math.PI*i/n)]);return o;};
+const cutFrom=(ring,p)=>{let b=0,m=1e18;ring.forEach((q,i)=>{const d=(q[0]-p[0])**2+(q[1]-p[1])**2;if(d<m){m=d;b=i;}});return[...ring.slice(b),...ring.slice(0,b),ring[b]];};   // a closed line, started at its point nearest p and closed back onto it
+let CUTMISS=0,CUTC={key:"",job:null},CUTT=0,CUTRUN=0,CUTLAST=0,CUTSEEN=[];
+/* The whole job for one drawing: ops (each a line the cutter follows at every pass), then the moves in order with their times. */
+function cutJob(q){
+  if(!q)return null;const S=cutSet(q),R=S.D/2,[mat,T]=cutSheet(q);
+  const key=[q.name,S.D,S.F,S.Z,T,P.sidewall+MC.mcOA+"/"+MC.mcLoc+"/"+MC.mcPD+"/"+(S.a==="k"?"k"+MC.mcKO+"/"+MC.mcKZ:""),q.ents.some(e=>e.layer==="CORE_WOOD")?[P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.cfe,P.cfx,P.crx,P.cre,P.setback,P.bit,P.swW].join(","):"",q.ents.length,q.ents.reduce((a,e)=>a+(e.pts?e.pts.length*7.3+e.pts[0][0]+e.pts[0][1]*1.7+e.pts[e.pts.length>>1][0]*.31:e.c?e.c[0]*.9+e.c[1]+e.c[2]:0),0).toFixed(3)].join("|");
+  if(CUTC.key===key)return CUTC.job;
+  const gk=key.replace(/^([^|]*\|[^|]*)\|[^|]*\|[^|]*\|/,"$1|"),G=CUTC.gk===gk?CUTC.G:cutGeom(q,R,T),J={mat,T,D:S.D,F:S.F,Z:S.Z,alu:S.a==="a",knife:G.knife||null,cnt:G.cnt||null,wide:!!G.wide,ops:G.seq,core:G.core||null,refs:G.refs||[],steps:null,small:G.small,tight:G.tight,miss:G.miss,smalls:G.smalls,none:G.none,moves:[],time:0,cutLen:0};CUTC={key,job:J,gk,G};
+  if(J.none)return J;let seq=G.seq;
+  if(G.core){const C=G.core,ur=!!C.chan,u=ur?1:0,face=()=>{const path=[];C.ys.forEach((y,i)=>path.push(i%2?[C.x1,y]:[C.x0,y],i%2?[C.x0,y]:[C.x1,y]));return path;},mid=[];
+    /* 2.22 (Pav): the core's passes. Urethane: 1 sidewall channel, 2 pour (off the machine), 3 skim the top (the cutter runs at the blank's top face and takes off only the urethane standing proud, so the blank
+       lies flat when it is turned over), 4 core bottom (turned over: faced flat to open the channel, then the insert holes with their pockets and the locating holes), 5 core top (turned back: the thickness
+       profile, then the outline cut, last of all). ABS: core bottom, core top. o.sub = 1 marks the holes of the bottom pass: the G-code puts them in a file of their own, so the cutter can be changed. */
+    /* 2.24 (Pav): the bottom is two lines of its own, "Face bottom" and "Insert holes and pockets" (2a, 2b), each with its time and its G-code file; the pour and the skim are not in the list. */
+    G.pre.forEach(o=>o.step=0);const ST=ur?[{n:"Sidewall channel",lab:"1"}]:[],b=ST.length+1,hl=G.seq.filter(o=>o.kind==="hole"),fc=C.skim>.01,two=fc&&hl.length>0;
+    if(fc){const path=face();mid.push({kind:"face",path,dep:C.skim,at:path[0],step:ST.length});ST.push({n:"Face bottom",lab:b+(two?"a":""),f:"face",fn:"Core bottom face"});}
+    if(hl.length){for(const o of hl){o.step=ST.length;mid.push(o);}ST.push({n:"Insert holes and pockets",lab:b+(two?"b":""),f:"holes",fn:"Core bottom holes"});}
+    for(const o of cutProf(C,S.Z)){o.step=ST.length;mid.push(o);}
+    for(const o of G.seq)if(o.kind!=="hole"){o.step=ST.length;mid.push(o);}
+    ST.push({n:"Core top",lab:String(fc||hl.length?b+1:b)});
+    seq=J.ops=[...G.pre,...mid];J.steps=ST;}
+  /* the moves: rapid over, plunge, cut, and up again. Times: cutting at the feed, plunging at a third of it, rapids at CUTRAPID. */
+  let x=0,y=0,z=CUTSAFE,t=0;const mv=(nx,ny,nz,kind,op,pass)=>{const l=Math.hypot(nx-x,ny-y,nz-z);if(l<1e-9)return;const v=kind==="r"?CUTRAPID:kind==="p"?S.F/3:S.F,t1=t+l/v*60;J.moves.push({x0:x,y0:y,z0:z,x1:nx,y1:ny,z1:nz,k:kind,op,pass,t0:t,t1,s0:0});if(kind==="c")J.cutLen+=l;x=nx;y=ny;z=nz;t=t1;};
+  seq.forEach((o,oi)=>{const np=Math.max(1,Math.ceil(o.dep/S.Z-1e-9));o.np=np;o.len=[0];for(let i=1;i<o.path.length;i++)o.len.push(o.len[i-1]+Math.hypot(o.path[i][0]-o.path[i-1][0],o.path[i][1]-o.path[i-1][1]));
+    o.tp=[];mv(o.path[0][0],o.path[0][1],CUTSAFE,"r",oi,0);
+    if(o.pz){o.np=1;mv(x,y,o.pz[0],"p",oi,o.lay[0]);const t0=t;                  // a profile layer: the depth changes along the line
+      for(let i=1;i<o.path.length;i++){const n0=J.moves.length;mv(o.path[i][0],o.path[i][1],o.pz[i],"c",oi,o.lay[0]);if(J.moves.length>n0){J.moves[n0].s0=o.len[i-1];J.moves[n0].run=1;}}
+      o.tp.push([t0,t]);mv(x,y,CUTSAFE,"r",oi,o.lay[0]);return;}
+    for(let k=1;k<=np;k++){const zd=-Math.min(o.dep,k*S.Z);if(x!==o.path[0][0]||y!==o.path[0][1]){if(o.open){mv(x,y,CUTSAFE,"r",oi,k);mv(o.path[0][0],o.path[0][1],CUTSAFE,"r",oi,k);}else mv(o.path[0][0],o.path[0][1],z,"c",oi,k);}mv(x,y,zd,"p",oi,k);const t0=t;
+      for(let i=1;i<o.path.length;i++){mv(o.path[i][0],o.path[i][1],zd,"c",oi,k);J.moves[J.moves.length-1].s0=o.len[i-1];J.moves[J.moves.length-1].run=1;}o.tp.push([t0,t]);}
+    mv(x,y,CUTSAFE,"r",oi,np);});
+  J.time=t;
+  if(J.steps){J.steps.forEach((st,i)=>{st.t0=-1;st.time=0;st.i=i;});for(const m of J.moves){const st=J.steps[seq[m.op].step];if(st.t0<0)st.t0=m.t0;st.time+=m.t1-m.t0;st.t1=m.t1;}
+    J.steps.forEach((st,i)=>{if(st.t0<0){const pv=J.steps[i-1];st.t0=st.t1=pv?pv.t1:0;}});}
+  return J;
+}
+/* 2.20: the core's own dimensions for the cut preview, in the drawing's coordinates. The channel walls come from the same shapes the sidewall channel drawing uses.
+   Bottom: the blank is faced flat, up to 1 mm off (the channel is cut to 1 mm short of the blank's thickness, so 1 mm off the bottom opens the urethane).
+   Top: the cutter runs along the board in lines across the width; its height follows the core thickness profile (coreProfile, the figures in the core profile CSV),
+   taken as the thickest value under the flat cutter so it never cuts below the profile. ds = depth to cut below the faced blank's top at each station. */
+function cutCore(cw,R,T){
+  const g=geometry(P),pt=parts(P,g),cp=coreProfile(P,g),b0=bbox(pt.wood),b1=bbox(cw.pts),dx=b1.x-b0.x,cy=b1.y+b1.h/2,ur=P.sidewall!=="ABS",sh=S=>S.map(q=>[q[0]+dx,q[1]+cy]);
+  let tmax=0,tmin=1e9;for(let x=pt.tipN;x<=pt.tipT;x+=5){const v=cp.t(x);tmax=Math.max(tmax,v);tmin=Math.min(tmin,v);}
+  const skim=Math.max(0,Math.min(1,T-tmax)),top=T-skim,a=bbox(ur?pt.chanOut:pt.wood),n=Math.max(1,Math.ceil(a.h/(1.6*R))),ys=[],xs=[],ds=[];
+  for(let i=0;i<=n;i++)ys.push(a.y+cy+a.h*i/n);
+  for(let x=a.x;;x+=5){const xx=Math.min(x,a.x+a.w);xs.push(xx+dx);ds.push(Math.max(0,top-Math.max(cp.t(xx-R),cp.t(xx),cp.t(xx+R))));if(xx>=a.x+a.w)break;}
+  return{cy:a.y+cy+a.h/2,chan:ur?[{pts:sh(pt.woodFull)},{pts:sh(pt.chanOut)}]:null,skim,top,tmax,tmin,xs,ds,ys,x0:a.x+dx,x1:a.x+a.w+dx};
+}
+/* the top profile in layers of the set depth: each layer covers only the stretches where wood is still left above the profile, so the deeper layers work on the nose and tail alone */
+function cutProf(C,Z){
+  const ops=[],N=C.xs.length,n=Math.ceil(Math.max(...C.ds)/Z-1e-9);
+  for(let k=1;k<=n;k++){const lo=(k-1)*Z+.01,lv=k*Z;
+    for(let i=0;i<N;){if(!(C.ds[i]>lo)){i++;continue;}let e=i;while(e+1<N&&C.ds[e+1]>lo)e++;
+      const ln=[];for(let j=Math.max(0,i-1);j<=Math.min(N-1,e+1);j++)ln.push([C.xs[j],-Math.min(C.ds[j],lv)]);
+      const sl=ln.length>3?cutSimp(ln):ln,path=[],pz=[];
+      C.ys.forEach((y,yi)=>{for(const q of yi%2?sl.slice().reverse():sl){path.push([q[0],y]);pz.push(q[1]);}});
+      if(path.length>1)ops.push({kind:"profile",path,pz,lay:[k,n],dep:lv,at:path[0]});i=e+1;}}
+  return ops;
+}
+/* the lines the cutter follows for one drawing, in cutting order. R = cutter radius, T = sheet thickness. */
+function cutGeom(q,R,T){
+  const J={seq:[],small:0,tight:0,miss:0,smalls:[],none:""};
+  if(q.ents.some(e=>e.layer==="OUTLINE")){J.none="Reference drawing. The board is trimmed to it after pressing.";return J;}
+  if(cutKn(q)){const d=+MC.mcKO,z=+MC.mcKZ;for(const e of q.ents.filter(e=>e.layer==="BASE_CUT"&&e.pts)){const k=cutKnife(e.pts,d);if(k&&k.path){J.seq.push({kind:"knife",path:k.path,dep:z,at:k.path[0],open:true,src:e.pts});J.knife=J.knife||{d,z,dir:k.dir,over:k.over,at:k.at};}}return J;}
+  let use=q.ents.filter(e=>!CUTSKIP.test(e.layer)&&!(e.layer==="CORE_WOOD"&&P.sidewall!=="ABS")&&(e.pts||e.c));
+  const cw0=q.ents.find(e=>e.layer==="CORE_WOOD"&&e.pts);if(cw0&&!MC.mcLoc)use=use.filter(e=>!/^(POST_HOLES|PIN_HOLES)$/.test(e.layer));   // 2.21: a builder with their own template leaves the locating holes out
+  const cw=q.ents.find(e=>e.layer==="CORE_WOOD"&&e.pts),core=cw&&!q.ents.some(e=>/^CHANNEL_|^SIDEWALL_|^BASE_CUT$/.test(e.layer))?cutCore(cw,R,T):null;   // 2.20: the core drawing is cut in its passes
+  const notch=use.filter(e=>e.pts&&e.layer==="LOCATING_NOTCH_CUT"),chan=core&&core.chan?core.chan:use.filter(e=>e.pts&&/^CHANNEL_/.test(e.layer));
+  let polys=use.filter(e=>e.pts&&!notch.includes(e)&&!chan.includes(e)).map(e=>({layer:e.layer,pts:cutClean(e.pts)})).filter(e=>e.pts.length>2);
+  if(core&&core.chan)polys.push({layer:"CORE_TRIM",pts:cutClean(core.chan[1].pts),extra:+MC.mcOA||0});   // 2.21: the poured core is cut out of the blank along the channel's outer wall, cutter outside it: all the urethane stays on the core
+  const Tc=core?core.top:T;                                                // a core is cut after its bottom is faced, so it is that much thinner
+  for(const nt of notch){const B=cutClean(nt.pts);let hit=false;for(const pl of polys){const r=cutMinus(pl.pts,B);if(r!==pl.pts){pl.pts=r;hit=true;break;}}if(!hit)polys.push({layer:nt.layer,pts:B});}
+  for(const pl of polys)pl.dep=polys.filter(o=>o!==pl&&cutIn(o.pts,pl.pts[0][0],pl.pts[0][1])).length;
+  const holes=[],ins=[],outs=[];
+  J.cnt={ins:0,pin:0,pinS:0,insS:0};
+  for(const e of use.filter(e=>e.c)){const pinL=/^(POST_HOLES|PIN_HOLES)/.test(e.layer);if(pinL)J.cnt.pin++;else if(e.layer==="INSERT_HOLE")J.cnt.ins++;if(R>e.c[2]+.01){if(pinL)J.cnt.pinS++;else J.cnt.insS++;}
+    const[x,y,r]=e.c,TH=core?core.top:T,dep=/POCKET/.test(e.layer)?Math.min(TH,+MC.mcPD||1):TH;   // 2.24: the pocket depth is set on the CAM page
+    if(R>r+.01){J.small++;holes.push({kind:"small",c:[x,y,r]});continue;}
+    if(core){const ym=2*core.cy-y;holes.push(r-R<.25?{kind:"hole",path:[[x,ym]],dep,at:[x,ym],src:[x,ym,r]}:{kind:"hole",path:(n=>{const p=[];for(let k=1;k<=n;k++)p.push(...cutRing(x,ym,(r-R)*k/n));return p;})(Math.ceil((r-R)/(.9*R))),dep,at:[x,ym],src:[x,ym,r]});continue;}   // 2.22: a core's holes are cut from the bottom face, the blank turned over about its centreline
+    if(r-R<.25){holes.push({kind:"hole",path:[[x,y]],dep,at:[x,y],src:e.c});continue;}
+    const n=Math.ceil((r-R)/(.9*R)),path=[];for(let k=1;k<=n;k++)path.push(...cutRing(x,y,(r-R)*k/n));
+    holes.push({kind:"hole",path,dep,at:[x,y],src:e.c});}
+  CUTMISS=0;for(const pl of polys){const o=cutOff(pl.pts,pl.dep%2?-R:R+(pl.extra||0));if(!o){J.tight++;continue;}
+    if(pl.layer==="CORE_TRIM"){const b=bbox(o),bl=blankOf(P);J.wide=b.h-2*R>bl.W+.01||b.w-2*R>bl.L+.01;}(pl.dep%2?ins:outs).push({kind:pl.dep%2?"in":"out",ring:o,dep:Tc,at:o[0],src:pl.pts});}
+  J.miss=CUTMISS;if(chan.length===2){const A=chan.map(e=>cutClean(e.pts)).sort((a,b)=>Math.abs(cutArea(a))-Math.abs(cutArea(b))),inn=A[0],out=A[1],src=[inn,out];
+    const ws=[];for(let i=0;i<inn.length;i+=Math.max(1,inn.length>>6))ws.push(cutDist(out,inn[i][0],inn[i][1],0));ws.sort((a,b)=>a-b);const W=ws[ws.length>>1];   // the channel's usual width
+    /* rings in from the outer wall at an even spacing, each kept only where it stays clear of the inner wall, then one pass along the inner wall. Where the channel widens (a tail cut) more rings follow until it is clear. */
+    const n=Math.max(1,Math.ceil((W-2*R)/(1.6*R)-1e-6)),sp=Math.max(.2,(W-2*R)/n),closed=[],open=[];let okWall=W>=2*R-.01;
+    for(let k=0;okWall&&k<80;k++){const r=cutOff(out,-(R+k*sp));if(!r)break;const pc=cutKeep(r,inn,k?R+.3*sp:R,false);if(!k&&!(pc.length===1&&pc[0].closed))okWall=false;if(!pc.length)break;for(const c of pc)(c.closed&&!open.length?closed:open).push(c.pts);}
+    const r0=okWall&&W-2*R>.05?cutOff(inn,R):null;if(r0)for(const c of cutKeep(r0,out,R,true))(c.closed&&!open.length?closed:open).push(c.pts);
+    if(!okWall)J.tight++;
+    else{const path=[];let at=closed[0][0];for(const r of closed){const c=cutFrom(r.slice(0,-1),at);path.push(...c);at=c[0];}
+      ins.push({kind:"channel",path,dep:Math.max(.5,T-1),at:path[0],src});
+      for(const c of open)ins.push({kind:"channel",path:c,open:Math.hypot(c[0][0]-c[c.length-1][0],c[0][1]-c[c.length-1][1])>.01,dep:Math.max(.5,T-1),at:c[0],src});}}
+  const near=(L,p)=>{const o=[];L=L.slice();while(L.length){let b=0,m=1e18;L.forEach((q,i)=>{const d=(q.at[0]-p[0])**2+(q.at[1]-p[1])**2;if(d<m){m=d;b=i;}});const q=L.splice(b,1)[0];if(q.ring){q.path=cutFrom(q.ring,p);}o.push(q);p=q.path?q.path[0]:q.c;}return o;};
+  const pre=core?ins.filter(o=>o.kind==="channel"):[],rest=core?ins.filter(o=>o.kind!=="channel"):ins;if(core){J.core=core;J.pre=pre;J.refs=core.chan?core.chan.map(e=>e.pts):[];}
+  let p=[0,0];const seq=[];for(const L of[holes.filter(h=>h.kind==="hole"),rest,outs]){const o=near(L,p);seq.push(...o);if(o.length)p=o[o.length-1].path[0];}
+  J.smalls=holes.filter(h=>h.kind==="small").map(h=>h.c);J.seq=seq;return J;
+}
+const cutTrimOn=()=>CUTMAT!=="a"&&MC.mcShow==="core"&&P.sidewall!=="ABS";   // the Outline allowance slider shows for the poured core only
+const cutCoreOn=()=>CUTMAT!=="a"&&MC.mcShow==="core";
+const cutOn=()=>{const sec=SECTIONS.cam.find(x=>x.t==="Cut preview");return!!sec&&!(typeof brandOffSec==="function"&&brandOffSec("cam",sec));};   // a branded copy can leave the cut preview out
+const cutPath=p=>p.map((q,i)=>(i?"L":"M")+q[0].toFixed(2)+" "+q[1].toFixed(2)).join("");
+const cutClock=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} h ${String(m).padStart(2,"0")} min`:s<90?`${s} s`:`${Math.round(s/60)} min`;};
+function cutSvg(q,k){                                                    // drawn over the drawing: the path, the cut so far, the cutter
+  if(!cutOn())return"";const J=cutJob(q);if(!J||J.none)return"";let s=`<g id="cutG">`;
+  for(const r of J.refs||[])s+=`<path d="${cutPath(r)}Z" fill="none" stroke="var(--muted)" stroke-width="1" ${NS}/>`;
+  J.ops.forEach((o,i)=>{if(o.path.length>1)s+=`<path id="ck${i}" d="${cutPath(o.path)}" fill="none" stroke="var(--accent)" stroke-width="${J.D}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0"/>`;
+    else s+=`<circle id="ck${i}" cx="${o.path[0][0]}" cy="${o.path[0][1]}" r="${J.D/2}" fill="var(--accent)" fill-opacity="0"/>`;});
+  s+=`<path id="ckc" d="" fill="none" stroke="var(--accent)" stroke-width="${J.D}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".6"/>`;
+  const NST=J.steps?J.steps.length:1,stOf=o=>J.steps?o.step:0;                    // 2.22: the thin lines and the dashed rapids of each pass sit in a group of their own (cst0, cst1 ...)
+  for(let i=0;i<NST;i++){const rp=J.moves.filter(m=>stOf(J.ops[m.op])===i&&m.k==="r"&&Math.hypot(m.x1-m.x0,m.y1-m.y0)>.01).map(m=>`M${m.x0.toFixed(1)} ${m.y0.toFixed(1)}L${m.x1.toFixed(1)} ${m.y1.toFixed(1)}`).join(""),ln=J.ops.filter(o=>stOf(o)===i&&o.path.length>1).map(o=>cutPath(o.path)).join("");
+    if(rp||ln)s+=`<g id="cst${i}"><path d="${rp}" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5" stroke-opacity=".7" ${NS}/><path d="${ln}" fill="none" stroke="var(--accent)" stroke-width="1" stroke-opacity=".45" ${NS}/></g>`;}
+  for(const c of J.smalls)s+=`<circle cx="${c[0]}" cy="${c[1]}" r="${Math.max(c[2],4*k)}" fill="none" stroke="var(--warn)" stroke-width="2" ${NS}/>`;
+  s+=`<circle id="ccut" cx="0" cy="0" r="${Math.max(J.D/2,4*k)}" fill="var(--accent)" fill-opacity=".45" stroke="var(--fg)" stroke-width="1.5" ${NS}/></g>`;
+  CUTSEEN=[];CUTSTG="";return s;
+}
+/* Show the job as it stands at CUTT (0 to 1 of its time). Only what has changed since the last frame is touched. */
+function cutShow(){
+  const q=MCLAST.find(q=>q.name===MC.mcShow),J=cutJob(q),info=document.getElementById("cutInfo"),wrn=document.getElementById("cutWarn"),pos=document.getElementById("cutPos"),btn=document.getElementById("cutPlay");
+  if(btn){btn.textContent=CUTRUN?"Pause":"Play";btn.disabled=!J||!J.moves.length;}if(pos){pos.disabled=!J||!J.moves.length;if(document.activeElement!==pos||CUTRUN)pos.value=Math.round(CUTT*1000);}
+  cutSteps(J);if(!J)return;
+  if(J.moves.length&&document.getElementById("cutG")){const t=CUTT*J.time,M=J.moves;let a=0,b=M.length-1;while(a<b){const m=(a+b)>>1;if(M[m].t1<t)a=m+1;else b=m;}
+    const m=M[a],f=m.t1>m.t0?Math.max(0,Math.min(1,(t-m.t0)/(m.t1-m.t0))):1,cx=m.x0+(m.x1-m.x0)*f,cy=m.y0+(m.y1-m.y0)*f,cz=m.z0+(m.z1-m.z0)*f,cut=document.getElementById("ccut");
+    if(cut){cut.setAttribute("cx",cx.toFixed(2));cut.setAttribute("cy",cy.toFixed(2));cut.setAttribute("fill-opacity",cz<0?".85":".35");}
+    let part="";
+    const cs=cutCur(J);if(J.steps&&CUTSTG!==String(cs)){CUTSTG=String(cs);J.steps.forEach((st,i)=>{const e=document.getElementById("cst"+i);if(e)e.setAttribute("opacity",cs<0||cs===i?"1":"0");});}   // 2.22: only the pass in hand shows its lines
+    J.ops.forEach((o,i)=>{let done=0,cur=-1;for(let k=0;k<o.np;k++){if(t>=o.tp[k][1])done=k+1;else if(t>=o.tp[k][0])cur=k;}
+      const op=(!done?0:J.steps&&cs>=0&&o.step!==cs?.1:.45+.5*done/o.np).toFixed(2);if(CUTSEEN[i]!==op){CUTSEEN[i]=op;const e=document.getElementById("ck"+i);if(e)e.setAttribute(o.path.length>1?"stroke-opacity":"fill-opacity",op);}
+      if(cur>=0&&o.path.length>1&&m.op===i&&m.run){const L=m.s0+f*Math.hypot(m.x1-m.x0,m.y1-m.y0);let j=1;while(j<o.len.length&&o.len[j]<=L)j++;part=cutPath(o.path.slice(0,j))+`L${cx.toFixed(2)} ${cy.toFixed(2)}`;}});
+    const pc=document.getElementById("ckc");if(pc)pc.setAttribute("d",part);
+    if(info){const o=J.ops[m.op],dn=CUTT>0&&CUTT<1;
+      info.textContent=(J.knife?`Drag knife. The line shown is where the machine goes: ${f2(J.knife.d)} mm ahead of the blade tip, swinging round each corner, and ${f1(J.knife.over)} mm on past the start.\n`:"")+`${J.mat[0].toUpperCase()+J.mat.slice(1)} ${f1(J.T)} mm. About ${cutClock(J.time)}, ${J.moves.length.toLocaleString("en")} moves.`
+        +(J.core?`\nBottom faced ${f1(J.core.skim)} mm. ${cutHoles(J)} Top cut to the core profile, ${f1(J.core.tmin)} to ${f1(J.core.tmax)} mm thick.`+(J.core.chan?`\nOutline cut ${f1(P.bit+(+MC.mcOA||0))} mm outside the board outline.`:""):"")
+        +(dn?`\nPass ${o.lay?o.lay[0]:Math.max(1,m.pass)} of ${o.lay?o.lay[1]:o.np}, ${f1(Math.max(0,-cz))} mm deep. ${cutClock(t)} in.`:"")+`\nPreview only. Not tested on a machine.`;}}
+  else if(info)info.textContent=J.none||(J.small||J.tight?"":"Nothing to cut in this drawing.");
+  gcShow();
+  if(wrn)wrn.textContent=[J.small?(J.core&&J.cnt&&J.cnt.pinS===J.small?`${J.small} pin hole${J.small>1?"s are":" is"} too small for this cutter: drill ${J.small>1?"them":"it"}.`:`${J.small} hole${J.small>1?"s are":" is"} smaller than the cutter: drill ${J.small>1?"them":"it"}.`):"",J.tight?`${J.tight} cut${J.tight>1?"s are":" is"} too narrow for the cutter.`:"",J.miss?"The cutter does not reach into every corner.":"",J.wide?"The outline cut is bigger than the core blank.":"",J.knife&&J.knife.z<J.T-.001?`The blade depth is less than the ${f1(J.T)} mm sheet: it will not cut through.`:""].filter(Boolean).join("\n");
+}
+/* 2.20: the core's passes, one line each with its own time. A click moves the preview to the start of that pass. */
+let CUTSTK="",CUTSTG="";
+function cutHoles(J){const c=J.cnt,I=INSERT[P.insType]||INSERT["Round flange"];if(!c)return"";const pc=c.pin-c.pinS;   // what the holes pass cuts, in plain numbers
+  return(c.ins?`${c.ins} insert hole${c.ins>1?"s":""} with ${f2(I.pocket)} × ${f2(+MC.mcPD)} mm pockets`:"No insert holes")+(pc?` and ${pc} pin hole${pc>1?"s":""}`:"")+", cut from the bottom.";}
+const cutCur=J=>{if(!J||!J.steps||!J.moves.length||!(CUTT>0&&CUTT<1))return-1;const t=CUTT*J.time;let c=-1;J.steps.forEach((st,i)=>{if(!st.off&&st.time>0&&t>=st.t0-1e-6)c=i;});return c;};   // the pass the preview is in; -1 before the start and after the end
+function cutSteps(J){const box=document.getElementById("cutSteps");if(!box)return;const S=J&&J.steps&&J.moves.length?J.steps:null;
+  if(!S){if(CUTSTK!==""){CUTSTK="";box.innerHTML="";}return;}
+  const cur=cutCur(J);
+  const key=S.map(st=>st.n+Math.round(st.time)).join("|")+cur;if(key===CUTSTK)return;CUTSTK=key;
+  box.innerHTML=S.map((st,i)=>`<button type="button" data-i="${i}" style="display:flex;justify-content:space-between;gap:8px;width:100%;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:${st.off?"default":"pointer"};font-weight:${i===cur?700:400};${i===cur?"background:var(--accent);color:var(--bg);border-radius:4px;padding:2px 6px;margin:0 -6px;width:calc(100% + 12px)":""}"><span>${st.lab}. ${esc(st.n)}</span><span style="white-space:nowrap">${st.off?"":st.time>0?cutClock(st.time):"–"}</span></button>`).join("");
+}
+function cutUI(){                                                        // after each draw: the sliders follow the drawing's material, and the picture is brought up to date
+  const q=MCLAST.find(q=>q.name===MC.mcShow),a=cutMat(q),key=q?q.name:"";if(key!==CUTLAST){CUTLAST=key;CUTT=0;CUTRUN=0;}
+  const bs=cutBase(q)?1:0;if(a!==CUTMAT||bs!==CUTBASE){CUTMAT=a;CUTBASE=bs;if(typeof groups==="function")groups();}
+  queueMicrotask(()=>{cutShow();gcShow();});
+}
+function cutTick(now){if(!CUTRUN)return;const q=MCLAST.find(q=>q.name===MC.mcShow),J=cutJob(q);if(!J||!J.moves.length||WS!=="cam"){CUTRUN=0;cutShow();return;}
+  const dur=Math.min(40,Math.max(10,6+J.ops.length*1.5))*1000,dt=Math.min(100,now-CUTRUN);CUTRUN=now;CUTT=Math.min(1,CUTT+dt/dur);if(CUTT>=1)CUTRUN=0;cutShow();if(CUTRUN)requestAnimationFrame(cutTick);}
+function cutPlay(){if(CUTRUN){CUTRUN=0;cutShow();return;}if(CUTT>=1)CUTT=0;CUTRUN=performance.now();cutShow();requestAnimationFrame(cutTick);}
+function cutBox(){                                                       // the Play button, the slider that moves through the cut, and the line of figures
+  const el=document.createElement("div");el.id="cutBox";
+  el.innerHTML=`<button type="button" class="pbtn" id="cutPlay">Play</button><input type="range" id="cutPos" min="0" max="1000" step="1" value="0" aria-label="Position in the cut" style="width:100%;margin:6px 0 4px"><div class="ptxt" id="cutSteps"></div><div class="ptxt" id="cutInfo" style="white-space:pre-line"></div><div class="ptxt" id="cutWarn" style="white-space:pre-line;color:var(--warn)"></div>`;
+  el.querySelector("#cutPlay").addEventListener("click",cutPlay);
+  el.querySelector("#cutPos").addEventListener("input",e=>{CUTRUN=0;CUTT=e.target.value/1000;cutShow();});
+  el.querySelector("#cutSteps").addEventListener("click",e=>{const b=e.target.closest("button"),J=cutJob(MCLAST.find(q=>q.name===MC.mcShow)),st=b&&J&&J.steps&&J.steps[+b.dataset.i];if(!st||st.off||!(st.time>0))return;CUTRUN=0;CUTT=Math.min(1,(st.t0+.001*J.time)/J.time);cutShow();});
+  return el;
+}
+const cutStat=()=>{if(!cutOn())return"";const J=cutJob(MCLAST.find(q=>q.name===MC.mcShow));return J&&J.moves.length?`<span>Cut time <b>${cutClock(J.time)}</b></span><span>Moves <b>${J.moves.length.toLocaleString("en")}</b></span>`:"";};
+
+/* 2.22 (Pav, 2026-12-30, "go"): G-code download on the CAM page, written from the very moves the cut preview plays (cutJob), for the controller picked in Machine.
+   NOTHING HERE HAS BEEN RUN ON A MACHINE. Every file says so in its first lines, and so does the page.
+   "Other / DXF only" gives no G-code. One file per drawing; the core gives one file per pass (channel, bottom face, bottom holes, top with the outline last), because the blank is poured and turned over between them.
+   Straight moves only (G0 / G1), absolute, no arcs, no tool change, no tool length offset, no canned cycles. Z0 = the top face of the sheet as it lies; X0 Y0 = the zero of the DXF drawing.
+   Every file: retract to the safe height, spindle on at the set speed, a pause to run up, the cuts, retract, spindle off, program end.
+   No file is written if any move would leave the bed, cut deeper than the sheet is thick, or cross the sheet below the safe height at rapid. */
+const GCSAFE=10,GCWARM=5,GCWARN="Beta. Not tested on a machine. Check in your own CAM or simulator and do an air cut first.";
+const GCSAFETY="G90 G17 G40 G49 G80 G94";
+const GCD={
+  "GRBL / Shapeoko":{ext:"nc",safety:"G90 G17 G94",dwell:"G4 P"+GCWARM,end:["M5","M30"]},
+  "Mach3 / Mach4":{ext:"tap",safety:GCSAFETY,dwell:"G4 P"+GCWARM,end:["M5","M30"],note:"MACH3: IF GENERAL CONFIG HAS DWELL IN MILLISECONDS TICKED, THE PAUSE AFTER M3 IS TOO SHORT. WAIT FOR THE SPINDLE YOURSELF."},
+  "LinuxCNC":{ext:"ngc",safety:GCSAFETY,blend:1,dwell:"G4 P"+GCWARM,end:["M5","M2"]},
+  "Centroid":{ext:"nc",semi:1,safety:GCSAFETY,dwell:"G4 P"+GCWARM,end:["M5","M30"]},
+  "Fanuc / Haas":{ext:"nc",tape:1,safety:GCSAFETY,dwell:"G4 P"+GCWARM*1000,end:["M5","M30"]}};
+const gcVer=()=>{const e=document.querySelector(".build");return e?e.textContent.replace(/[^0-9.]/g,""):"";};
+const gcPlain=s=>String(s).replace(/[Øø]/g,"O").replace(/×/g,"X").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9 .,\/+=-]/g," ").replace(/ +/g," ").trim();   // only characters every controller takes inside a comment
+function gcWrap(s,n){const o=[];let l="";for(const w of gcPlain(s).split(" ")){if(l&&(l+" "+w).length>n){o.push(l);l=w;}else l=l?l+" "+w:w;}if(l)o.push(l);return o;}
+const gcSlug=s=>gcPlain(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+/* The G-code for one drawing: {files:[[name,text]…], info:[…per file]} or {err}. */
+function gcFiles(q){
+  const d=GCD[MC.mcCtl];if(!d)return{err:"No G-code for “"+MCCTL[0]+"”. Choose your controller in Machine."};
+  const J=cutJob(q);if(!J||J.none||!J.moves.length)return{err:"Nothing to cut in this drawing."};
+  const IN=mcIn(),u=IN?1/25.4:1,dp=IN?4:3,[BX,BY]=mcBedSize(),cen=mcCen(),S=Math.round(+MC[J.alu?"mcSa":"mcSw"]),F=J.F,TOL=.001;
+  const fm=v=>{const s=(v*u).toFixed(dp);return/^-0\.0+$/.test(s)?s.slice(1):s;},ff=v=>(v*u).toFixed(IN?2:1),len=v=>IN?(v/25.4).toFixed(3)+" IN":f1(v)+" MM";
+  const x0=cen?-BX/2:0,x1=cen?BX/2:BX,y0=cen?-BY/2:0,y1=cen?BY/2:BY;
+  const G=J.steps?J.steps.map((st,i)=>({n:st.fn||st.n,i,lab:st.lab,f:st.f||"",mv:J.moves.filter(m=>J.ops[m.op].step===i)})).filter(g=>g.mv.length):[{n:"",i:0,mv:J.moves}];
+  const stem=fileStem()+"-"+q.name.replace(/[^A-Za-z0-9]+/g,"-"),files=[],info=[],nSt=J.steps?parseInt(J.steps[J.steps.length-1].lab):0;
+  let sh=0;if(!cen&&J.moves.some(m=>m.x1<-TOL||-m.y1<-TOL))sh=FACM;          // a drawing with zero on its own corner (top plate, mould sheets, skins): the cutter would run past zero, so this file's zero sits FACM outside that corner
+  for(const g of G){
+    const L=[];let cx=null,cy=null,cz=GCSAFE,sx="",sy="",sz=fm(GCSAFE),sf="",t=J.knife?0:GCWARM,n=0,bx0=1e9,bx1=-1e9,by0=1e9,by1=-1e9,zmin=0,bad="";
+    const seen=(X,Y)=>{bx0=Math.min(bx0,X);bx1=Math.max(bx1,X);by0=Math.min(by0,Y);by1=Math.max(by1,Y);if(X<x0-TOL||X>x1+TOL||Y<y0-TOL||Y>y1+TOL)bad=bad||"the cut runs off the bed";};
+    const go=(X,Y,Z,k)=>{                                                   // one move to X Y Z (mm, machine sense): k = r rapid, p plunge, c cut
+      const nx=fm(X),ny=fm(Y),nz=fm(Z),dx=nx!==sx||ny!==sy,dz=nz!==sz;if(!dx&&!dz)return;
+      if(k==="r"&&dx&&(sz!==fm(GCSAFE)||dz))bad=bad||"a rapid move is not at the safe height";
+      if(k==="r"&&dz&&Z<cz&&Z<GCSAFE-TOL)bad=bad||"a rapid move goes down";
+      seen(X,Y);zmin=Math.min(zmin,Z);const fd=k==="p"?F/3:F,w=[k==="r"?"G0":"G1"];if(nx!==sx)w.push("X"+nx);if(ny!==sy)w.push("Y"+ny);if(dz)w.push("Z"+nz);
+      if(k!=="r"){const f=ff(fd);if(f!==sf){w.push("F"+f);sf=f;}}
+      if(cx!==null)t+=Math.hypot(X-cx,Y-cy,Z-cz)/(k==="r"?CUTRAPID:fd)*60;L.push(w.join(" "));n++;cx=X;cy=Y;cz=Z;sx=nx;sy=ny;sz=nz;};
+    for(const m of g.mv){
+      if(m.z1>1e-9&&m.z1<CUTSAFE-1e-9)bad=bad||"a move stops between the sheet and the safe height";
+      const Z=m.z1>=CUTSAFE-1e-9?GCSAFE:m.z1;
+      if(cx===null&&!(m.k==="r"&&m.z1>=CUTSAFE-1e-9))go(m.x0+sh,sh-m.y0,GCSAFE,"r");    // the file's first move is always a rapid, at the safe height, to above the first cut
+      go(m.x1+sh,sh-m.y1,Z,m.k);}
+    if(sz!==fm(GCSAFE)){L.push("G0 Z"+fm(GCSAFE));n++;}
+    if(zmin<-J.T-(J.knife?1:0)-TOL)bad=bad||(J.knife?"the blade depth is more than 1 mm past the sheet":"a cut goes deeper than the sheet is thick");
+    if(bad)return{err:"No G-code: "+bad+(G.length>1?" ("+g.n+")":"")+"."};
+    const H=[`HOBCAD BETA ${gcVer()} G-CODE FOR ${MC.mcCtl}`,GCWARN,
+      `BOARD ${P.name||"UNNAMED"}. DRAWING ${q.name}.`+(J.steps?` PASS ${g.lab} OF ${nSt}, ${g.n}.`:""),
+      `SHEET = ${J.mat}, ${len(J.T)} THICK.`,
+      ...(J.knife?[`TOOL = DRAG KNIFE, BLADE OFFSET ${IN?(J.knife.d/25.4).toFixed(4)+" IN":f2(J.knife.d)+" MM"}. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`,
+        `NO SPINDLE. THIS FILE NEVER STARTS IT. KEEP THE SPINDLE OFF AND FREE TO TURN, OR USE A KNIFE THAT SWIVELS IN ITS OWN HOLDER.`,
+        `FEED ${ff(F)}, PLUNGE ${ff(F/3)} ${IN?"IN":"MM"}/MIN. ONE PASS, BLADE DEPTH ${IN?(J.knife.z/25.4).toFixed(4)+" IN":f2(J.knife.z)+" MM"}. CUT ON A CUTTING MAT.`,
+        `THE MOVES RUN THE BLADE OFFSET AHEAD OF THE LINE AND SWING ROUND EACH CORNER, SO THE TIP FOLLOWS THE LINE. THE CUT RUNS ${len(J.knife.over)} PAST ITS START TO CLOSE.`,
+        `BEFORE YOU START, TURN THE BLADE BY HAND SO IT CUTS TOWARD X+${Math.abs(J.knife.dir[1])>.02?" (THE FIRST CUT RUNS "+Math.round(Math.abs(Math.atan2(J.knife.dir[1],J.knife.dir[0]))*180/Math.PI)+" DEGREES OFF THAT)":""}, TIP TRAILING TOWARD X-.`]
+       :[`TOOL = ${len(J.D)} FLAT END CUTTER. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`,
+      `SPINDLE ${S} RPM, THEN A ${GCWARM} S PAUSE TO RUN UP.`,
+      `FEED ${ff(F)}, PLUNGE ${ff(F/3)} ${IN?"IN":"MM"}/MIN. DEPTH PER PASS ${len(J.Z)}.`]),
+      `UNITS = ${IN?"INCH, G20":"MM, G21"}. ABSOLUTE. STRAIGHT MOVES ONLY.`,
+      sh?`X0 Y0 = ${len(sh)} LEFT OF AND ${len(sh)} BELOW THE ZERO OF THE DXF DRAWING, WHICH IS THE CORNER OF THE SHEET. THAT KEEPS EVERY MOVE ON THE PLUS SIDE OF ZERO.`:`X0 Y0 = THE ZERO OF THE DXF DRAWING. ZERO SETTING = ${MC.mcZero}.`,
+      `Z0 = THE TOP FACE OF THE SHEET AS IT LIES. DEEPEST CUT Z${fm(zmin)}. SAFE HEIGHT Z${fm(GCSAFE)}.`,
+      `TRAVEL X ${fm(bx0)} TO ${fm(bx1)}, Y ${fm(by0)} TO ${fm(by1)}. BED ${fm(BX)} BY ${fm(BY)}.`,
+      `ABOUT ${cutClock(t)}, ${n} MOVES. THE TIME DOES NOT COUNT SPEEDING UP AND SLOWING DOWN.`,
+      J.knife?`NO HOLDING TABS. HOLD THE SHEET DOWN FLAT ALL OVER.`:`NO HOLDING TABS. HOLD THE PART AND THE OFFCUT DOWN. THROUGH CUTS GO THE FULL THICKNESS, SO CUT ON A SPOILBOARD.`];
+    if(J.small&&(!J.steps||g.f==="holes"))H.push(`${J.small} HOLE${J.small>1?"S":""} SMALLER THAN THE CUTTER ${J.small>1?"ARE":"IS"} NOT IN THIS G-CODE. DRILL ${J.small>1?"THEM":"IT"}.`);
+    if(J.tight)H.push(`${J.tight} CUT${J.tight>1?"S":""} TOO NARROW FOR THE CUTTER ${J.tight>1?"ARE":"IS"} NOT IN THIS G-CODE.`);
+    if(J.miss)H.push(`THE CUTTER DOES NOT REACH INTO EVERY CORNER.`);
+    if(J.wide)H.push(`THE OUTLINE CUT IS BIGGER THAN THE CORE BLANK.`);
+    if(J.core){const C=J.core,yc=fm(-(C.ys[0]+C.ys[C.ys.length-1])/2);
+      if(g.n==="Sidewall channel")H.push(`TOP FACE UP. THE CHANNEL STOPS 1 MM SHORT OF THE BOTTOM FACE.`);
+      const flip=C.chan?`TURN THE BLANK OVER, BOTTOM FACE UP, NOSE AT THE SAME END, WITH THE CORE CENTRELINE AT Y${yc} AS BEFORE.`:`BOTTOM FACE UP. THE CORE CENTRELINE IS AT Y${yc}.`;
+      if(g.f==="face")H.push(`${flip} SET Z0 ON THIS FACE. THIS FILE FACES ${len(C.skim)} OFF IT${C.chan?", WHICH OPENS THE URETHANE":""}.`);
+      if(g.f==="holes"){const I=INSERT[P.insType]||INSERT["Round flange"];
+        H.push(C.skim>.01?`BOTTOM FACE UP, SAME SET-UP AS THE BOTTOM FACE FILE. SET Z0 AGAIN, ON THE FACED SURFACE. CHANGE THE CUTTER FIRST IF YOU WANT, BUT THIS FILE IS WRITTEN FOR THE ${len(J.D)} CUTTER.`:`${flip} SET Z0 ON THIS FACE.`);
+        H.push(`INSERT HOLES ${len(I.hole)} THROUGH, WITH A ROUND POCKET ${len(I.pocket)} ACROSS AND ${len(+MC.mcPD)} DEEP FOR THE INSERT BASE, ${I.label}. MEASURE YOUR INSERTS FIRST.`+(J.cnt&&J.cnt.pin-J.cnt.pinS>0?` THE CASSETTE PIN HOLES ARE IN THIS FILE TOO.`:``)+` HOLE POSITIONS ARE MIRRORED ABOUT THE CENTRELINE, FOR THE TURNED-OVER BLANK.`);}
+      if(g.n==="Core top")H.push(`${C.chan?"TURN THE BLANK BACK, TOP FACE UP, IN THE SAME PLACE AS FOR THE CHANNEL":"TURN THE BLANK OVER, TOP FACE UP, NOSE AT THE SAME END"}, CORE CENTRELINE AT Y${yc}. SET Z0 ON THE TOP FACE. THE BLANK IS NOW ${len(C.top)} THICK. THE THICKNESS PROFILE IS CUT FIRST, THEN THE OUTLINE, LAST OF ALL${C.chan?`, ${len(P.bit+(+MC.mcOA||0))} OUTSIDE THE BOARD OUTLINE`:``}.`);}
+    if(d.note&&!J.knife)H.push(d.note);
+    const cm=s=>gcWrap(s,66).map(l=>d.semi?"; "+l:"("+l+")"),o=[];
+    if(d.tape)o.push("%","O"+(1001+files.length));
+    for(const h of H)o.push(...cm(h));
+    o.push(IN?"G20":"G21",d.safety,"G54");if(d.blend)o.push("G64 P"+(IN?"0.002":"0.05"));
+    o.push("G0 Z"+fm(GCSAFE));if(!J.knife)o.push("M3 S"+S,d.dwell);const o2=o.concat(L,J.knife?d.end.filter(c=>c!=="M5"):d.end,d.tape?["%"]:[]);   // a drag knife: no spindle start, pause or stop   // concat, not push(...L): a long job has too many lines to spread
+    files.push([stem+(J.steps?`-${g.lab}-${gcSlug(g.n)}`:"")+"."+d.ext,o2.join("\r\n")+"\r\n"]);info.push({n:g.n,i:g.i,f:g.f||"",knife:!!J.knife,time:t,moves:n,box:[bx0,bx1,by0,by1],zmin,sh});}
+  if(!files.length)return{err:"Nothing to cut in this drawing."};
+  return{files,info,stem,sh};
+}
+let GCK="",GCR=null;
+function gcNow(){const q=MCLAST.find(q=>q.name===MC.mcShow),J=cutJob(q),k=[CUTC.key,MC.mcCtl,MC.mcUnit,MC.mcZero,mcBedSize(),MC.mcSw,MC.mcSa,MC.mcTool,MC.mcKO,MC.mcKZ,MC.mcKF,MC.mcPD,P.name].join("|");if(k!==GCK||!GCR||GCR.J!==J){GCK=k;GCR=q?gcFiles(q):{err:"No drawings ticked in Export."};GCR.J=J;}return GCR;}
+function gcShow(){const b=document.getElementById("gcBtn"),i=document.getElementById("gcInfo");if(!b||!i)return;const r=gcNow();
+  b.disabled=!!r.err;b.textContent=r.err||r.files.length<2?"Download G-code":"Download all passes (zip)";
+  const o=document.getElementById("gcOne");if(o){const c=cutCur(r.J),has=!r.err&&r.files.length>1&&r.info.some(q=>q.i===c);o.style.display=!r.err&&r.files.length>1?"":"none";o.disabled=!has;o.textContent=has?`Download pass ${r.J.steps[c].lab}, ${r.J.steps[c].n.toLowerCase()}`:"Download one pass (click a pass above)";}
+  if(b.dataset.k===GCK+b.disabled)return;b.dataset.k=GCK+b.disabled;
+  i.style.color=r.err&&GCD[MC.mcCtl]?"var(--warn)":"";i.textContent=r.err||(r.files.length>1?`${r.files.length} files, in the order of the passes.`:`One file, .${r.files[0][0].split(".").pop()}`)+(r.sh?`\nZero in this file is ${mcIn()?(r.sh/25.4).toFixed(3)+" in":r.sh+" mm"} outside the sheet’s corner.`:"");}
+function gcSaveOne(){const r=gcNow();if(r.err)return;const c=cutCur(r.J),F=r.files.filter((f,k)=>r.info[k].i===c);if(!F.length)return;if(F.length===1)save(F[0][0],F[0][1]);else save(`${r.stem}-${r.J.steps[c].lab}-${gcSlug(r.J.steps[c].n)}-gcode.zip`,zip(F));}
+function gcSave(){const r=gcNow();if(r.err)return;if(r.files.length===1)save(r.files[0][0],r.files[0][1]);else save(r.stem+"-gcode.zip",zip(r.files));}
+function gcBox(){const el=document.createElement("div");el.id="gcBox";
+  el.innerHTML=`<button type="button" class="pbtn" id="gcOne" style="display:none;margin-bottom:6px">Download one pass</button><button type="button" class="pbtn" id="gcBtn">Download G-code</button><div class="ptxt" id="gcInfo" style="white-space:pre-line"></div><div class="ptxt" id="gcWarnTxt" style="color:var(--warn)">${GCWARN}</div>`;
+  el.querySelector("#gcBtn").addEventListener("click",gcSave);el.querySelector("#gcOne").addEventListener("click",gcSaveOne);return el;}
 <~HOB~/script>
 <~HOB~script>
 "use strict";
@@ -792,6 +1209,11 @@ const SECTIONS={
     ["bS","Scale %",10,400,1,"gbase"],["bX","Along board",-900,900,1,"gbase"],["bY","Across board",-300,300,1,"gbase"],["bR","Rotate",-180,180,1,"gbase"],
     ["bleed","Bleed",0,20,1]]},
   {t:"Template and print file",items:[{btn:["gtpl","Download template (PSD)"]},{btn:["gtplpdf","Download template (PDF)"]},{btn:["gpdf","Download print file (PDF)","go","full"]}]}],
+ cam:[
+  {t:"Machine",roomy:1,items:[{sel:["mcCtl","Controller",MCCTL]},{sel:["mcUnit","Units",[["mm","mm"],["in","inch"]]]},{sel:["mcZero","Zero",["Corner","Centre"]]},{sel:["mcBed","Bed",MCBEDS.map(b=>b[0])]},["mcBX","Bed length",300,4000,10,"mcCus"],["mcBY","Bed width",300,2500,10,"mcCus"]]},
+  {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},{fit:1}]},
+  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["mcDw","Cutter",1,13,.05,"mcWood"],["mcFw","Feed, mm/min",100,6000,50,"mcWood"],["mcZw","Depth per pass",.1,12,.1,"mcWood"],["mcOA","Outline extra",0,30,1,"mcTrim"],["mcPD","Pocket depth",.5,3,.1,"mcCoreD"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{txt:"Untick if you use your own template.",grp:"mcCoreD"},["mcDa","Cutter",1,13,.05,"mcAlu"],["mcFa","Feed, mm/min",100,6000,50,"mcAlu"],["mcZa","Depth per pass",.1,12,.1,"mcAlu"],{cut:1}]},
+  {t:"G-code",roomy:1,items:[["mcSw","Spindle, rpm",3000,30000,500,"mcWood"],["mcSa","Spindle, rpm",3000,30000,500,"mcAlu"],{gc:1}]}],
  export:[
   {t:"Order",grp:"rbmail",items:[{btn:["rborder","Order board","go"]}]},
   {t:"View",grp:"homeb",roomy:1,items:[{sel:["exView","Show",()=>P.exBagM?EXVIEWS:EXVIEWS.filter(v=>!/^(Mould|Steps)/.test(v[0])),"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"]],"hp"]}]},
@@ -810,7 +1232,7 @@ const SECTIONS={
 };
 {const E=SECTIONS.export,m=E.splice(E.findIndex(s=>s.grp==="plsec"),1)[0];E.splice(E.findIndex(s=>s.grp==="oldcas")+1,0,m);}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
-const VIS={tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
+const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcWood:()=>CUTMAT==="w",mcAlu:()=>CUTMAT==="a",mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
   full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide])&&!BRAND.boards.length,rbmail:()=>!!brandMail(),inscustom:()=>!CUSTOMER&&P.insH===0};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
@@ -1213,7 +1635,7 @@ function plateDxf(N,g,Z){                                                 // the
   const xm=N.xm,hw=PL.W/2,x0=xm-PL.L/2,x1=xm+PL.L/2,E=[{layer:"PLATE",pts:roundCorners([[x0,-hw],[x1,-hw],[x1,hw],[x0,hw]],()=>true)},{layer:"CENTRELINE",line:[x0,0,x1,0]},{layer:"BOARD_REF_"+N.letter,pts:g.outline},{layer:"LABELS",text:[x0+40,hw-6,8,"PLATE NOSE END"]},...notchEnts(x0,0)];
   const add=(b,holes)=>{for(const[u,v,k]of holes){E.push({layer:"PIN_HOLES_"+b,c:[u+xm,v,PL.d/2]},{layer:"LABELS",text:[u+xm+4,v+(v<0?-3:8),4,b+(k==="p"?" POST":"")]});}};
   for(const b of N.others)add(b.letter,b.holes);add(N.letter,N.holes);
-  return dxfDoc(moveEnts(E,Z||[x0,hw]));
+  return dxfDoc(moveEnts(E,Z||(mcCen()?[xm,0]:[x0,hw])));
 }
 /* The mould (factory edition): nine identical camber struts of 12 mm MDF that drop into the lengthwise slots of the vacuum table. Sizes follow the vacuum table plans:
    strut 1980 long, 31 mm down in its slot (13 mm laminate top + 18 mm MDF, on a solid bottom sheet), nose end hard against the end of the slot; the 1900 stack (skin, under-pad, hot bed, cassette plate) starts 50 mm from that end, so the plate centre is 1000 mm along the strut.
@@ -1519,7 +1941,7 @@ function drawExport(C){                                                // each p
   const ears=C.C&&P.ex_cas?C.C.pins:[];
   const cb=bbox(g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect))),csw=Math.ceil((cb.w+2*M)/10)*10,hk=P.hard?[10,-30].map(y=>`<rect x="${cb.x+cb.w/2-csw/2}" y="${y}" width="${csw}" height="20" fill="url(#hard)"/>`).join(""):"";   // hickory stringers run the length of the blank under both insert rows
   s+=row(1,"Core",g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect)),"url(#wood)",hk+`<path d="${path(pt.chanOut)}Z ${path(pt.woodFull)}Z" fill-rule="evenodd" fill="${swc}"/>`+pt.sp.map(sp=>`<path d="${path(sp.rect)}Z" fill="#3b3e44" ${cut}/>`).join("")+ears.map(q=>(abs?"":`<path d="${path(q.pocket)}Z" fill="${swc}"/><path d="${path(q.ear)}Z" fill="none" stroke="var(--board-edge)" stroke-dasharray="4 4" ${NS}/>`)+(q.slot?`<path d="${path(slotPts(q.x,q.y,C.C.pd/2,C.C.slot))}Z" fill="#17181a"/>`:`<circle cx="${q.x}" cy="${q.y}" r="${C.C.pd/2}" fill="#17181a"/>`)).join("")+(FAC?plateNow(P,g).holes.filter(q=>q[2]==="p").map(q=>`<circle cx="${q[0]+(P.tl-P.nl)/2}" cy="${q[1]}" r="2.6" fill="#17181a" stroke="var(--accent)" ${NS}/>`).join(""):"")+(CUSTOMER?holesSvg:insSvg)(g,"#6b5230")+`<path d="${path(g.outline)}Z" ${abs?`fill="none" stroke="var(--fg)" stroke-dasharray="5 6" ${NS}`:cut}/>`+(abs?`<path d="${path(pt.wood)}Z" ${cut}/>`:""));
-  s+=`<text x="${x0}" y="${step+maxHW+(FAC?56:32)}" font-size="20">Dashed rectangles are the sheets of material, with a ${M} mm margin. Solid lines are the cuts.${FAC?"":" "+esc(BNAME(P.build))+"."}</text><text x="${x0}" y="${step+maxHW+(FAC?84:58)}" font-size="20">The topsheet is printed, not cut. It is trimmed after pressing.${FAC?" Rings on the core edge: the four post holes.":""}</text>`+(FAC?`<text x="${x0}" y="${step+maxHW+112}" font-size="20">The top plate is drawn with the cassette plate.</text>`:"");
+  
   return s;
 }
 function drawMould(C){                                                 // plan of the rib grid, a long rib at true scale, cross ribs, the skin, the peg and tab details and the press load
@@ -1714,7 +2136,7 @@ function drawSteps(C){                                                 // one pi
   });
   return s;
 }
-const WSDRAW={design:drawDesign,core:drawCore,layup:drawLayup,graphics:drawGraphics,export:C=>C.M?drawMould(C):isHP(P)?(C.KIT?drawKit(C):!FAC||P.facView==="Board"?drawOrder(C):P.facView==="Plate"?drawPlate(C):P.facView==="Parts"?drawExport(C):isPress()?drawPress(C):drawStruts(C)):C.KIT?(P.exView==="Kit"?drawKit(C):drawSteps(C)):P.exView==="Cassette"?(SHARED(P)?drawPlate(C):drawCassette(C)):drawExport(C)};
+const WSDRAW={cam:mcDrawView,design:drawDesign,core:drawCore,layup:drawLayup,graphics:drawGraphics,export:C=>C.M?drawMould(C):isHP(P)?(C.KIT?drawKit(C):!FAC||P.facView==="Board"?drawOrder(C):P.facView==="Plate"?drawPlate(C):P.facView==="Parts"?drawExport(C):isPress()?drawPress(C):drawStruts(C)):C.KIT?(P.exView==="Kit"?drawKit(C):drawSteps(C)):P.exView==="Cassette"?(SHARED(P)?drawPlate(C):drawCassette(C)):drawExport(C)};
 
 function loadDesign(...a){for(const k in FLAT0)FLAT0[k]=NaN;return loadDesign0(...a);}
 const FLAT0={cfe:NaN,cfx:NaN,cre:NaN,crx:NaN};
@@ -1754,6 +2176,7 @@ function draw(){tcPre(P);
   if(MO){vx=Math.min(vx,MO.xs-50);vw=Math.max(x1+pad,MO.xs+(MO.W+90)*3,MO.xe+50)-vx;planTop=Math.min(planTop,-MO.W/2-95);}
   if(KIT){vx=-940;vw=1880;planTop=-60;}                                 // the parts list and the steps are pages, not drawings to scale
   let vh=KIT?(HP||P.exView==="Kit"?KIT.h:Math.ceil(kitSteps(KIT.M).length/2)*STEPH+70):maxHW+below+tipUp-planTop;
+  if(WS==="cam"){const B=mcFrame();vx=B.x;vw=B.w;planTop=B.y;vh=B.h;}
   {const el=$("view"),ar=(el.clientWidth||1000)/(el.clientHeight||500);                 // grow the frame to fill the canvas
    if(vw/vh>ar){const nh=vw/ar;planTop-=(nh-vh)/2;vh=nh;}else{const nw=vh*ar;vx-=(nw-vw)/2;vw=nw;}}
   if(CV){const el=$("view"),cw=el.clientWidth||1000,ar=cw/(el.clientHeight||500);       // the plate and notes stay clear of the ruler numbers on the left and of the Grid, zoom and Fit buttons
@@ -1789,6 +2212,7 @@ function draw(){tcPre(P);
   let dpi=0,needPx=0;
   if(WS==="graphics"){const b=artBox(g,P.gSide);if(b&&!b.a.std){dpi=b.a.w/(b.w/25.4);needPx=Math.ceil(b.w/25.4*150);}   // print resolution at the size the image is placed
     extra=`<span>Side <b>${esc(P.gSide)}</b></span><span>Bleed <b>${P.bleed} mm</b></span>`+(b&&!b.a.std?`<span>Print <b${dpi<150?' style="color:var(--warn)"':""}>${Math.round(dpi)} dpi${dpi<150?", too low":""}</b></span>`:"");}
+  if(WS==="cam")extra=mcStats();
   if(WS==="export")extra=KIT?`<span>${isHP(P)||!P.exBagM?"Parts list":"Kit"} <b>${KIT.rows.filter(r=>!r.sec).length} lines${isHP(P)||!P.exBagM?"":", "+kitSteps(KIT.M).length+" steps"}</b></span>${isHP(P)||!P.exBagM?"":`<span>MDF sheets <b>${KIT.M.nest.sheets.length}</b></span>`}<span>Build <b>${esc(BNAME(P.build))}</b></span>`:MO?`<span>Ribs <b>${MO.ribs.length} (${MO.ly.length} long + ${MO.cx.length} cross${MO.press?", top and bottom":""})</b></span><span>MDF sheets <b>${MO.press?`${MO.nB} bottom + ${MO.nT} top, ${MO.nest.sheets.length} total`:MO.nest.sheets.length}</b></span><span>Load <b>${f1(MO.Fb/1000)} kN on the board, ${f1(MO.Fm/1000)} kN on the mould</b></span>`:CV?`<span>Cassette <b>${Math.round(CA.L)} × ${CA.W} × ${f1(plateT(P))} mm</b></span><span>Pins <b>4 locating + ${CA.studs.length} edge</b></span><span>Plate <b>${f1(CA.kg)} kg</b></span>`:PV?(N=>`<span>Plate <b>${N.others.length+(N.on?1:0)} board${N.others.length+(N.on?1:0)===1?"":"s"}, ${N.count-(N.on?0:12)} holes</b></span><span>This board <b>${N.on?"board "+esc(N.letter):"not on the plate"}</b></span>`)(plateNow(P,g)):HP?`<span>Build <b>${esc(BNAME(P.build))}</b></span>`:`<span>Base inset <b>${f1(P.edgeW)} mm</b></span><span>Format <b>${esc(P.fmt)}</b></span><span>Build <b>${esc(BNAME(P.build))}</b></span>`;
   const sv=P.name?(SAVEDC||(SAVEDC=savedBoards()))[P.name]:null,same=sv&&Object.keys(DEF).every(k=>SAVESKIP.includes(k)||sv[k]===undefined||sv[k]===P[k]||(k==="build"&&!BUILDS.includes(sv[k])&&isHP(P)));
   const saved=sv?`<span><b>${esc(P.name)}${same?"":"*"}</b></span>`:"";      // the name shows once the board is saved, and says so when the design has moved on since
@@ -2229,14 +2653,14 @@ if(CUSTOMER)document.getElementById("wideCss").remove();   // the roomier top me
 const ACTIONS={};ACTIONS.rborder=()=>brandOrder();ACTIONS.savefile=()=>{save(fileStem()+"-design.json",JSON.stringify({app:"HØBcad",created:new Date().toISOString(),board:P.name||"unnamed",design:(({qty,baseFin,...d})=>d)(P)},null,2));};
 const SELHOOK={baseMat(v){baseEdge(v);},sidewall(v){if(v==="ABS"&&P.sidewall!=="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}if(v==="ABS"&&isHP(P)){P.build=BUILDS[OPEN?2:1];P.moP=OPEN?.9:3;setTimeout(()=>{normBuild();buildPalette();draw();$("note").textContent=OPEN?"ABS sidewalls go with the Vacuum bag build, so the build in Export is now Vacuum bag.":"ABS is for home builds, so the build in Export is now Home build press.";},0);}},build(v){if(v!==P.build){P.exView="Board 3D";P.facView="Board";}if(v!==P.build&&!isHP({build:v}))P.moP=v===BUILDS[2]?.9:3;}};
 function buildPalette(){
-  const pal=$("palette");pal.innerHTML="";if(!CUSTOMER){if(WS==="design")lockTop(pal);else queueMicrotask(lockApply);}
+  mcTab();const pal=$("palette");pal.innerHTML="";if(!CUSTOMER){if(WS==="design")lockTop(pal);else queueMicrotask(lockApply);}
   const slider=([k,label,min,max,step,grp])=>{
     const r=document.createElement("div");r.className="row";if(grp)r.dataset.grp=grp;
-    r.innerHTML=`<label for="n_${k}">${label}</label><input type="number" id="n_${k}" min="${min}" max="${max}" step="${step}"><input type="range" id="r_${k}" min="${min}" max="${max}" step="${step}" aria-label="${label}">`+(WS==="design"||WS==="core"?`<button type="button" class="nud dn" tabindex="-1" aria-label="${label} down"></button><button type="button" class="nud up" tabindex="-1" aria-label="${label} up"></button>`:"");
-    const n=r.children[1],g=r.children[2];n.value=g.value=P[k];if(WS==="design"||WS==="core")r.classList.add("stp");
-    const set=v=>{v=Math.min(max,Math.max(min,Number(v)));if(!isFinite(v))return;P[k]=v;if(fitLength(k))sync();n.value=g.value=P[k];draw();};
+    r.innerHTML=`<label for="n_${k}">${label}</label><input type="number" id="n_${k}" min="${min}" max="${max}" step="${step}"><input type="range" id="r_${k}" min="${min}" max="${max}" step="${step}" aria-label="${label}">`+(WS==="design"||WS==="core"||WS==="cam"?`<button type="button" class="nud dn" tabindex="-1" aria-label="${label} down"></button><button type="button" class="nud up" tabindex="-1" aria-label="${label} up"></button>`:"");
+    const n=r.children[1],g=r.children[2];n.value=g.value=PP()[k];if(WS==="design"||WS==="core"||WS==="cam")r.classList.add("stp");
+    const set=v=>{v=Math.min(max,Math.max(min,Number(v)));if(!isFinite(v))return;PP()[k]=v;if(fitLength(k))sync();n.value=g.value=PP()[k];draw();};
     g.addEventListener("input",()=>set(g.value));n.addEventListener("change",()=>set(n.value));
-    r.querySelectorAll(".nud").forEach(b=>{const d=b.classList.contains("up")?1:-1,go=()=>set(+(Math.round((P[k]+d*step)/step)*step).toFixed(4));let t=0,iv=0;const stop=()=>{clearTimeout(t);clearInterval(iv);t=iv=0;};   // one step a click, runs on if held
+    r.querySelectorAll(".nud").forEach(b=>{const d=b.classList.contains("up")?1:-1,go=()=>set(+(Math.round((PP()[k]+d*step)/step)*step).toFixed(4));let t=0,iv=0;const stop=()=>{clearTimeout(t);clearInterval(iv);t=iv=0;};   // one step a click, runs on if held
       b.addEventListener("pointerdown",e=>{if(e.button)return;e.preventDefault();stop();go();t=setTimeout(()=>{iv=setInterval(go,70);},400);});
       for(const ev of["pointerup","pointerleave","pointercancel","blur"])b.addEventListener(ev,stop);
       b.addEventListener("click",e=>{if(!e.detail)go();});});
@@ -2251,11 +2675,14 @@ function buildPalette(){
       if(Array.isArray(it))el=slider(it);
       else if(it.sel){const[k,label,opts,grp]=it.sel;el=document.createElement("div");el.className="row selrow";if(grp)el.dataset.grp=grp;
         el.innerHTML=`<label for="s_${k}">${label}</label><select id="s_${k}">${brandSel(k,(typeof opts==="function"?opts():opts).map(o=>Array.isArray(o)?o:[o,o])).map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("")}</select>`;
-        const s=el.children[1];s.value=String(P[k]);s.addEventListener("change",()=>{if(SELHOOK[k])SELHOOK[k](s.value);P[k]=typeof DEF[k]==="number"?Number(s.value):s.value;if(k==="build"){normBuild();buildPalette();draw();return;}sync();groups();draw();});}
+        const s=el.children[1];s.value=String(PP()[k]);s.addEventListener("change",()=>{if(SELHOOK[k])SELHOOK[k](s.value);PP()[k]=typeof PD()[k]==="number"?Number(s.value):s.value;if(k==="build"){normBuild();buildPalette();draw();return;}sync();groups();draw();});}
       else if(it.chk){const[k,label,grp]=it.chk;el=document.createElement("label");el.className="check";if(grp)el.dataset.grp=grp;
-        el.innerHTML=`<input type="checkbox" id="c_${k}"> ${label}`;const c=el.firstChild;c.checked=!!P[k];c.addEventListener("change",()=>{P[k]=c.checked?1:0;if(k==="exBagM"){normBuild();buildPalette();draw();return;}if(k==="blank"&&CUSTOMER){WHOLE=P[k];try{localStorage.setItem("hobcad.whole",String(WHOLE));}catch(e){}}groups();draw();});}
+        el.innerHTML=`<input type="checkbox" id="c_${k}"> ${label}`;const c=el.firstChild;c.checked=!!PP()[k];c.addEventListener("change",()=>{PP()[k]=c.checked?1:0;if(k==="exBagM"){normBuild();buildPalette();draw();return;}if(k==="blank"&&CUSTOMER){WHOLE=PP()[k];try{localStorage.setItem("hobcad.whole",String(WHOLE));}catch(e){}}groups();draw();});}
       else if(it.btn){const[id,label,cls,grp]=it.btn;el=document.createElement("button");el.type="button";el.id="b_"+id;el.className="pbtn"+(cls?" "+cls:"");el.textContent=typeof label==="function"?label():label;if(grp)el.dataset.grp=grp;
         el.addEventListener("click",()=>ACTIONS[id]&&ACTIONS[id]());}
+      else if(it.fit){el=document.createElement("div");el.className="ptxt";el.id="fitBox";}
+      else if(it.cut)el=cutBox();
+      else if(it.gc)el=gcBox();
       else if(it.price){el=document.createElement("div");el.className="price";el.id="priceBox";}
       else{if(!CUSTOMER&&WS==="export"&&it.txt!==OPENNOTE)continue;el=document.createElement("div");el.className="ptxt";el.textContent=it.txt;if(it.grp)el.dataset.grp=it.grp;}
       box.appendChild(el);
@@ -2285,16 +2712,16 @@ function zip(files){                                                    // store
 }
 /* A drawing is a list of entities: {layer, pts} closed outline, {layer, c:[x,y,r]} circle, {layer, line:[x1,y1,x2,y2]}, {layer, text:[x,y,height,string]}. */
 function dxfDoc(ents){                                                   // DXF R12 (AC1009), millimetres
-  const L=[],a=(...v)=>L.push(...v),f=v=>(+v).toFixed(4);
+  const IN=mcIn(),L=[],a=(...v)=>L.push(...v),f=v=>IN?(v/25.4).toFixed(5):(+v).toFixed(4);
   const all=ents.flatMap(en=>en.pts||(en.c?[[en.c[0]-en.c[2],en.c[1]-en.c[2]],[en.c[0]+en.c[2],en.c[1]+en.c[2]]]:en.line?[[en.line[0],en.line[1]],[en.line[2],en.line[3]]]:[[en.text[0],en.text[1]]])),b=bbox(all);
-  a(0,"SECTION",2,"HEADER",9,"$ACADVER",1,"AC1009",9,"$INSUNITS",70,4,9,"$MEASUREMENT",70,1,9,"$EXTMIN",10,f(b.x),20,f(-(b.y+b.h)),30,"0.0",9,"$EXTMAX",10,f(b.x+b.w),20,f(-b.y),30,"0.0",0,"ENDSEC");
+  a(0,"SECTION",2,"HEADER",9,"$ACADVER",1,"AC1009",9,"$INSUNITS",70,IN?1:4,9,"$MEASUREMENT",70,IN?0:1,9,"$EXTMIN",10,f(b.x),20,f(-(b.y+b.h)),30,"0.0",9,"$EXTMAX",10,f(b.x+b.w),20,f(-b.y),30,"0.0",0,"ENDSEC");
   a(0,"SECTION",2,"ENTITIES");
   for(const en of ents){
     if(en.pts){a(0,"POLYLINE",8,en.layer,66,1,10,"0.0",20,"0.0",30,"0.0",70,1);for(const[x,y]of en.pts)a(0,"VERTEX",8,en.layer,10,f(x),20,f(-y),30,"0.0");a(0,"SEQEND",8,en.layer);}
     else if(en.c)a(0,"CIRCLE",8,en.layer,10,f(en.c[0]),20,f(-en.c[1]),30,"0.0",40,f(en.c[2]));
     else if(en.line)a(0,"LINE",8,en.layer,10,f(en.line[0]),20,f(-en.line[1]),30,"0.0",11,f(en.line[2]),21,f(-en.line[3]),31,"0.0");
     else if(en.text)a(0,"TEXT",8,en.layer,10,f(en.text[0]),20,f(-en.text[1]),30,"0.0",40,f(en.text[2]),1,String(en.text[3]).replace(/[^\x20-\x7e]/g,""));}
-  a(0,"ENDSEC",0,"EOF");return L.join("\r\n")+"\r\n";
+  a(0,"ENDSEC",0,"EOF");const out_=L.join("\r\n")+"\r\n";if(FITREC)FITREC.set(out_,{b:mcSize(ents,b),ents});return out_;
 }
 function svgDoc(ents,inner=""){
   const all=ents.flatMap(en=>en.pts||(en.c?[[en.c[0]-en.c[2],en.c[1]-en.c[2]],[en.c[0]+en.c[2],en.c[1]+en.c[2]]]:en.line?[[en.line[0],en.line[1]],[en.line[2],en.line[3]]]:[[en.text[0],en.text[1]]])),b=bbox(all),m=10;
@@ -2327,7 +2754,7 @@ function specSheet(g){
    ...(FAC&&(isHP(P)||SHARED(P)&&P.ex_cas)?(N=>[`CASSETTE`,`The board is laid up on the shared ${PL.T} mm aluminium cassette plate, ${PL.L} x ${PL.W} mm. ${N.on?`It is board ${N.letter} on the plate.`:`It is NOT on the plate record yet (it would be board ${N.letter}): add it in Export before cutting, so the holes are kept.`}`,
      `12 plain ${PL.d} mm holes (cassette-plate.dxf, layer PIN_HOLES_${N.letter}; ${isHP(P)?"zero at the plate's bottom-left corner":"same zero as the board drawings"}, nose end on the left). Drop-in pins with a ${PL.head} mm head, ${PL.headH} mm high: 4 snug along each side ${PL.out} mm outside the steel edge, 2 at the nose and 2 at the tail ${PL.tipGap} mm clear.`,
      `Four of the side pins carry a ${PL.post} mm post, ${PL.postH} mm high, that holds the core: POST_HOLES in the core drawing, drilled straight through the urethane ${PL.out} mm outside the outline. The steel edge is glued to the base before lay-up. The top sheet has no holes.`,``])(plateNow(P,g)):[]),
-   `NOTES`,isHP(P)?`All drawings are DXF, full size in millimetres, with the board lying horizontal and the nose on the left. Zero is ${FACM} mm outside the bottom-left corner of the finished board (nose tip at X ${FACM}, lowest point of the outline at Y ${FACM}), so every coordinate is positive. Every drawing shares that zero, so the parts overlay.`:`All drawings are full size in millimetres, with the board lying horizontal and the nose on the left. Zero is ${FACM} mm outside the bottom-left corner of the cassette plate, so every coordinate is positive. The board and cassette drawings all share that zero, so the parts overlay and the pin holes line up. Each mould sheet and skin has zero at its own bottom-left corner.`,
+   `NOTES`,isHP(P)?`All drawings are DXF, full size in millimetres, with the board lying horizontal and the nose on the left. Zero is ${FACM} mm outside the bottom-left corner of the finished board (nose tip at X ${FACM}, lowest point of the outline at Y ${FACM}), so every coordinate is positive. Every drawing shares that zero, so the parts overlay.`:mcNote(`All drawings are full size in millimetres, with the board lying horizontal and the nose on the left. Zero is ${FACM} mm outside the bottom-left corner of the cassette plate, so every coordinate is positive. The board and cassette drawings all share that zero, so the parts overlay and the pin holes line up. Each mould sheet and skin has zero at its own bottom-left corner.`),
    `The profile CSVs measure x from the nose tip.`,`In the finished outline drawing the insert circles mark centres at 6 mm diameter. The core drawing carries the routing sizes.`,`Base print files (PDF, SVG, PSD) are mirrored across the board, ready to print on the back of a clear base.`,
    `Generated by HØBcad. Check every file in your CAM program before cutting.`);
   return L.join("\r\n")+"\r\n";
@@ -2336,7 +2763,7 @@ function specSheet(g){
 const FACM=20,facZero=g=>{const b=bbox(g.outline);return[b.x-FACM,b.y+b.h+FACM];};   // zero sits 20 mm outside the board so every coordinate is positive
 const moveEnts=(ents,[ox,oy])=>ents.map(e=>e.pts?{...e,pts:e.pts.map(([x,y])=>[x-ox,y-oy])}:e.c?{...e,c:[e.c[0]-ox,e.c[1]-oy,e.c[2]]}:e.line?{...e,line:[e.line[0]-ox,e.line[1]-oy,e.line[2]-ox,e.line[3]-oy]}:{...e,text:[e.text[0]-ox,e.text[1]-oy,e.text[2],e.text[3]]});
 /* Home build drawings: the same idea, but zero sits 20 mm outside the cassette plate (the biggest part), ticked or not, so the board parts and the cassette always share one zero. SVG counts down from the top-left instead. */
-const homeZero=(g,svg)=>{const pt=parts(P,g),b=bbox([...g.outline,...cassette(P,g).plate,...topCut(g,pt,true),...pt.sp.flatMap(q=>q.rect)]);return[b.x-FACM,svg?b.y-FACM:b.y+b.h+FACM];};
+const homeZero=(g,svg)=>{const pt=parts(P,g),b=bbox([...g.outline,...cassette(P,g).plate,...topCut(g,pt,true),...pt.sp.flatMap(q=>q.rect)]);if(!svg&&mcCen()){const c=bbox(g.outline);return[c.x+c.w/2,0];}return[b.x-FACM,svg?b.y-FACM:b.y+b.h+FACM];};
 function packageFiles(){
   const g=geometry(P),pt=parts(P,g),cp=coreProfile(P,g),hp=isHP(P),fm=hp||P.fmt!=="SVG"?"dxf":"svg",st=fileStem(),F=[],zero=hp?facZero(g):homeZero(g,fm==="svg"),all=[];
   const doc=e=>{e=moveEnts(e,zero);all.push(...e);return fm==="svg"?svgDoc(e):dxfDoc(e);},on=k=>P[k],x0=pt.tipN;
@@ -2465,7 +2892,7 @@ function cassetteSpec(g,C){
    `All pins must finish flush on the underside so the plate sits flat on the mould: press-fit dowel pins, or countersunk screws from below cut to height.`,
    `4. Top sheet        ${Math.round(C.L)} x ${C.W} x ${r1(P.casTop)} mm plain aluminium sheet, about ${r1(C.topKg)} kg. Same outline as the plate, no pins, with a ${C.clrD} mm clearance hole over each locating pin.`,
    ``,
-   `DRAWINGS (full size, millimetres, nose on the left, zero ${FACM} mm outside the bottom-left corner of the plate, same zero as the board drawings)`,
+   mcDraw(`DRAWINGS (full size, millimetres, nose on the left, zero ${FACM} mm outside the bottom-left corner of the plate, same zero as the board drawings)`),
    `cassette-plate: PLATE_CUT is the outline, with the two side notches and two end slots in it. PIN_HOLES ${C.pd} mm nominal and EDGE_PIN_HOLES ${C.sd} mm nominal, finish both to suit how the pins are fixed.`,
    `The four outside corners are rounded ${CORNER_R} mm. LABELS is a mark to engrave lightly or switch off.`,
    `BOARD_REF (the finished board outline) and MOULD_PEG_REF (where the mould pegs sit) are for reference, not cuts.`,
@@ -2506,7 +2933,7 @@ function cassetteSpec(g,C){
 }
 function mouldFiles(stem,fm){const p0=P;if(RIBF&&isHP(P))P=pressP(P);try{return mouldFiles0(stem,fm);}finally{P=p0;}}   // the factory board is a HØB Custom board: its mould files are the press mould
 function mouldFiles0(stem,fm){
-  const g=geometry(P),M=mould(P,g),N=M.nest,F=[],doc=e=>fm==="svg"?svgDoc(e):dxfDoc(e),up=([x,y])=>[x,y-N.SH];   // sheet corner at 0,0 in the DXF
+  const g=geometry(P),M=mould(P,g),N=M.nest,F=[],doc=e=>fm==="svg"?svgDoc(e):dxfDoc(mcMid(e)),up=([x,y])=>[x,y-N.SH];   // sheet corner at 0,0 in the DXF
   N.sheets.forEach((sh,i)=>{const e=[{layer:"SHEET_REF",pts:[[0,0],[N.SW,0],[N.SW,N.SH],[0,N.SH]].map(up)}];
     for(const it of sh.items)e.push({layer:"MOULD_CUT",pts:it.pts.map(up)});
     for(const it of sh.items)e.push({layer:"LABELS",text:[it.lx,it.ly-N.SH,it.th,it.name]});
