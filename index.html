@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.24</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.25</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -376,6 +376,19 @@ function tcInner(g,fine){const c=g.te&&g.te.cut;if(!c||c.kind==="Square")return 
    The CAM page's controls work on the MC object instead of the board (PP, PD below; make.py points the palette builder at them). */
 const MCCTL=["Other / DXF only","GRBL / Shapeoko","Mach3 / Mach4","LinuxCNC","Centroid","Fanuc / Haas"];
 const MCBEDS=[["600 × 400",600,400],["800 × 800",800,800],["1220 × 610 (4 × 2 ft)",1220,610],["1220 × 1220 (4 × 4 ft)",1220,1220],["2440 × 1220 (8 × 4 ft)",2440,1220],["2500 × 1300",2500,1300],["3000 × 1500",3000,1500],["3050 × 1525 (10 × 5 ft)",3050,1525],["Custom"]];
+/* 2.25 (Pav, 2026-12-31, "lets do that"): the insert choices on the Core page. "Hex base" and "Round flange" keep their saved names (the shared table is untouched);
+   the second one reads "Hex nut, round base". "Custom" has its own shape, hole, base width and depth. The base thickness (P.insPD) is a Core setting for every type,
+   so the core drawing, the spec sheet, the cut preview and the G-code use one number. A hex or round base gets a ROUND pocket, base width + 1 mm; a cone has no clearance. */
+const INSPD={"Round flange":1,"Hex base":1.1},INSLAB={"Round flange":"Hex nut, round base, 18 mm","Hex base":"Hex base, 18 mm"},INSMENU=[["Hex base",INSLAB["Hex base"]],["Round flange",INSLAB["Round flange"]],["Custom","Custom"]],INSSHAPE=["Round","Hex","Cone"],INSSTEP=.25;
+function insOf(p){
+  if(p.insType==="Custom"){const sh=INSSHAPE.includes(p.insShape)?p.insShape:"Round",hole=+p.insHole||11.5,w=+p.insBase||18,cone=sh==="Cone";
+    return{label:"Custom, "+(cone?"cone countersink "+f2(Math.max(w,hole))+" mm":sh.toLowerCase()+" base "+f2(w)+" mm"),hole,pocket:cone?Math.max(w,hole):Math.max(w+1,hole),pd:+p.insCD||1,shape:sh,base:cone?Math.max(w,hole):w};}
+  const k=INSERT[p.insType]?p.insType:"Round flange",I=INSERT[k];
+  return{label:INSLAB[k],hole:I.hole,pocket:I.pocket,pd:p.insPD>=.5&&p.insPD<=3?p.insPD:INSPD[k],shape:k==="Hex base"?"Hex":"Round",base:18};}
+function insFix(p){if(!(p.insPD>=.5&&p.insPD<=3))p.insPD=INSPD[p.insType]||1;if(!(p.insHole>=5&&p.insHole<=14))p.insHole=11.5;if(!(p.insBase>=8&&p.insBase<=30))p.insBase=18;if(!(p.insCD>=.5&&p.insCD<=6))p.insCD=1;}
+function insPick(v){if(INSPD[v])P.insPD=INSPD[v];}                         // choosing a listed type sets its base thickness; the slider can then change it
+const insConeSpec=(p,I)=>`Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), cone countersink ${f2(I.pocket)} mm across at the face x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;
+const insKey=()=>[P.insType,P.insPD,P.insShape,P.insHole,P.insBase,P.insCD].join("/");
 const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:MCBEDS[4][0],mcBX:2440,mcBY:1220,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
 const MC={...MCDEF};
 try{const s=JSON.parse(localStorage.getItem("hobcad.machine")||"null");if(s&&typeof s==="object")for(const k in MCDEF)if(typeof s[k]===typeof MCDEF[k])MC[k]=s[k];}catch(e){}
@@ -526,9 +539,9 @@ let CUTMISS=0,CUTC={key:"",job:null},CUTT=0,CUTRUN=0,CUTLAST=0,CUTSEEN=[];
 /* The whole job for one drawing: ops (each a line the cutter follows at every pass), then the moves in order with their times. */
 function cutJob(q){
   if(!q)return null;const S=cutSet(q),R=S.D/2,[mat,T]=cutSheet(q);
-  const key=[q.name,S.D,S.F,S.Z,T,P.sidewall+MC.mcOA+"/"+MC.mcLoc+"/"+MC.mcPD+"/"+(S.a==="k"?"k"+MC.mcKO+"/"+MC.mcKZ:""),q.ents.some(e=>e.layer==="CORE_WOOD")?[P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.cfe,P.cfx,P.crx,P.cre,P.setback,P.bit,P.swW].join(","):"",q.ents.length,q.ents.reduce((a,e)=>a+(e.pts?e.pts.length*7.3+e.pts[0][0]+e.pts[0][1]*1.7+e.pts[e.pts.length>>1][0]*.31:e.c?e.c[0]*.9+e.c[1]+e.c[2]:0),0).toFixed(3)].join("|");
+  const key=[q.name,S.D,S.F,S.Z,T,P.sidewall+MC.mcOA+"/"+MC.mcLoc+"/"+insKey()+"/"+(S.a==="k"?"k"+MC.mcKO+"/"+MC.mcKZ:""),q.ents.some(e=>e.layer==="CORE_WOOD")?[P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.cfe,P.cfx,P.crx,P.cre,P.setback,P.bit,P.swW].join(","):"",q.ents.length,q.ents.reduce((a,e)=>a+(e.pts?e.pts.length*7.3+e.pts[0][0]+e.pts[0][1]*1.7+e.pts[e.pts.length>>1][0]*.31:e.c?e.c[0]*.9+e.c[1]+e.c[2]:0),0).toFixed(3)].join("|");
   if(CUTC.key===key)return CUTC.job;
-  const gk=key.replace(/^([^|]*\|[^|]*)\|[^|]*\|[^|]*\|/,"$1|"),G=CUTC.gk===gk?CUTC.G:cutGeom(q,R,T),J={mat,T,D:S.D,F:S.F,Z:S.Z,alu:S.a==="a",knife:G.knife||null,cnt:G.cnt||null,wide:!!G.wide,ops:G.seq,core:G.core||null,refs:G.refs||[],steps:null,small:G.small,tight:G.tight,miss:G.miss,smalls:G.smalls,none:G.none,moves:[],time:0,cutLen:0};CUTC={key,job:J,gk,G};
+  const gk=key.replace(/^([^|]*\|[^|]*)\|[^|]*\|[^|]*\|/,"$1|"),G=CUTC.gk===gk?CUTC.G:cutGeom(q,R,T),J={mat,T,D:S.D,F:S.F,Z:S.Z,alu:S.a==="a",knife:G.knife||null,cnt:G.cnt||null,cone:G.cone||null,wide:!!G.wide,ops:G.seq,core:G.core||null,refs:G.refs||[],steps:null,small:G.small,tight:G.tight,miss:G.miss,smalls:G.smalls,none:G.none,moves:[],time:0,cutLen:0};CUTC={key,job:J,gk,G};
   if(J.none)return J;let seq=G.seq;
   if(G.core){const C=G.core,ur=!!C.chan,u=ur?1:0,face=()=>{const path=[];C.ys.forEach((y,i)=>path.push(i%2?[C.x1,y]:[C.x0,y],i%2?[C.x0,y]:[C.x1,y]));return path;},mid=[];
     /* 2.22 (Pav): the core's passes. Urethane: 1 sidewall channel, 2 pour (off the machine), 3 skim the top (the cutter runs at the blank's top face and takes off only the urethane standing proud, so the blank
@@ -595,9 +608,15 @@ function cutGeom(q,R,T){
   for(const nt of notch){const B=cutClean(nt.pts);let hit=false;for(const pl of polys){const r=cutMinus(pl.pts,B);if(r!==pl.pts){pl.pts=r;hit=true;break;}}if(!hit)polys.push({layer:nt.layer,pts:B});}
   for(const pl of polys)pl.dep=polys.filter(o=>o!==pl&&cutIn(o.pts,pl.pts[0][0],pl.pts[0][1])).length;
   const holes=[],ins=[],outs=[];
-  J.cnt={ins:0,pin:0,pinS:0,insS:0};
+  J.cnt={ins:0,pin:0,pinS:0,insS:0};const INS=insOf(P);
   for(const e of use.filter(e=>e.c)){const pinL=/^(POST_HOLES|PIN_HOLES)/.test(e.layer);if(pinL)J.cnt.pin++;else if(e.layer==="INSERT_HOLE")J.cnt.ins++;if(R>e.c[2]+.01){if(pinL)J.cnt.pinS++;else J.cnt.insS++;}
-    const[x,y,r]=e.c,TH=core?core.top:T,dep=/POCKET/.test(e.layer)?Math.min(TH,+MC.mcPD||1):TH;   // 2.24: the pocket depth is set on the CAM page
+    const[x,y,r]=e.c,TH=core?core.top:T,pk=/POCKET/.test(e.layer),dep=pk?Math.min(TH,INS.pd):TH;   // 2.25: the pocket depth is the insert's base thickness, set on the Core page
+    if(pk&&INS.shape==="Cone"){                                               // a cone countersink: the flat cutter steps down a layer at a time, each ring inside the cone at its depth
+      const rh=INS.hole/2,ym=core?2*core.cy-y:y;if(R>rh+.01||r-rh<.01)continue;   // no room for the cutter in the hole (it is counted with the hole), or no cone at all
+      const n=Math.max(1,Math.ceil(dep/INSSTEP-1e-6));J.cone={n,step:dep/n,top:2*r,hole:INS.hole,dep};
+      for(let k=1;k<=n;k++){const z=dep*k/n,rz=r-(r-rh)*z/dep,path=[];for(let c=rz-R;c>.05;c-=1.8*R){path.push(...cutRing(x,ym,c));if(c-R<=rh)break;}
+        if(path.length)holes.push({kind:"hole",path,dep:z,at:[x,ym],src:[x,ym,rz],cone:k});}
+      continue;}
     if(R>r+.01){J.small++;holes.push({kind:"small",c:[x,y,r]});continue;}
     if(core){const ym=2*core.cy-y;holes.push(r-R<.25?{kind:"hole",path:[[x,ym]],dep,at:[x,ym],src:[x,ym,r]}:{kind:"hole",path:(n=>{const p=[];for(let k=1;k<=n;k++)p.push(...cutRing(x,ym,(r-R)*k/n));return p;})(Math.ceil((r-R)/(.9*R))),dep,at:[x,ym],src:[x,ym,r]});continue;}   // 2.22: a core's holes are cut from the bottom face, the blank turned over about its centreline
     if(r-R<.25){holes.push({kind:"hole",path:[[x,y]],dep,at:[x,y],src:e.c});continue;}
@@ -662,8 +681,8 @@ function cutShow(){
 }
 /* 2.20: the core's passes, one line each with its own time. A click moves the preview to the start of that pass. */
 let CUTSTK="",CUTSTG="";
-function cutHoles(J){const c=J.cnt,I=INSERT[P.insType]||INSERT["Round flange"];if(!c)return"";const pc=c.pin-c.pinS;   // what the holes pass cuts, in plain numbers
-  return(c.ins?`${c.ins} insert hole${c.ins>1?"s":""} with ${f2(I.pocket)} × ${f2(+MC.mcPD)} mm pockets`:"No insert holes")+(pc?` and ${pc} pin hole${pc>1?"s":""}`:"")+", cut from the bottom.";}
+function cutHoles(J){const c=J.cnt,I=insOf(P);if(!c)return"";const pc=c.pin-c.pinS;   // what the holes pass cuts, in plain numbers
+  return(c.ins?`${c.ins} insert hole${c.ins>1?"s":""} with `+(I.shape==="Cone"?`${f2(I.pocket)} mm cone countersinks, ${f2(I.pd)} mm deep${J.cone?", in "+J.cone.n+" steps":""}`:`${f2(I.pocket)} × ${f2(I.pd)} mm pockets`):"No insert holes")+(pc?` and ${pc} pin hole${pc>1?"s":""}`:"")+", cut from the bottom.";}
 const cutCur=J=>{if(!J||!J.steps||!J.moves.length||!(CUTT>0&&CUTT<1))return-1;const t=CUTT*J.time;let c=-1;J.steps.forEach((st,i)=>{if(!st.off&&st.time>0&&t>=st.t0-1e-6)c=i;});return c;};   // the pass the preview is in; -1 before the start and after the end
 function cutSteps(J){const box=document.getElementById("cutSteps");if(!box)return;const S=J&&J.steps&&J.moves.length?J.steps:null;
   if(!S){if(CUTSTK!==""){CUTSTK="";box.innerHTML="";}return;}
@@ -760,9 +779,9 @@ function gcFiles(q){
       if(g.n==="Sidewall channel")H.push(`TOP FACE UP. THE CHANNEL STOPS 1 MM SHORT OF THE BOTTOM FACE.`);
       const flip=C.chan?`TURN THE BLANK OVER, BOTTOM FACE UP, NOSE AT THE SAME END, WITH THE CORE CENTRELINE AT Y${yc} AS BEFORE.`:`BOTTOM FACE UP. THE CORE CENTRELINE IS AT Y${yc}.`;
       if(g.f==="face")H.push(`${flip} SET Z0 ON THIS FACE. THIS FILE FACES ${len(C.skim)} OFF IT${C.chan?", WHICH OPENS THE URETHANE":""}.`);
-      if(g.f==="holes"){const I=INSERT[P.insType]||INSERT["Round flange"];
+      if(g.f==="holes"){const I=insOf(P);
         H.push(C.skim>.01?`BOTTOM FACE UP, SAME SET-UP AS THE BOTTOM FACE FILE. SET Z0 AGAIN, ON THE FACED SURFACE. CHANGE THE CUTTER FIRST IF YOU WANT, BUT THIS FILE IS WRITTEN FOR THE ${len(J.D)} CUTTER.`:`${flip} SET Z0 ON THIS FACE.`);
-        H.push(`INSERT HOLES ${len(I.hole)} THROUGH, WITH A ROUND POCKET ${len(I.pocket)} ACROSS AND ${len(+MC.mcPD)} DEEP FOR THE INSERT BASE, ${I.label}. MEASURE YOUR INSERTS FIRST.`+(J.cnt&&J.cnt.pin-J.cnt.pinS>0?` THE CASSETTE PIN HOLES ARE IN THIS FILE TOO.`:``)+` HOLE POSITIONS ARE MIRRORED ABOUT THE CENTRELINE, FOR THE TURNED-OVER BLANK.`);}
+        H.push(`INSERT HOLES ${len(I.hole)} THROUGH, `+(I.shape==="Cone"?`WITH A CONE COUNTERSINK ${len(I.pocket)} ACROSS AT THE FACE AND ${len(I.pd)} DEEP, CUT IN ${J.cone?J.cone.n:0} STEPS WITH THE FLAT CUTTER. THE STEPS STAY IN THE CONE: FINISH WITH A COUNTERSINK BIT IF YOU NEED IT SMOOTH`:`WITH A ROUND POCKET ${len(I.pocket)} ACROSS AND ${len(I.pd)} DEEP FOR THE INSERT BASE`)+`, ${I.label}. MEASURE YOUR INSERTS FIRST.`+(J.cnt&&J.cnt.pin-J.cnt.pinS>0?` THE CASSETTE PIN HOLES ARE IN THIS FILE TOO.`:``)+` HOLE POSITIONS ARE MIRRORED ABOUT THE CENTRELINE, FOR THE TURNED-OVER BLANK.`);}
       if(g.n==="Core top")H.push(`${C.chan?"TURN THE BLANK BACK, TOP FACE UP, IN THE SAME PLACE AS FOR THE CHANNEL":"TURN THE BLANK OVER, TOP FACE UP, NOSE AT THE SAME END"}, CORE CENTRELINE AT Y${yc}. SET Z0 ON THE TOP FACE. THE BLANK IS NOW ${len(C.top)} THICK. THE THICKNESS PROFILE IS CUT FIRST, THEN THE OUTLINE, LAST OF ALL${C.chan?`, ${len(P.bit+(+MC.mcOA||0))} OUTSIDE THE BOARD OUTLINE`:``}.`);}
     if(d.note&&!J.knife)H.push(d.note);
     const cm=s=>gcWrap(s,66).map(l=>d.semi?"; "+l:"("+l+")"),o=[];
@@ -775,7 +794,7 @@ function gcFiles(q){
   return{files,info,stem,sh};
 }
 let GCK="",GCR=null;
-function gcNow(){const q=MCLAST.find(q=>q.name===MC.mcShow),J=cutJob(q),k=[CUTC.key,MC.mcCtl,MC.mcUnit,MC.mcZero,mcBedSize(),MC.mcSw,MC.mcSa,MC.mcTool,MC.mcKO,MC.mcKZ,MC.mcKF,MC.mcPD,P.name].join("|");if(k!==GCK||!GCR||GCR.J!==J){GCK=k;GCR=q?gcFiles(q):{err:"No drawings ticked in Export."};GCR.J=J;}return GCR;}
+function gcNow(){const q=MCLAST.find(q=>q.name===MC.mcShow),J=cutJob(q),k=[CUTC.key,MC.mcCtl,MC.mcUnit,MC.mcZero,mcBedSize(),MC.mcSw,MC.mcSa,MC.mcTool,MC.mcKO,MC.mcKZ,MC.mcKF,insKey(),P.name].join("|");if(k!==GCK||!GCR||GCR.J!==J){GCK=k;GCR=q?gcFiles(q):{err:"No drawings ticked in Export."};GCR.J=J;}return GCR;}
 function gcShow(){const b=document.getElementById("gcBtn"),i=document.getElementById("gcInfo");if(!b||!i)return;const r=gcNow();
   b.disabled=!!r.err;b.textContent=r.err||r.files.length<2?"Download G-code":"Download all passes (zip)";
   const o=document.getElementById("gcOne");if(o){const c=cutCur(r.J),has=!r.err&&r.files.length>1&&r.info.some(q=>q.i===c);o.style.display=!r.err&&r.files.length>1?"":"none";o.disabled=!has;o.textContent=has?`Download pass ${r.J.steps[c].lab}, ${r.J.steps[c].n.toLowerCase()}`:"Download one pass (click a pass above)";}
@@ -855,12 +874,12 @@ const INSH=[5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5];
 const insCore=(p,g)=>{const c=coreProfile(p,g);return g.holes.length?Math.min(...g.holes.map(q=>c.t(q[0]))):p.ctc;};
 const insAuto=(p,g)=>{const m=insCore(p,g)+.05;return INSH.filter(v=>v<=m).pop()||INSH[0];};
 const insHt=(p,g)=>p.insH>0?p.insH:p.insH===0?p.insHc:insAuto(p,g||geometry(p));
-const insEnts=g=>{const I=INSERT[P.insType]||INSERT["Round flange"];return g.holes.flatMap(q=>[{layer:"INSERT_POCKET_BASE_SIDE",c:[q[0],q[1],I.pocket/2]},{layer:"INSERT_HOLE",c:[q[0],q[1],I.hole/2]}]);};
-const insSvg=(g,col)=>{const I=INSERT[P.insType]||INSERT["Round flange"],hex=P.insType==="Hex base";let s="";
-  for(const[x,y]of g.holes){s+=hex?`<path d="M${[0,1,2,3,4,5].map(i=>(x+9*Math.cos(i*Math.PI/3)).toFixed(2)+" "+(y+9*Math.sin(i*Math.PI/3)).toFixed(2)).join("L")}Z" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`:`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`;
+const insEnts=g=>{const I=insOf(P);return g.holes.flatMap(q=>[{layer:"INSERT_POCKET_BASE_SIDE",c:[q[0],q[1],I.pocket/2]},{layer:"INSERT_HOLE",c:[q[0],q[1],I.hole/2]}]);};
+const insSvg=(g,col)=>{const I=insOf(P),hex=I.shape==="Hex",rb=I.base/2;let s="";
+  for(const[x,y]of g.holes){s+=hex?`<path d="M${[0,1,2,3,4,5].map(i=>(x+rb*Math.cos(i*Math.PI/3)).toFixed(2)+" "+(y+rb*Math.sin(i*Math.PI/3)).toFixed(2)).join("L")}Z" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`:`<circle cx="${x}" cy="${y}" r="${rb}" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`;
     s+=`<circle cx="${x}" cy="${y}" r="${I.hole/2}" fill="none" stroke="${col}" stroke-width="1.4" vector-effect="non-scaling-stroke"/><circle cx="${x}" cy="${y}" r="1.6" fill="${col}"/>`;}
   return s;};
-const insSpec=p=>{const I=INSERT[p.insType]||INSERT["Round flange"];return `Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, estimates only, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), round pocket ${f2(I.pocket)} mm x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;};
+const insSpec=p=>{const I=insOf(p);if(I.shape==="Cone")return insConeSpec(p,I);return `Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, estimates only, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), round pocket ${f2(I.pocket)} mm x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;};
 /* "Open a design file" and "Lock design" sit at the top of the Design panel. The lock greys the Design controls and the shape handles. P.lock is saved with the design (file, saved boards). */
 function lockKeys(){return lockKeys.k||(lockKeys.k=SECTIONS.design.flatMap(s=>s.items.map(it=>Array.isArray(it)?it[0]:it.sel?it.sel[0]:it.chk?it.chk[0]:null)).filter(Boolean));}
 function lockSame(a,b){return lockKeys().every(k=>a[k]===b[k]);}
@@ -964,14 +983,14 @@ function normBuild(){                                                   // older
   if(!coreOpts(P).includes(P.coreMat)){P.coreMat="Custom";P.lamW=20;const n=Math.ceil((Math.max(P.nw,P.tw)+4+2*P.bit+10)/20);P.lamN=n%2?n:n+1;}
   if(P.casS<20)P.casS=20;if(SHARED(P))P.casTop=2;
 }
-const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:Object.keys(INSERT)};
+const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:[...Object.keys(INSERT),"Custom"],insShape:INSSHAPE};
 const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
   nfull:55,nblunt:60,tfull:55,tblunt:60,tailCut:"Round",tcw:120,tcd:60,tcr:15,tcro:15,tcri:15,tcao:90,tcai:90,tcPri:"o",tcWrap:1,tcEdge:40,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
   /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
-  /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
+  /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,insPD:0,insShape:"Round",insHole:11.5,insBase:18,insCD:1,secX:-275,
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
   /* export */ build:"Home build vacuum bag",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,exBagM:0,ex_cas:1,fmtT:"DXF",lock:0,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
@@ -996,7 +1015,7 @@ const SECTIONS={
   {t:"Tail cut",items:[{sel:["tailCut","Tail shape",TCUTS]},["tcw","Cut width",10,340,1,"tcOn"],["tcd","Cut depth",10,400,1,"tcDeep"],["tcr","Corner radius",0,80,1,"tcOne"],["tcro","Outside radius",0,150,1,"tcNotch"],["tcri","Inside radius",0,150,1,"tcNotch"],["tcao","Outside angle",15,90,1,"tcNotch"],["tcai","Inside angle",15,90,1,"tcNotch"],{chk:["tcWrap","Steel edge wraps the cut","tcOn"]},["tcEdge","Edge runs past",0,400,5,"tcStop"]]},
   {t:"Camber",items:[["camber","Camber height",-5,10,1],["cset","Camber shift",-300,300,5],{chk:["camW","Camber follows waist"]},["crn","Nose early rise",0,200,5],["crt","Tail early rise",0,150,5],["tipr","Nose kick",250,5000,10],["tailr","Tail kick",250,5000,10]]}],
  core:[
-  {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",Object.keys(INSERT).map(v=>[v,INSERT[v].label]),"full"]},{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
+  {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",INSMENU,"full"]},["insPD","Base thickness",.5,3,.1,"insStd"],{sel:["insShape","Shape",INSSHAPE,"insCus"]},["insHole","Hole",5,14,.1,"insCus"],["insBase","Base width",8,30,.5,"insCus"],["insCD","Depth",.5,6,.1,"insCus"],{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
   {t:"Core",items:[{sel:["sidewall","Sidewalls",[["Urethane","Urethane"],["ABS",OPEN?"ABS":"ABS (home build)"]],"homeb"]},{sel:["swCol","Urethane colour",Object.keys(URE),"ure"]},["swW","Sidewall width",0,30,1,"full"],
     {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],{chk:["hard","Hardwood stringers","full"]},
     {chk:["blank","Whole core"]},["bit","+ CNC bit Ø",0,60,1,"ureblank"],["coreShift","Core shift",-200,200,5,"blank"],
@@ -1019,7 +1038,7 @@ const SECTIONS={
  cam:[
   {t:"Machine",roomy:1,items:[{sel:["mcCtl","Controller",MCCTL]},{sel:["mcUnit","Units",[["mm","mm"],["in","inch"]]]},{sel:["mcZero","Zero",["Corner","Centre"]]},{sel:["mcBed","Bed",MCBEDS.map(b=>b[0])]},["mcBX","Bed length",300,4000,10,"mcCus"],["mcBY","Bed width",300,2500,10,"mcCus"]]},
   {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},{fit:1}]},
-  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["mcDw","Cutter",1,13,.05,"mcWood"],["mcFw","Feed, mm/min",100,6000,50,"mcWood"],["mcZw","Depth per pass",.1,12,.1,"mcWood"],["mcOA","Outline extra",0,30,1,"mcTrim"],["mcPD","Pocket depth",.5,3,.1,"mcCoreD"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{txt:"Untick if you use your own template.",grp:"mcCoreD"},["mcDa","Cutter",1,13,.05,"mcAlu"],["mcFa","Feed, mm/min",100,6000,50,"mcAlu"],["mcZa","Depth per pass",.1,12,.1,"mcAlu"],{cut:1}]},
+  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["mcDw","Cutter",1,13,.05,"mcWood"],["mcFw","Feed, mm/min",100,6000,50,"mcWood"],["mcZw","Depth per pass",.1,12,.1,"mcWood"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{txt:"Untick if you use your own template.",grp:"mcCoreD"},["mcDa","Cutter",1,13,.05,"mcAlu"],["mcFa","Feed, mm/min",100,6000,50,"mcAlu"],["mcZa","Depth per pass",.1,12,.1,"mcAlu"],{cut:1}]},
   {t:"G-code",roomy:1,items:[["mcSw","Spindle, rpm",3000,30000,500,"mcWood"],["mcSa","Spindle, rpm",3000,30000,500,"mcAlu"],{gc:1}]}],
  export:[
   {t:"View",grp:"homeb",roomy:1,items:[{sel:["exView","Show",()=>P.exBagM?EXVIEWS:EXVIEWS.filter(v=>!/^(Mould|Steps)/.test(v[0])),"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"]],"hp"]}]},
@@ -1039,7 +1058,7 @@ const SECTIONS={
 {const E=SECTIONS.export,m=E.splice(E.findIndex(s=>s.grp==="plsec"),1)[0];E.splice(E.findIndex(s=>s.grp==="oldcas")+1,0,m);}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
 const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcWood:()=>CUTMAT==="w",mcAlu:()=>CUTMAT==="a",mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
-  full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide]),inscustom:()=>!CUSTOMER&&P.insH===0};
+  full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide]),inscustom:()=>!CUSTOMER&&P.insH===0,insStd:()=>!CUSTOMER&&P.insType!=="Custom",insCus:()=>!CUSTOMER&&P.insType==="Custom"};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
 /* One end of the board past the flat running surface, measured along the material: an optional early rise of length E where the bend builds up evenly from flat, then a true circular arc of radius R for the tip length.
@@ -1866,7 +1885,7 @@ function kit(p,g){
   add("","Core blank",1,p.coreMat+(p.hard?", hardwood stringers":""),`${bl.T}, cut to ${f1(Math.max(p.ctf,p.ctc,p.ctr))}`,`${bl.L} × ${bl.W}`+(bl.custom?`, ${p.lamN} × ${p.lamW} laminates`:""),abs?"core":"core, sidewall-channel");
   if(abs){add("","Sidewall strips",2,"ABS sidewall strip",f1(Math.max(p.ctf,p.ctc,p.ctr)),`${p.swW} wide, ${f1(per/2000)} m long`,"sidewall");}
   else add("","Sidewall urethane",1,"Urethane, "+p.swCol.toLowerCase(),"","poured in the channel","sidewall-channel");
-  add("","Inserts",g.holes.length,"Threaded insert M6, "+(INSERT[p.insType]||INSERT["Round flange"]).label.toLowerCase(),f1(insHt(p,g)),"","positions in core");
+  add("","Inserts",g.holes.length,"Threaded insert M6, "+insOf(p).label.toLowerCase(),f1(insHt(p,g)),"","positions in core");
   for(const sp of pt.sp)add("",sp.nose?"Nose spacer":"Tail spacer",1,"Tip spacer sheet",f1(sp.nose?p.ctn:p.ctt),`${Math.round(sp.len)} × ${sp.W}, cut square`,"core, glue-up template");
   if(abs)add("","Glue-up template",1,"Paper, printed at 100 %","","full length or A4 tiles","abs-glue-up-template");
   add("","Bottom glass",1,p.glassB+(p.edgeGlass?" + 6 oz edge":""),"",over,"cut 20 oversize");
@@ -1946,7 +1965,7 @@ const WSDRAW={cam:mcDrawView,design:drawDesign,core:drawCore,layup:drawLayup,gra
 
 function loadDesign(...a){for(const k in FLAT0)FLAT0[k]=NaN;return loadDesign0(...a);}
 const FLAT0={cfe:NaN,cfx:NaN,cre:NaN,crx:NaN};
-function draw(){tcPre(P);
+function draw(){tcPre(P);insFix(P);
   GRID=GR[WS]?1:0;$("zgrid").classList.toggle("on",!!GRID);
   let held=fitLength(),hpSw=false;normBuild();
   for(const k of["ctn","ctf","ctc","ctr","ctt"])if(P[k]>7){P[k]=7;held=true;}                    // 7 mm is the thickest core the factory can do
@@ -2457,7 +2476,7 @@ function histGo(d){if(histT)histCommit();let i=HI+d;const L=P.lock,J=JSON.string
 if(CUSTOMER)document.getElementById("wideCss").remove();   // the roomier top menu and drop-down rows are for the factory and open editions; the website keeps its layout
 /* ───────── Palette ───────── */
 const ACTIONS={};ACTIONS.savefile=()=>{save(fileStem()+"-design.json",JSON.stringify({app:"HØBcad",created:new Date().toISOString(),board:P.name||"unnamed",design:(({qty,baseFin,...d})=>d)(P)},null,2));};
-const SELHOOK={baseMat(v){baseEdge(v);},sidewall(v){if(v==="ABS"&&P.sidewall!=="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}if(v==="ABS"&&isHP(P)){P.build=BUILDS[OPEN?2:1];P.moP=OPEN?.9:3;setTimeout(()=>{normBuild();buildPalette();draw();$("note").textContent=OPEN?"ABS sidewalls go with the Vacuum bag build, so the build in Export is now Vacuum bag.":"ABS is for home builds, so the build in Export is now Home build press.";},0);}},build(v){if(v!==P.build){P.exView="Board 3D";P.facView="Board";}if(v!==P.build&&!isHP({build:v}))P.moP=v===BUILDS[2]?.9:3;}};
+const SELHOOK={insType(v){insPick(v);},baseMat(v){baseEdge(v);},sidewall(v){if(v==="ABS"&&P.sidewall!=="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}if(v==="ABS"&&isHP(P)){P.build=BUILDS[OPEN?2:1];P.moP=OPEN?.9:3;setTimeout(()=>{normBuild();buildPalette();draw();$("note").textContent=OPEN?"ABS sidewalls go with the Vacuum bag build, so the build in Export is now Vacuum bag.":"ABS is for home builds, so the build in Export is now Home build press.";},0);}},build(v){if(v!==P.build){P.exView="Board 3D";P.facView="Board";}if(v!==P.build&&!isHP({build:v}))P.moP=v===BUILDS[2]?.9:3;}};
 function buildPalette(){
   mcTab();const pal=$("palette");pal.innerHTML="";if(!CUSTOMER){if(WS==="design")lockTop(pal);else queueMicrotask(lockApply);}
   const slider=([k,label,min,max,step,grp])=>{
