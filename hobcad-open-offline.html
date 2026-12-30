@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.11</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.12</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -195,7 +195,7 @@ const HOBMAIL="pav@xn--hb-lka.com",brandFb=()=>brandMail()?brandMail()+"?"+(BRAN
 const brandMail=()=>{const e=BRAND.email.trim();return/^[^\s@<>"?&]+@[^\s@<>"?&]+$/.test(e)?e:"";};
 /* Light look (2.10). The page takes its colours from CSS variables (:root.rblight in the styles). The drawings carry a few fixed dark
    colours for backgrounds, holes and grid lines: brandInk swaps those in the drawing text. Material colours are left alone. */
-const BRAND_INK={"#1b1d20":"#eeeeed","#25282c":"#dddddc","#3d4148":"#a9a9a8","#17181a":"#f3f3f2","#16181b":"#f3f3f2","#0f1011":"#f3f3f2","#4a4e55":"#8b8b8a","#565b63":"#9a9a99"};
+const BRAND_INK={"#1b1d20":"#eeeeed","#25282c":"#dddddc","#3d4148":"#a9a9a8","#17181a":"#f3f3f2","#16181b":"#f3f3f2","#0f1011":"#8b8b8a","#202226":"#ffffff","#2a2c31":"#ffffff","#4a4e55":"#8b8b8a","#565b63":"#9a9a99"};
 const BRAND_INKRE=new RegExp(Object.keys(BRAND_INK).join("|"),"g");
 function brandInk(s){return BRAND.light?s.replace(BRAND_INKRE,m=>BRAND_INK[m]):s;}
 function brandLook(){
