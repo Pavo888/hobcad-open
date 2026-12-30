@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.04</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.05</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1206,7 +1206,7 @@ function drawGraphics(C){
   return s;
 }
 function drawExport(C){                                                // each part on the rectangular sheet it is cut from, with artwork where there is some
-  const FAC=FACON&&(isHP(P)||SHARED(P)&&!!P.ex_cas),{g,x0,maxHW}=C,pt=parts(P,g),step=2*maxHW+(FAC?200:110),M=15,abs=P.sidewall==="ABS",swc=abs?"#17181b":URE[P.swCol]||URE.Orange;let s=woodDefs();
+  const FAC=FACON&&(isHP(P)||SHARED(P)&&!!P.ex_cas),{g,x0,maxHW}=C,pt=parts(P,g),step=2*maxHW+110,M=15,abs=P.sidewall==="ABS",swc=abs?"#17181b":URE[P.swCol]||URE.Orange;let s=woodDefs();
   const art=(side,clipPts,id)=>{const b=artBox(g,side);return b?`<clipPath id="${id}"><path d="${path(clipPts)}Z"/></clipPath><g clip-path="url(#${id})"><image data-art="${side}" x="${b.X-b.w/2}" y="${b.Y-b.hh/2}" width="${b.w}" height="${b.hh}" preserveAspectRatio="none" transform="rotate(${b.rot} ${b.X} ${b.Y})"/></g>`:"";};
   const cut=`fill="none" stroke="var(--board-edge)" stroke-width="1.5" ${NS}`;
   const row=(i,name,pts,fill,body)=>{const b=bbox(pts),sw=Math.ceil((b.w+2*M)/10)*10,sh=Math.ceil((b.h+2*M)/10)*10;
@@ -1216,7 +1216,7 @@ function drawExport(C){                                                // each p
   const ears=C.C&&P.ex_cas?C.C.pins:[];
   const cb=bbox(g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect))),csw=Math.ceil((cb.w+2*M)/10)*10,hk=P.hard?[10,-30].map(y=>`<rect x="${cb.x+cb.w/2-csw/2}" y="${y}" width="${csw}" height="20" fill="url(#hard)"/>`).join(""):"";   // hickory stringers run the length of the blank under both insert rows
   s+=row(1,"Core",g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect)),"url(#wood)",hk+`<path d="${path(pt.chanOut)}Z ${path(pt.woodFull)}Z" fill-rule="evenodd" fill="${swc}"/>`+pt.sp.map(sp=>`<path d="${path(sp.rect)}Z" fill="#3b3e44" ${cut}/>`).join("")+ears.map(q=>(abs?"":`<path d="${path(q.pocket)}Z" fill="${swc}"/><path d="${path(q.ear)}Z" fill="none" stroke="var(--board-edge)" stroke-dasharray="4 4" ${NS}/>`)+(q.slot?`<path d="${path(slotPts(q.x,q.y,C.C.pd/2,C.C.slot))}Z" fill="#17181a"/>`:`<circle cx="${q.x}" cy="${q.y}" r="${C.C.pd/2}" fill="#17181a"/>`)).join("")+(FAC?plateNow(P,g).holes.filter(q=>q[2]==="p").map(q=>`<circle cx="${q[0]+(P.tl-P.nl)/2}" cy="${q[1]}" r="2.6" fill="#17181a" stroke="var(--accent)" ${NS}/>`).join(""):"")+(CUSTOMER?holesSvg:insSvg)(g,"#6b5230")+`<path d="${path(g.outline)}Z" ${abs?`fill="none" stroke="var(--fg)" stroke-dasharray="5 6" ${NS}`:cut}/>`+(abs?`<path d="${path(pt.wood)}Z" ${cut}/>`:""));
-  s+=`<text x="${x0}" y="${step+maxHW+(FAC?56:32)}" font-size="20">Dashed rectangles are the sheets of material, with a ${M} mm margin. Solid lines are the cuts. ${FAC?"Rings on the core edge: the four post holes.":esc(BNAME(P.build))+"."}</text><text x="${x0}" y="${step+maxHW+(FAC?84:58)}" font-size="20">The topsheet is printed, not cut. It is trimmed after pressing.${FAC?" The top plate is drawn with the cassette plate.":""}</text>`;
+  s+=`<text x="${x0}" y="${step+maxHW+(FAC?56:32)}" font-size="20">Dashed rectangles are the sheets of material, with a ${M} mm margin. Solid lines are the cuts.${FAC?"":" "+esc(BNAME(P.build))+"."}</text><text x="${x0}" y="${step+maxHW+(FAC?84:58)}" font-size="20">The topsheet is printed, not cut. It is trimmed after pressing.${FAC?" Rings on the core edge: the four post holes.":""}</text>`+(FAC?`<text x="${x0}" y="${step+maxHW+112}" font-size="20">The top plate is drawn with the cassette plate.</text>`:"");
   return s;
 }
 function drawMould(C){                                                 // plan of the rib grid, a long rib at true scale, cross ribs, the skin, the peg and tab details and the press load
@@ -1441,7 +1441,7 @@ function draw(){
   if(held)sync();
   if(hpSw){const e=$("s_sidewall");if(e)e.value="Urethane";groups();setTimeout(()=>$("note").textContent=OPEN?"Sidewalls set to urethane: the Vacuum table build is urethane only.":"Sidewalls set to urethane: HØB Custom boards are urethane only.",0);}
   const h=g.h,x0=-h-P.nl,x1=h+P.tl,maxHW=Math.max(P.nw,P.tw,LIMITS.maxWidth)/2+6,widest=Math.max(g.maxWn,g.maxWt,g.maxWs),atLimit=widest>LIMITS.maxWidth-1;
-  const HP=WS==="export"&&isHP(P),MO=WS==="export"&&(HP?RIBF&&P.facView.startsWith("Mould"):P.exView.startsWith("Mould"))?mould(HP?pressP(P):P,g):null,CV=WS==="export"&&!HP&&P.exView==="Cassette",CA=WS==="export"&&!HP&&(CV||P.ex_cas)?cassette(P,g):null,KIT=WS==="export"&&(HP?P.facView==="Kit":(P.exView==="Kit"||P.exView==="Steps"))?kit(P,g):null,pad=70,PV=HP&&FAC&&P.facView==="Plate",FP=HP&&FAC&&P.facView==="Parts",FM=HP&&FAC&&P.facView.startsWith("Mould"),below=MO?MO.below:CV?CA.below:PV?PL.W/2-maxHW+930:FM?940-maxHW:FP?(2*maxHW+200)+140:HP&&!FP?230:{design:260,core:300,layup:330,graphics:60,export:(2*maxHW+110)+70}[WS];
+  const HP=WS==="export"&&isHP(P),MO=WS==="export"&&(HP?RIBF&&P.facView.startsWith("Mould"):P.exView.startsWith("Mould"))?mould(HP?pressP(P):P,g):null,CV=WS==="export"&&!HP&&P.exView==="Cassette",CA=WS==="export"&&!HP&&(CV||P.ex_cas)?cassette(P,g):null,KIT=WS==="export"&&(HP?P.facView==="Kit":(P.exView==="Kit"||P.exView==="Steps"))?kit(P,g):null,pad=70,PV=HP&&FAC&&P.facView==="Plate",FP=HP&&FAC&&P.facView==="Parts",FM=HP&&FAC&&P.facView.startsWith("Mould"),below=MO?MO.below:CV?CA.below:PV?PL.W/2-maxHW+930:FM?940-maxHW:FP?(2*maxHW+200)+140:HP&&!FP?230:{design:260,core:300,layup:330,graphics:60,export:(2*maxHW+110)+128}[WS];
   let vx=x0-pad,vw=x1-x0+pad*2+(WS==="layup"?120:0),planTop=-maxHW-80,profY=maxHW+(WS==="core"?240:190);
   const tipUp=WS==="design"?Math.max(0,Math.max(g.noseH,g.tailH)*ZX-110):0;profY+=tipUp;                // tall tips push the side profile down so it never runs into the plan
   if(CV){vx=Math.min(vx,CA.xs-50);vw=Math.max(x1+pad,CA.xe+50)-vx;planTop=Math.min(planTop,-CA.W/2-60);}
