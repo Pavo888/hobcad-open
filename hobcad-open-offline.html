@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.16</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.17</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -483,19 +483,27 @@ function tailCut(p,h,te,endF,hw){
   const curve=L=>[[h,y0],...endF(L).pts];
   const upTo=(c,X)=>[...c.filter(q=>q[0]<X-.5),[X,yAt(c,X),1]];                                     // the tail curve as far as station X, ending in a marked corner
   const wide=(X,W)=>{let a=X-h,b=40*(X-h);if(yAt(curve(b),X)<W/2)return curve(b);for(let i=0;i<40;i++){const m=(a+b)/2;if(yAt(curve(m),X)<W/2)a=m;else b=m;}return curve(b);};   // the same tail curve, drawn longer, so it is W wide where it is cut off at X
-  const rad=(v,f)=>v==null||!isFinite(+v)?R0:Math.max(p.tcWrap?f:0,+v),NO=rad(p.tcro,TCWRAP),NI=rad(p.tcri,TCWRAPI);let Ro=NO,Ri=NI,uo=NO,ui=NI;   // notch: outside corners (tail meets cut) and inside corners (bottom of the slot) each have their own radius
+  const rad=(v,f)=>v==null||!isFinite(+v)?R0:Math.max(p.tcWrap?f:0,+v),NO=rad(p.tcro,TCWRAP),NI=rad(p.tcri,TCWRAPI);let Ro=NO,Ri=NI,uo=NO,ui=NI,Rk=0;const ang=v=>Math.max(15,Math.min(90,v==null||!isFinite(+v)?90:+v))*Math.PI/180,AO=ang(p.tcao),AI=ang(p.tcai);   // notch: outside corners (tail meets cut) and inside corners (bottom of the slot) each have their own radius
   let xT=tip,xR=tip-D,half=null,used=R0,start=tip,W=0,E=null;
   for(let it=0;it<14;it++){let K;used=R0;
     if(kind==="Notch"){const c=curve(xT-h);W=Math.max(10,Math.min(Math.max(10,2*y0-4*R0-20),+p.tcw||40));let j=c.length-1;while(j>1&&c[j-1][1]<W/2)j--;
-      const a=c[j-1],b=c[j],xi=a[0]+(b[0]-a[0])*(a[1]-W/2)/((a[1]-b[1])||1),xr=Math.min(xR,xi-5);K=[...c.slice(0,j),[xi,W/2,1],[xr,W/2,2],[xr,0]];
-      const cap=Math.max(0,xi-xr-1),im=Math.min(W/2-.01,cap);                                        // the side of the slot has to hold both corners: the one being changed gives way to the other
-      if(p.tcPri==="i"){Ro=Math.min(NO,cap);Ri=Math.max(0,Math.min(NI,im,cap-Ro));}else{Ri=Math.min(NI,im);Ro=Math.max(0,Math.min(NO,cap-Ri));}uo=Ro;ui=Ri;}
+      const a=c[j-1],b=c[j],xi=a[0]+(b[0]-a[0])*(a[1]-W/2)/((a[1]-b[1])||1),xr=Math.min(xR,xi-5);
+      /* 2.17: each wall of the notch is two straight halves. The outer half leaves the tail end at the outside angle, the inner half meets the bottom at the inside angle (90 = square to the tail end,
+         less = leaning in toward the centreline as it goes deeper). Equal angles give one straight wall. Where the two halves meet there is a small corner, rounded like the kind of corner it is. */
+      const dm=(xi-xr)/2;let ro=dm/Math.tan(AO),ri=dm/Math.tan(AI);if(ro+ri>W/2){const f=W/2/(ro+ri);ro*=f;ri*=f;}                 // walls that would cross meet on the centreline: a V
+      const xm=xi-dm,ym=W/2-ro,yr=Math.max(0,W/2-ro-ri),vee=yr<.5,ao=Math.atan2(dm,ro),ai=Math.atan2(dm,ri),Lo=Math.hypot(dm,ro),Li=Math.hypot(dm,ri),dk=Math.abs(ai-ao),kink=dk>.02;
+      const ko=Math.tan(ao/2),ki=vee?Math.tan(Math.min(ai,1.48)):Math.tan(ai/2),tr=vee?1e9:yr-.01;
+      Rk=kink?Math.min(ao<ai?NO:NI,.3*Math.min(Lo,Li)/Math.tan(dk/2)):0;const tk=Rk*Math.tan(dk/2);let to,ti;
+      if(!kink){const cap=Math.max(0,Lo+Li-1);if(p.tcPri==="i"){to=Math.min(NO*ko,cap);ti=Math.max(0,Math.min(NI*ki,tr,cap-to));}else{ti=Math.min(NI*ki,tr,cap);to=Math.max(0,Math.min(NO*ko,cap-ti));}}
+      else{to=Math.max(0,Math.min(NO*ko,Lo-tk-.5));ti=Math.max(0,Math.min(NI*ki,tr,Li-tk-.5));}
+      Ro=to/ko;Ri=ti/ki;uo=Ro;ui=Ri;
+      K=[...c.slice(0,j),[xi,W/2,1],...(kink?[[xm,ym,3]]:[]),...(vee?[[xr,0,2]]:[[xr,yr,2],[xr,0]])];}
     else if(kind==="Swallowtail"){W=Math.max(80,Math.min(LIMITS.maxWidth,2*ysc(xT-h),+p.tcw||120));K=[...flare(xT,W),[Math.min(xR,xT-5),0,1]];}
     else{W=Math.max(2*R0+10,Math.min(1.8*y0,+p.tcw||120));const c=upTo(wide(xT,W),xT);W=2*c[c.length-1][1];K=[...c,[xT,0]];}
     let F=[...K,...K.slice(0,-1).reverse().map(q=>[q[0],-q[1],q[2]])];start=tip;
     for(let g=0;g<8;g++){const i=F.findIndex(q=>q[2]);if(i<0)break;
-      const fl=F[i][2],want=kind==="Notch"?(fl===2?Ri:Ro):kind==="Square"?Math.min(R0,W/2-.5):R0;if(want<.5){start=Math.min(start,F[i][0]);F=F.slice();F[i]=[F[i][0],F[i][1]];used=Math.min(used,R0);if(kind==="Notch"){if(fl===2)ui=0;else uo=0;}continue;}
-      const f=tcFillet(F,i,want);if(kind==="Notch"){if(fl===2)ui=Math.min(ui,f.r);else uo=Math.min(uo,f.r);}
+      const fl=F[i][2],want=kind==="Notch"?(fl===3?Rk:fl===2?Ri:Ro):kind==="Square"?Math.min(R0,W/2-.5):R0;if(want<.5){start=Math.min(start,F[i][0]);F=F.slice();F[i]=[F[i][0],F[i][1]];used=Math.min(used,R0);if(kind==="Notch"){if(fl===2)ui=0;else if(fl===1)uo=0;}continue;}
+      const f=tcFillet(F,i,want);if(kind==="Notch"){if(fl===2)ui=Math.min(ui,f.r);else if(fl===1)uo=Math.min(uo,f.r);}
       if(f.r<want-.01&&!(F[i][2]===2&&f.r>=W/2-.02))used=Math.min(used,f.r);else if(F[i][2]===2)used=Math.min(used,want);
       start=Math.min(start,f.Ta[0],f.Tb[0]);F=f.pts;}
     half=[];for(let i=0;i<F.length;i++){const q=F[i];if(i&&q[1]<=1e-6){const a=F[i-1];half.push(Math.abs(q[1])<=1e-6?[q[0],0]:[a[0]+(q[0]-a[0])*a[1]/(a[1]-q[1]),0]);break;}half.push([q[0],q[1]]);}
@@ -531,7 +539,7 @@ function tcBase(p,g,base){const xe=tcEdgeEnd(p,g),o=g.outline,E=tcEdged(p,g);if(
   return tcClean(o,out,p.edgeW,on);}
 const tcMark=g=>{const x=tcEdgeEnd(P,g);if(!x)return"";const y=halfAt(g,x);return`<line x1="${x}" y1="${y+10}" x2="${x}" y2="${y+44}" stroke="var(--accent)" ${NS}/><text x="${x}" y="${y+72}" text-anchor="middle" font-size="24">edge ends</text>`;};
 const tcSpec=(p,g)=>{const c=g.te&&g.te.cut;if(!c)return[];const xe=tcEdgeEnd(p,g);
-  return[`Tail cut: ${c.kind.toLowerCase()}${c.kind==="Square"?`, ${Math.round(c.W)} mm wide at the end`:`, ${Math.round(c.D)} mm deep, ${Math.round(c.W)} mm wide`}${c.kind==="Notch"?`, corner radius ${f1(c.Ro)} mm outside, ${f1(c.Ri)} mm inside`:c.R<.5?", square corners":`, corners rounded to ${f1(c.R)} mm radius`}`,
+  return[`Tail cut: ${c.kind.toLowerCase()}${c.kind==="Square"?`, ${Math.round(c.W)} mm wide at the end`:`, ${Math.round(c.D)} mm deep, ${Math.round(c.W)} mm wide`}${c.kind==="Notch"?`, corner radius ${f1(c.Ro)} mm outside, ${f1(c.Ri)} mm inside`+((+p.tcao||90)<90||(+p.tcai||90)<90?`, walls at ${+p.tcao||90} degrees outside, ${+p.tcai||90} degrees inside`:""):c.R<.5?", square corners":`, corners rounded to ${f1(c.R)} mm radius`}`,
     xe?`Steel edge ends ${Math.round(xe-g.h)} mm past the tail contact points (${g.h+p.tl-xe<.5?"right to the tail tip":Math.round(g.h+p.tl-xe)+" mm before the tail tip"}). From there the base is cut to the outline and the sidewall carries on round the cut.`:`Steel edge wraps the tail cut, bent to ${f1(c.R)} mm radius.`];};
 let TCPREV=null;
 function tcPre(p){if(p.tailCut==="Square cut")p.tailCut="Square";if(p.tailCut!=="Notch"){TCPREV=null;return;}                 // which notch radius was moved last: that one gives way when the slot runs out of room
@@ -736,7 +744,7 @@ const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0])
 const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
-  nfull:55,nblunt:60,tfull:55,tblunt:60,tailCut:"Round",tcw:120,tcd:60,tcr:15,tcro:15,tcri:15,tcPri:"o",tcWrap:1,tcEdge:40,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
+  nfull:55,nblunt:60,tfull:55,tblunt:60,tailCut:"Round",tcw:120,tcd:60,tcr:15,tcro:15,tcri:15,tcao:90,tcai:90,tcPri:"o",tcWrap:1,tcEdge:40,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
   /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
   /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,secX:-275,
@@ -761,7 +769,7 @@ const SECTIONS={
     ["r","Radius",4000,30000,100,"radial"],["qt","Tip and tail",4000,30000,100,"quad"],["qc","Between feet",4000,30000,100,"quad"],["rn","Nose",4000,30000,100,"prog"],["rc","Centre",4000,30000,100,"prog"],["rt","Tail",4000,30000,100,"prog"],["bias","Waist offset",-200,200,1]]},
   {t:"Stance",items:[["stance","Stance width",400,700,5],["setback","Setback",-100,100,5],{chk:["follow","Waist follows stance"]}]},
   {t:"Nose and tail shape",items:[["nfull","Nose fullness",10,100,1],["nblunt","Nose bluntness",0,100,1],["tfull","Tail fullness",10,100,1],["tblunt","Tail bluntness",0,100,1]]},
-  {t:"Tail cut",items:[{sel:["tailCut","Tail shape",TCUTS]},["tcw","Cut width",10,340,1,"tcOn"],["tcd","Cut depth",10,400,1,"tcDeep"],["tcr","Corner radius",0,80,1,"tcOne"],["tcro","Outside radius",0,150,1,"tcNotch"],["tcri","Inside radius",0,150,1,"tcNotch"],{chk:["tcWrap","Steel edge wraps the cut","tcOn"]},["tcEdge","Edge runs past",0,400,5,"tcStop"]]},
+  {t:"Tail cut",items:[{sel:["tailCut","Tail shape",TCUTS]},["tcw","Cut width",10,340,1,"tcOn"],["tcd","Cut depth",10,400,1,"tcDeep"],["tcr","Corner radius",0,80,1,"tcOne"],["tcro","Outside radius",0,150,1,"tcNotch"],["tcri","Inside radius",0,150,1,"tcNotch"],["tcao","Outside angle",15,90,1,"tcNotch"],["tcai","Inside angle",15,90,1,"tcNotch"],{chk:["tcWrap","Steel edge wraps the cut","tcOn"]},["tcEdge","Edge runs past",0,400,5,"tcStop"]]},
   {t:"Camber",items:[["camber","Camber height",-5,10,1],["cset","Camber shift",-300,300,5],{chk:["camW","Camber follows waist"]},["crn","Nose early rise",0,200,5],["crt","Tail early rise",0,150,5],["tipr","Nose kick",250,5000,10],["tailr","Tail kick",250,5000,10]]}],
  core:[
   {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",Object.keys(INSERT).map(v=>[v,INSERT[v].label]),"full"]},{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
@@ -1148,7 +1156,7 @@ function cassette0(p,g){
 const PL={L:1900,W:420,T:2,d:4,head:7,headH:1.8,out:3.5,tipGap:1,post:3,postH:4,gap:10,tipY:60,inn:40,edge:8};
 function plateBook(){try{const o=JSON.parse(localStorage.getItem("hobcad.plate")||"null");if(o&&Array.isArray(o.boards))return o;}catch(e){}return{v:1,boards:[]};}
 function plateKeep(b){try{localStorage.setItem("hobcad.plate",JSON.stringify(b));}catch(e){}}
-const plateKey=p=>SHAPEKEYS.map(k=>p[k]).join("|")+"|"+(p.type==="radial"?p.r:p.type==="quadratic"?p.qt+"/"+p.qc:"")+(tcOn(p)?"|"+[p.tailCut,p.tcw,p.tcd,p.tcr,p.tcro,p.tcri].join("/"):"");
+const plateKey=p=>SHAPEKEYS.map(k=>p[k]).join("|")+"|"+(p.type==="radial"?p.r:p.type==="quadratic"?p.qt+"/"+p.qc:"")+(tcOn(p)?"|"+[p.tailCut,p.tcw,p.tcd,p.tcr,p.tcro,p.tcri,p.tcao,p.tcai].join("/"):"");
 const plateLetter=B=>{for(let i=0;;i++){const l=String.fromCharCode(65+i%26)+(i>=26?Math.floor(i/26):"");if(!B.boards.some(b=>b.letter===l))return l;}};
 const plateName=p=>p.name||((STOCK.find(([n])=>shapeIs(p,n))||[])[1])||"HØB "+Math.round(pressedLen(p)/10);
 function plateHoles(p,g,taken0){
@@ -2077,7 +2085,7 @@ function show3d(M,g){
   loadThree().then(()=>{if(!V3.last||WS!=="export"||(V3.last.fac?!(FAC&&isHP(P)&&P.facView==="Mould 3D"):!rib3()))return;
     ensure3d(host);const{M:m,g:gg}=V3.last;
     if(V3.last.fac){const key="F"+JSON.stringify([P,plateNow(P,gg).holes]);V3.cv.style.display="";V3.bar.style.display="flex";V3.hint.style.display="";if(key!==V3.key||!V3.scene){V3.key=key;buildStrut3d(V3.last.S,gg);}if(!V3.dist)V3.dist=2700;apply3d();return;}
-    const key=JSON.stringify([P.moType,P.moT,P.moN,P.moS,P.moH,P.moM,P.moSkin,P.moClr,P.moBit,P.nl,P.rl,P.tl,P.nw,P.tw,P.camber,P.cset,P.crn,P.crt,P.tipr,P.tailr,P.type,P.r,P.qt,P.qc,P.rn,P.rc,P.rt,P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.glassB,P.glassT,P.baseMat,P.nfull,P.nblunt,P.tfull,P.tblunt,P.tailCut,P.tcw,P.tcd,P.tcr,P.tcro,P.tcri,P.tcPri,P.bias,P.stance,P.setback,P.cw,P.ffw,P.bfw,P.ffx,P.bfx,P.edgeGlass,P.ex_cas,P.sidewall,plateKey(P),JSON.stringify(plateBook().boards.length),plateT(P),P.casTop,P.casM,P.casS,P.casPin,P.casPos,P.casStud,P.casClr,P.topT]);
+    const key=JSON.stringify([P.moType,P.moT,P.moN,P.moS,P.moH,P.moM,P.moSkin,P.moClr,P.moBit,P.nl,P.rl,P.tl,P.nw,P.tw,P.camber,P.cset,P.crn,P.crt,P.tipr,P.tailr,P.type,P.r,P.qt,P.qc,P.rn,P.rc,P.rt,P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.glassB,P.glassT,P.baseMat,P.nfull,P.nblunt,P.tfull,P.tblunt,P.tailCut,P.tcw,P.tcd,P.tcr,P.tcro,P.tcri,P.tcao,P.tcai,P.tcPri,P.bias,P.stance,P.setback,P.cw,P.ffw,P.bfw,P.ffx,P.bfx,P.edgeGlass,P.ex_cas,P.sidewall,plateKey(P),JSON.stringify(plateBook().boards.length),plateT(P),P.casTop,P.casM,P.casS,P.casPin,P.casPos,P.casStud,P.casClr,P.topT]);
     V3.cv.style.display="";V3.bar.style.display="flex";V3.hint.style.display="";
     if(key!==V3.key||!V3.scene){V3.key=key;build3d(m,gg);}
     if(!V3.dist)V3.dist=m.L*1.35;
