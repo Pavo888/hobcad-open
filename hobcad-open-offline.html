@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.36</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.37</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -579,14 +579,16 @@ const INSPD={"Round flange":1,"Hex base":1.1},INSLAB={"Round flange":"Hex nut, r
    A cone countersink is a job of its own with a countersink bit (insSink): pointed V bit, its angle the one the cone's width, hole and depth give (12 / 6.6 / 2.7 = 90 degrees), plunged at each hole. */
 function insHexPts(x,y,Rc){const rho=INSREL/2,o=[];for(let i=0;i<6;i++){const th=i*Math.PI/3,cx=x+(Rc-rho)*Math.cos(th),cy=y+(Rc-rho)*Math.sin(th);for(let k=-4;k<=4;k++){const a=th+k*Math.PI/12;o.push([cx+rho*Math.cos(a),cy+rho*Math.sin(a)]);}}return o;}
 function insSink(I){const half=Math.atan2((I.pocket-I.hole)/2,I.pd);return{W:I.pocket,ang:Math.round(2*half*180/Math.PI),tip:I.pocket/2/Math.tan(half)};}
-const insBit=I=>I.pk==="hex"?3:Math.max(1,Math.min(6,Math.floor(I.hole)));   // the end mill the insert chosen in Core calls for: 3 mm for the hex pocket's reliefs, else 6 mm (or the hole's size if smaller)
+const insBit=I=>I.pk==="hex"?3:Math.max(1,Math.min(4,Math.floor(I.hole)));   // the end mill the insert chosen in Core calls for: 3 mm for the hex pocket's reliefs, else 4 mm (2.37: it also cuts the 4.3 mm pin holes), or the hole's size if smaller
 function insOf(p){
   if(p.insType==="Custom"){const sh=INSSHAPE.includes(p.insShape)?p.insShape:"Round",hole=+p.insHole||11.5,w=+p.insBase||18,cone=sh==="Cone";
     return{label:"Custom, "+(cone?"cone countersink "+f2(Math.max(w,hole))+" mm":sh.toLowerCase()+" base "+f2(w)+" mm"),hole,pocket:cone?Math.max(w,hole):Math.max(w+1,hole),pd:+p.insCD||1,shape:sh,pk:cone?"cone":sh==="Hex"&&p.insPocket==="Hex"?"hex":"round",base:cone?Math.max(w,hole):w};}
   const k=INSERT[p.insType]?p.insType:"Round flange",I=INSERT[k];
   return{label:INSLAB[k],hole:I.hole,pocket:I.pocket,pd:p.insPD>=.5&&p.insPD<=3?p.insPD:INSPD[k],shape:k==="Hex base"?"Hex":"Round",pk:k==="Hex base"&&p.insPocket==="Hex"?"hex":"round",base:18};}
 const STPWS=k=>WS==="design"||WS==="core"||WS==="cam"||WS==="graphics"||k==="moT";   // 2.35: which sliders carry step arrows
-function moFix(p){if(!(p.moT>=9&&p.moT<=30))p.moT=18;}   // 2.35: the mould sheet thickness is a slider, 9 to 30 mm
+function moFix(p){if(!(p.moT>=9&&p.moT<=30))p.moT=18;
+  // 2.37: once per browser, an unnamed design remembered from before 2.35 leaves the old mould cutter default (6) for the new one (12); named boards keep theirs
+  try{if(!localStorage.getItem("hobcad.open.mo12")){localStorage.setItem("hobcad.open.mo12","1");if(!p.name&&+p.moBit===6){p.moBit=12;const s1=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s1&&typeof s1==="object"&&!s1.name&&+s1.moBit===6){s1.moBit=12;localStorage.setItem("hobcad.design",JSON.stringify(s1));}}}}catch(e){}}   // 2.35: the mould sheet thickness is a slider, 9 to 30 mm
 function insFix(p){if(!(p.insPD>=.5&&p.insPD<=3))p.insPD=INSPD[p.insType]||1;if(!(p.insHole>=5&&p.insHole<=14))p.insHole=11.5;if(!(p.insBase>=8&&p.insBase<=30))p.insBase=18;if(!(p.insCD>=.5&&p.insCD<=6))p.insCD=1;}
 function insPick(v){if(INSPD[v])P.insPD=INSPD[v];}                         // choosing a listed type sets its base thickness; the slider can then change it
 const insConeSpec=(p,I)=>`Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), cone countersink ${f2(I.pocket)} mm across at the face x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE), a ${insSink(I).ang} degree countersink bit`;
@@ -624,7 +626,7 @@ function toolPick(q,t){if(!q||q.job==="sink"||!TTYPES.includes(t))return;const s
   s.F=Math.min(JLIM.F[1],Math.max(JLIM.F[0],Math.round(d.F*TFEED[t]/TFEED[d.t]/50)*50));s.S=t==="surfacing bit"?12000:d.t==="surfacing bit"?16000:d.S;s.Z=t==="surfacing bit"?Math.min(d.Z,1):d.Z;}
 function toolDef(q){const T=(D,F,Z,S,t)=>({D,F,Z,S,t});
   if(q.job==="chan")return T(6,1500,3,18000,"upcut end mill");if(q.job==="face")return T(25,2500,1,12000,"surfacing bit");
-  if(q.job==="holes"){const b=insBit(insOf(P));return b<=3?T(b,900,1.5,18000,"upcut end mill"):T(b,1500,3,18000,"upcut end mill");}
+  if(q.job==="holes"){const b=insBit(insOf(P));return b<=3?T(b,900,1.5,18000,"upcut end mill"):T(b,1200,2,18000,"upcut end mill");}
   if(q.job==="sink")return T(6,900,2,12000,"countersink bit");if(q.job==="top")return T(12,1500,3,16000,"upcut end mill");
   if(cutAlu(q))return T(3,500,.3,12000,"single-flute end mill");if(/^mould sheet/.test(q.name)){const b=moTool(P);return b>=10?T(b,2500,6,16000,"compression end mill"):T(b,2000,3,16000,"compression end mill");}   // 2.35: the mould job starts with the cutter its slot reliefs were drawn for (Export, Mould, Cutter Ø)
   if(/skin/.test(q.name))return T(6,2000,3,18000,"downcut end mill");if(q.name==="sidewall")return T(6,1500,3,16000,"single-flute end mill");if(q.name==="base")return T(3,1500,1.3,18000,"downcut end mill");
