@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.35</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.36</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1478,7 +1478,7 @@ function cassette0(p,g){
    12 plain 4 mm holes a board. Four snug pins along each side, 3.5 mm outside the edge (the pin head is 7 mm across); the two nearest the feet carry a 3 mm post that goes up into the urethane and holds the core.
    Two pins at the nose and two at the tail sit 1 mm clear, for heat growth. A new board's holes are slid along the edge until they are 10 mm or more from every hole already in the plate.
    The plate record lives in this browser (hobcad.plate) and can be saved to a file. Plate coordinates: zero at the plate centre; the board lies on the centreline with the middle of its material length at the plate centre. */
-const PL={L:1900,W:420,T:2,d:4,head:7,headH:1.8,out:3.5,tipGap:1,post:3,postH:4,gap:10,tipY:60,inn:40,edge:8};
+const PL={L:1900,W:420,T:2,d:4,head:7,headH:1.8,out:3.5,tipGap:1,post:4,postH:4,gap:10,tipY:60,inn:40,edge:8};
 function plateBook(){try{const o=JSON.parse(localStorage.getItem("hobcad.plate")||"null");if(o&&Array.isArray(o.boards))return o;}catch(e){}return{v:1,boards:[]};}
 function plateKeep(b){try{localStorage.setItem("hobcad.plate",JSON.stringify(b));}catch(e){}}
 const plateKey=p=>SHAPEKEYS.map(k=>p[k]).join("|")+"|"+(p.type==="radial"?p.r:p.type==="quadratic"?p.qt+"/"+p.qc:"")+(tcOn(p)?"|"+[p.tailCut,p.tcw,p.tcd,p.tcr,p.tcro,p.tcri,p.tcao,p.tcai].join("/"):"");
