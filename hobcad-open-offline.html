@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.33</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.34</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1051,7 +1051,7 @@ function gcNow(){const q=MCLAST.find(q=>q.name===MC.mcShow),J=cutJob(q),k=[CUTC.
 function gcShow(){const b=document.getElementById("gcBtn"),i=document.getElementById("gcInfo"),a=document.getElementById("gcAll");if(!b||!i)return;const r=gcNow();
   b.disabled=!!r.err;if(a)a.disabled=!GCD[MC.mcCtl]||!MCLAST.length;
   if(b.dataset.k===GCK+b.disabled)return;b.dataset.k=GCK+b.disabled;
-  i.style.color=r.err&&GCD[MC.mcCtl]?"var(--warn)":"";i.textContent=r.err||`One file for this job, .${r.files[0][0].split(".").pop()}`+(r.sh?`\nZero in this file is ${mcIn()?(r.sh/25.4).toFixed(3)+" in":r.sh+" mm"} outside the sheet’s corner.`:"");}
+  i.style.color=r.err&&GCD[MC.mcCtl]?"var(--warn)":"";i.textContent=r.err||(r.sh?`Zero in this file is ${mcIn()?(r.sh/25.4).toFixed(3)+" in":r.sh+" mm"} outside the sheet’s corner.`:"");i.style.display=i.textContent?"":"none";}
 function gcSave(){const r=gcNow();if(r.err)return;save(r.files[0][0],r.files[0][1]);}
 /* every job in the Drawing menu, one file each, numbered in the menu's order, with a plain list of them that marks each change of tool */
 function gcAllFiles(){const F=[],R=[];let prev="",n=0;
@@ -1066,7 +1066,7 @@ function gcAllFiles(){const F=[],R=[];let prev="",n=0;
   return[[ "00-README.txt",txt],...F];}
 function gcSaveAll(){const F=gcAllFiles();if(F)save(fileStem()+"-gcode-all-jobs.zip",zip(F));}
 function gcBox(){const el=document.createElement("div");el.id="gcBox";
-  el.innerHTML=`<button type="button" class="pbtn go" id="gcBtn">Download G-code</button><button type="button" class="pbtn" id="gcAll">Download all jobs (zip)</button><div class="ptxt" id="gcInfo" style="white-space:pre-line"></div><div class="ptxt" id="gcWarnTxt" style="color:var(--warn)">${GCWARN}</div>`;
+  el.innerHTML=`<button type="button" class="pbtn go" id="gcBtn">Download G-code</button><button type="button" class="pbtn" id="gcAll">Download all jobs (zip)</button><div class="ptxt" id="gcInfo" style="white-space:pre-line"></div><div class="ptxt" id="gcWarnTxt" style="color:var(--warn)">In beta. Air cut first.</div>`;
   el.querySelector("#gcBtn").addEventListener("click",gcSave);el.querySelector("#gcAll").addEventListener("click",gcSaveAll);return el;}
 <~HOB~/script>
 <~HOB~script>
