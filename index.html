@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.34</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.35</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -393,6 +393,8 @@ function insOf(p){
     return{label:"Custom, "+(cone?"cone countersink "+f2(Math.max(w,hole))+" mm":sh.toLowerCase()+" base "+f2(w)+" mm"),hole,pocket:cone?Math.max(w,hole):Math.max(w+1,hole),pd:+p.insCD||1,shape:sh,pk:cone?"cone":sh==="Hex"&&p.insPocket==="Hex"?"hex":"round",base:cone?Math.max(w,hole):w};}
   const k=INSERT[p.insType]?p.insType:"Round flange",I=INSERT[k];
   return{label:INSLAB[k],hole:I.hole,pocket:I.pocket,pd:p.insPD>=.5&&p.insPD<=3?p.insPD:INSPD[k],shape:k==="Hex base"?"Hex":"Round",pk:k==="Hex base"&&p.insPocket==="Hex"?"hex":"round",base:18};}
+const STPWS=k=>WS==="design"||WS==="core"||WS==="cam"||WS==="graphics"||k==="moT";   // 2.35: which sliders carry step arrows
+function moFix(p){if(!(p.moT>=9&&p.moT<=30))p.moT=18;}   // 2.35: the mould sheet thickness is a slider, 9 to 30 mm
 function insFix(p){if(!(p.insPD>=.5&&p.insPD<=3))p.insPD=INSPD[p.insType]||1;if(!(p.insHole>=5&&p.insHole<=14))p.insHole=11.5;if(!(p.insBase>=8&&p.insBase<=30))p.insBase=18;if(!(p.insCD>=.5&&p.insCD<=6))p.insCD=1;}
 function insPick(v){if(INSPD[v])P.insPD=INSPD[v];}                         // choosing a listed type sets its base thickness; the slider can then change it
 const insConeSpec=(p,I)=>`Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), cone countersink ${f2(I.pocket)} mm across at the face x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE), a ${insSink(I).ang} degree countersink bit`;
@@ -421,6 +423,8 @@ function jobSync(){for(const k of["jD","jF","jZ","jS"])for(const pre of["n_","r_
    countersink bit is cut as a flat-ended cutter of its width. The core top is a flat end mill, not a ball nose: the core's thickness changes only along the board and the lines run along the board,
    so a flat end leaves a true surface where a ball nose would leave ridges between the lines. */
 const TOOLV=2;
+/* 2.35: the mould sheets. The slot reliefs are drawn MOREL wider than the mould's cutter (Export, Mould, Cutter Ø) so that cutter gets right into them; in a narrow slot the reliefs are smaller, and the tool the job starts with is the largest half-millimetre size that still fits them. */
+const MOREL=.3,moTool=p=>{const b=Math.max(3,Math.min(12,+p.moBit||12)),cap=2*((+p.moT+(+p.moClr||0))/(2*Math.SQRT2)-.01)-MOREL;return Math.max(3,Math.min(b,Math.floor(cap*2)/2));};
 /* 2.32: the tool of each job can be chosen. The type is a name: every type is cut as a flat-ended tool of its width. Choosing a type sets the feed, spindle and depth per pass from the job's own figures. */
 const TTYPES=["upcut end mill","downcut end mill","compression end mill","single-flute end mill","surfacing bit"],TFEED={"upcut end mill":1,"downcut end mill":.9,"compression end mill":1,"single-flute end mill":.8,"surfacing bit":1.3};
 const toolT=q=>q.job==="sink"?"countersink bit":jobSet(q).t;
@@ -430,7 +434,7 @@ function toolDef(q){const T=(D,F,Z,S,t)=>({D,F,Z,S,t});
   if(q.job==="chan")return T(6,1500,3,18000,"upcut end mill");if(q.job==="face")return T(25,2500,1,12000,"surfacing bit");
   if(q.job==="holes"){const b=insBit(insOf(P));return b<=3?T(b,900,1.5,18000,"upcut end mill"):T(b,1500,3,18000,"upcut end mill");}
   if(q.job==="sink")return T(6,900,2,12000,"countersink bit");if(q.job==="top")return T(12,1500,3,16000,"upcut end mill");
-  if(cutAlu(q))return T(3,500,.3,12000,"single-flute end mill");if(/^mould sheet/.test(q.name))return T(12,2500,6,16000,"compression end mill");
+  if(cutAlu(q))return T(3,500,.3,12000,"single-flute end mill");if(/^mould sheet/.test(q.name)){const b=moTool(P);return b>=10?T(b,2500,6,16000,"compression end mill"):T(b,2000,3,16000,"compression end mill");}   // 2.35: the mould job starts with the cutter its slot reliefs were drawn for (Export, Mould, Cutter Ø)
   if(/skin/.test(q.name))return T(6,2000,3,18000,"downcut end mill");if(q.name==="sidewall")return T(6,1500,3,16000,"single-flute end mill");if(q.name==="base")return T(3,1500,1.3,18000,"downcut end mill");
   return T(6,1500,3,18000,"upcut end mill");}
 const cutTool=(J,q)=>!J||!q||J.none&&!J.sink?"":J.knife?"drag knife":J.sink?`${J.sink.ang}° countersink bit`:`${f2(J.D)} mm ${toolT(q)}`;
@@ -438,6 +442,7 @@ function jobSet(q){if(!q)return{D:6,F:1500,Z:3,S:18000};const a=cutAlu(q)?"a":"w
   const d=toolDef(q);if(s.tv!==TOOLV){s.tv=TOOLV;s.D=d.D;s.F=d.F;s.Z=d.Z;s.S=d.S;s.t=d.t;delete s.ik;}if(!TTYPES.includes(s.t))s.t=d.t;   // 2.31: every job starts with the tool that suits it; settings from before 2.31 are set to it once
   for(const k in JLIM)if(!(s[k]>=JLIM[k][0]&&s[k]<=JLIM[k][1]))s[k]=d[k];
   if(q.job==="holes"){const I=insOf(P),ik=I.pk+"/"+insBit(I);if(s.ik!==ik){s.ik=ik;s.D=d.D;s.F=d.F;s.Z=d.Z;}}   // 2.27: the insert job's cutter follows the insert chosen in Core, until it is changed by hand; a new insert choice sets it again
+  if(/^mould sheet/.test(q.name)){const ik="mb/"+d.D;if(s.ik!==ik){s.ik=ik;s.D=d.D;s.F=d.F;s.Z=d.Z;}}   // 2.35: a new mould cutter size sets the job again, until it is changed by hand
   return s;}   // a job seen for the first time starts from the last general settings
 for(const[k,f]of[["jD","D"],["jF","F"],["jZ","Z"],["jS","S"]])Object.defineProperty(MC,k,{get(){return jobSet(mcQ())[f];},set(v){const q=mcQ();if(q)jobSet(q)[f]=+v;},enumerable:true,configurable:true});
 Object.defineProperty(MC,"jT",{get(){const q=mcQ();return q?toolT(q):TTYPES[0];},set(v){toolPick(mcQ(),String(v));queueMicrotask(jobSync);},enumerable:false,configurable:true});
@@ -516,7 +521,7 @@ function cutKnife(pts,d){
 }
 function cutSheet(q){const has=l=>q.ents.some(e=>e.layer===l),bl=blankOf(P);     // what the drawing is cut from, and how thick
   return has("BASE_CUT")?["base",+P.baseT||1.2]:has("PLATE")?["aluminium",PL.T]:has("TOP_PLATE_CUT")?["aluminium",ST.alTop]:has("PLATE_CUT")?["aluminium",plateT(P)]:has("TOP_SHEET_CUT")?["aluminium",+P.casTop||2]
-    :has("MOULD_CUT")?["MDF",+P.moT||18]:has("SKIN_CUT")?["skin",+P.moSkin||5]:has("CHANNEL_OUTER")?["core blank",bl.T]:has("SIDEWALL_OUTER")?["ABS",bl.T]:["core blank",bl.T];}
+    :has("MOULD_CUT")?["Mould sheet",+P.moT||18]:has("SKIN_CUT")?["skin",+P.moSkin||5]:has("CHANNEL_OUTER")?["core blank",bl.T]:has("SIDEWALL_OUTER")?["ABS",bl.T]:["core blank",bl.T];}
 const cutClean=pts=>{const o=[];for(const q of pts){const l=o[o.length-1];if(!l||Math.hypot(q[0]-l[0],q[1]-l[1])>1e-6)o.push([q[0],q[1]]);}while(o.length>1&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<1e-6)o.pop();return o;};
 const cutArea=p=>{let A=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];A+=a[0]*b[1]-b[0]*a[1];}return A/2;};
 const cutIn=(p,x,y)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
@@ -1054,7 +1059,7 @@ function normBuild(){                                                   // older
   if(!coreOpts(P).includes(P.coreMat)){P.coreMat="Custom";P.lamW=20;const n=Math.ceil((Math.max(P.nw,P.tw)+4+2*P.bit+10)/20);P.lamN=n%2?n:n+1;}
   if(P.casS<20)P.casS=20;if(SHARED(P))P.casTop=2;
 }
-const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:[...Object.keys(INSERT),"Custom"],insShape:INSSHAPE,insPocket:["Round","Hex"]};
+const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:[...Object.keys(INSERT),"Custom"],insShape:INSSHAPE,insPocket:["Round","Hex"]};
 const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
@@ -1065,7 +1070,7 @@ const DEF={
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
   /* export */ build:"Home build vacuum bag",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,exBagM:0,ex_cas:1,fmtT:"DXF",lock:0,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
-  /* mould */ facView:"Board",exView:"Board 3D",moType:"Vacuum bag",moT:18,moSheet:"2440 × 1220",moN:8,moS:200,moH:80,moM:60,moSkin:5,moClr:.15,moBit:6,moP:.9,prSet:0,psdDpi:150,
+  /* mould */ facView:"Board",exView:"Board 3D",moType:"Vacuum bag",moT:18,moSheet:"2440 × 1220",moN:8,moS:200,moH:80,moM:60,moSkin:5,moClr:.15,moBit:12,moP:.9,prSet:0,psdDpi:150,
   /* HØBpress mould */ fpT:17,fpC:.4};
 const PRESETS={
   t160:{...DEF,nl:180,rl:1250,tl:180,nw:300,tw:300,type:"radial",r:9800,bias:0,stance:560,setback:0,nfull:55,nblunt:60,tfull:55,tblunt:60,camber:4,cset:0,crn:50,crt:50,tipr:520,tailr:520,coreMat:"Poplar"},
@@ -1109,7 +1114,7 @@ const SECTIONS={
  cam:[
   {t:"Machine",roomy:1,items:[{sel:["mcCtl","Controller",MCCTL]},{sel:["mcUnit","Units",[["mm","mm"],["in","inch"]]]},{sel:["mcZero","Zero",["Corner","Centre"]]},{sel:["mcBed","Bed",MCBEDS.map(b=>b[0])]},["mcBX","Bed length",300,4000,10,"mcCus"],["mcBY","Bed width",300,2500,10,"mcCus"]]},
   {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},{fit:1}]},
-  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Cut with",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],{txt:"",id:"toolTxt",grp:"mcSinkJ"},{sel:["jT","Tool",[["upcut end mill","Upcut end mill"],["downcut end mill","Downcut end mill"],["compression end mill","Compression end mill"],["single-flute end mill","Single-flute end mill"],["surfacing bit","Surfacing bit"]],"mcCut"]},["jD","Tool size",1,50,.05,"mcCut"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{cut:1}]},
+  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Cut with",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],{txt:"",id:"toolTxt",grp:"mcSinkJ"},{sel:["jT","Tool",[["upcut end mill","Upcut"],["downcut end mill","Downcut"],["compression end mill","Compression"],["single-flute end mill","Single-flute"],["surfacing bit","Surfacing"]],"mcCut"]},["jD","Tool size",1,50,.05,"mcCut"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{cut:1}]},
   {t:"G-code",roomy:1,items:[["jS","Spindle, rpm",3000,30000,500,"mcRout"],{gc:1}]}],
  export:[
   {t:"View",grp:"homeb",roomy:1,items:[{sel:["exView","Show",()=>P.exBagM?EXVIEWS:EXVIEWS.filter(v=>!/^(Mould|Steps)/.test(v[0])),"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"]],"hp"]}]},
@@ -1118,7 +1123,7 @@ const SECTIONS={
   {t:"Download",grp:"homeb",roomy:1,items:[{sel:["fmt","Drawing format",["DXF","SVG"],"home"]},{sel:["fmtT","Drawing format",["DXF"],"hp"]},{btn:["pkg","Download cut package (zip)","go"]},{btn:["savefile","Save design file (json)"]},{txt:"One zip with the kit parts list and assembly steps, a drawing per part, full size in millimetres, the profiles, a spec sheet, and a print PDF for each side that has artwork."},{txt:HOMENOTE}]},
   {t:"Cassette",grp:"oldcas",items:[["casM","End margin",30,150,5],["casS","Side margin",20,60,1],["casPin","Pin Ø",4,10,1],["casPos","Pin position %",25,75,5],["casStud","Edge pin gap",100,300,5],["casClr","Pin clearance",0,1,.1],["casTop","Top sheet",1,2,.5],
     {btn:["cas","Download cassette (zip)"]},{txt:"One flat aluminium plate that the board is laid up on and that bends to the mould. Four locating pins stand just outside the board. With urethane sidewalls they are two each side between the board centre and the feet, and the core drops over them through poured urethane ears. With ABS sidewalls there is one in each outside corner of the square nose and tail spacer pieces. The spare material is trimmed off after pressing. The pins come up through punched holes in the topsheet. Short pins around the outline hold the base and edges. A notch on each side and a slot at each end sit over pegs on the mould. A plain thin top sheet goes on last."}]},
-  {t:"Mould",grp:"ribm",items:[{sel:["moT","MDF thickness",[[12,"12 mm"],[15,"15 mm"],[18,"18 mm"],[25,"25 mm"]]]},{sel:["moSheet","MDF sheet",Object.keys(SHEETS)]},
+  {t:"Mould",grp:"ribm",items:[{sel:["moSheet","Sheet size",Object.keys(SHEETS)]},["moT","Thickness",9,30,.5],
     ["moN","Long ribs",3,12,1],["moS","Cross rib spacing",100,400,10],["moH","Rib height",40,200,5],["moM","Margin",20,150,5],["moSkin","Skin",0,10,.5],["moClr","Slot clearance",0,.5,.05],["moBit","Cutter Ø",3,12,.5],["moP","Pressure, bar",.2,OPEN?1:6,.05],
     {btn:["mould","Download mould (zip)"]},{txt:(OPEN?"The mould the board sits on inside the vacuum bag.":"For building at home. The vacuum bag build uses a bottom mould, the home press a top and bottom.")+" Long ribs carry the camber and kicks, cross ribs slot over them halfway at each crossing, so it holds together with no bolts. Slots have dogbone corners for the cutter, and every outside corner is rounded 10 mm so the bag has nothing to catch on. Skin is a bendable sheet (hardboard or thin ply). Its slots drop over tabs on the outer long ribs, and the cassette pegs go through it into notches in the ribs. Every rib is marked to match the plan."}]},
   {t:"HØBpress mould",grp:"press",items:[{btn:["mouldF","Download mould (zip)"]},["fpT","Sheet, measured",16,19,.1],["fpC","Slot clearance",0,1,.05],["moBit","Cutter Ø",3,12,.5],{btn:["flatF","Sublimation flat form (zip)"]},{txt:"The bottom mould and top form for the HØBpress, in 17 mm form ply. They slot together with no glue or screws. Measure your sheet and set it here, because form ply varies. The flat form is for sublimating: cut it once, it is the same for every board."}]},
@@ -1344,9 +1349,11 @@ function ribPoly(len,yb,yt,slB,slT,w,r,fe){
   const curve=(f,sg,F)=>{const o=[];F=(F||[]).slice().sort((a,b)=>a.x-b.x);let k=0;      // a curved edge, left to right, with notches (d > 0, cut into the rib) and tabs (d < 0, standing out of it); sg is −1 when the rib is below the edge
     const feat=q=>{const y0=f(q.x),xl=q.x-q.w/2,xr=q.x+q.w/2;
       if(q.d>0)for(const[x,y]of slot(q.x,q.d,q.w))o.push([x,(y?y0:f(x))+sg*y]);
-      else o.push([xl,f(xl)],[xl,y0+sg*q.d],[xr,y0+sg*q.d],[xr,f(xr)]);};
+      else{const rt=Math.max(0,Math.min(r,(-q.d-.5)/R2)),a=rt/R2,u=-sg,yl=f(xl),yr=f(xr);
+        if(rt>.5){o.push([xl-2*a,yl]);arc(xl-a,yl+u*a,u*225,u*405,o,rt);o.push([xl,yl+u*2*a],[xl,y0+sg*q.d],[xr,y0+sg*q.d],[xr,yr+u*2*a]);arc(xr+a,yr+u*a,u*135,u*315,o,rt);o.push([xr+2*a,yr]);}
+        else o.push([xl,f(xl)],[xl,y0+sg*q.d],[xr,y0+sg*q.d],[xr,f(xr)]);}};
     for(let i=0;i<=n;i++){const x=len*i/n;while(k<F.length&&F[k].x+F[k].w/2<x)feat(F[k++]);
-      if(!F.some(q=>Math.abs(x-q.x)<=q.w/2+.5))o.push([x,f(x)]);}
+      if(!F.some(q=>Math.abs(x-q.x)<=q.w/2+.5+(q.d<0?r*R2:0)))o.push([x,f(x)]);}
     while(k<F.length)feat(F[k++]);return o;};
   if(typeof yb==="number"){pts.push([0,yb]);for(const s of slB.slice().sort((a,b)=>a.x-b.x))for(const[x,y]of slot(s.x,s.d))pts.push([x,yb+y]);pts.push([len,yb]);}
   else for(const q of curve(yb,1,fe&&fe.bot))pts.push(q);
@@ -1374,7 +1381,7 @@ function mould(p,g){
   const surf=x=>H+zE(x)-zmin,ribTop=x=>surf(x)-skin;                            // mould face and rib edge, height above the floor
   const e=25,m=Math.max(2,Math.ceil((L-2*e)/p.moS)+1),cx=[...Array(m)].map((_,i)=>xs+e+(L-2*e)*i/(m-1));
   const n=p.moN,ey=lay.ey,ly=lay.ly;
-  const w=t+p.moClr,r=Math.max(0,Math.min(p.moBit/2,w/(2*Math.SQRT2)-.01)),ribs=[],th=h=>Math.max(4,Math.min(10,h/5));
+  const w=t+p.moClr,r=Math.max(0,Math.min(p.moBit/2+MOREL/2,w/(2*Math.SQRT2)-.01)),ribs=[],th=h=>Math.max(4,Math.min(10,h/5));
   const lab0=(cx[0]+cx[1])/2-xs,labC=(ly[0]+ly[1])/2+W/2;
   /* Tabs on the two outer long ribs come up through slots in the skin and stop just short of its face, so the skin drops on in one place with no screws.
      Notches in the rib tops take the cassette pegs: each peg goes through its hole in the skin and stands in the rib below. */
@@ -1846,7 +1853,7 @@ function drawMould(C){                                                 // plan o
   for(const y of M.ly)s+=`<rect x="${xs}" y="${y-T/2}" width="${L}" height="${T}" fill="var(--wood)" fill-opacity=".8"/>`;
   for(const x of M.cx)s+=`<rect x="${x-T/2}" y="${-half}" width="${T}" height="${W}" fill="var(--wood-edge)" fill-opacity=".9"/>`;
   s+=`<path d="${path(M.RX(g.outline))}Z" fill="var(--board)" fill-opacity=".14" stroke="var(--board-edge)" stroke-width="1.2" ${NS}/>`;
-  s+=`<text x="${xs}" y="${-half-30}" font-size="22">mould ${Math.round(L)} × ${W} mm, ${n} long ribs, ${M.cx.length} cross ribs at ${Math.round(M.cx[1]-M.cx[0])} mm, ${T} mm MDF</text>`;
+  s+=`<text x="${xs}" y="${-half-30}" font-size="22">mould ${Math.round(L)} × ${W} mm, ${n} long ribs, ${M.cx.length} cross ribs at ${Math.round(M.cx[1]-M.cx[0])} mm, ${T} mm sheet</text>`;
   M.ly.forEach((y,j)=>s+=`<text x="${xs-8}" y="${y+5}" text-anchor="end" font-size="14" style="fill:var(--fg)">L${j+1}</text>`);      // rib marks, the same as the labels engraved on the parts
   M.cx.forEach((x,i)=>s+=`<text x="${x}" y="${-half-7}" text-anchor="middle" font-size="14" style="fill:var(--fg)">C${i+1}</text>`);
   if(M.tabH)for(const j of[0,n-1])for(const x of M.tabX)s+=`<path d="${path(rectPts(x,M.ly[j],M.tabL,T))}Z" fill="var(--accent)"/>`;
@@ -1916,9 +1923,9 @@ function drawMould(C){                                                 // plan o
     `${BNAME(P.build)}, ${f1(P.moP)} bar (${Math.round(P.moP*14.504)} psi)`,
     `Load on the board: ${kN(M.Fb)} over ${M.Ab.toFixed(2)} m²`,
     `Load on the whole mould face: ${kN(M.Fm)}, ${f1(M.Fm/L)} kN per metre of length`,
-    `Rib edges carry ${M.bear.toFixed(2)} MPa, well inside what MDF takes on edge`,
+    `Rib edges carry ${M.bear.toFixed(2)} MPa, well inside what the sheet takes on edge`,
     P.moSkin>0?`Skin sags up to ${M.sag.toFixed(2)} mm between long ribs (ignores cross ribs and the board's own stiffness); ribs ${Math.floor(M.span01)} mm apart keep it under 0.1 mm`:`No skin: the board bears straight on the rib edges`,
-    `MDF sheets, ${P.moSheet} × ${T} mm: ${sheetCount(M)}`,
+    `Sheets, ${P.moSheet} × ${T} mm: ${sheetCount(M)}`,
     `Slots ${f1(M.w)} mm wide with ${f1(2*M.r)} mm dogbones`,
     ...(K?[`The cassette plate and top ${M.SH?"plate":"sheet"} add ${f1(M.lift)} mm to the stack. They are the same thickness all over, so the rib shapes don't change`]:[])];
   ln.forEach((t,i)=>s+=`<text x="${xs}" y="${M.Y3+i*30}" font-size="20"${i<3?' style="fill:var(--fg)"':""}>${esc(t)}</text>`);
@@ -1931,11 +1938,11 @@ function kit(p,g){
   const where=re=>"mould-sheet-"+M.nest.sheets.flatMap((sh,i)=>sh.items.some(it=>re.test(it.name))?[i+1]:[]).join(", ");
   const hi=(mo,kind)=>Math.round(Math.max(...M.ribs.filter(r=>r.mould===mo&&r.kind===kind).map(r=>bbox(r.pts).h)));
   const n=M?M.ly.length:0,m=M?M.cx.length:0,o=g.outline;let per=0;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];per+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
-  if(hp&&OPEN)kitTable(p,g,sec,add);else if(M){const mo_=!!p.exBagM;sec(mo_?"Mould, slot-together MDF":"Bagging");
+  if(hp&&OPEN)kitTable(p,g,sec,add);else if(M){const mo_=!!p.exBagM;sec(mo_?"Mould, slot-together":"Bagging");
   for(const[mo,c]of !mo_?[]:M.press?[["bottom","B"],["top","T"]]:[["bottom","B"]]){
-    add(`${c}-L1 to ${c}-L${n}`,`Long ribs, ${mo} mould`,n,"MDF",`${p.moT}`,`${Math.round(M.L)} × ${hi(mo,"long")}`,where(new RegExp("^"+c+"-L")));
-    add(`${c}-C1 to ${c}-C${m}`,`Cross ribs, ${mo} mould`,m,"MDF",`${p.moT}`,`${M.W} × up to ${hi(mo,"cross")}`,where(new RegExp("^"+c+"-C")));}
-  if(mo_)add("","MDF sheets for all the ribs",M.nest.sheets.length,"MDF sheet",`${p.moT}`,p.moSheet,"");
+    add(`${c}-L1 to ${c}-L${n}`,`Long ribs, ${mo} mould`,n,"Sheet",`${p.moT}`,`${Math.round(M.L)} × ${hi(mo,"long")}`,where(new RegExp("^"+c+"-L")));
+    add(`${c}-C1 to ${c}-C${m}`,`Cross ribs, ${mo} mould`,m,"Sheet",`${p.moT}`,`${M.W} × up to ${hi(mo,"cross")}`,where(new RegExp("^"+c+"-C")));}
+  if(mo_)add("","Sheets for all the ribs",M.nest.sheets.length,"Sheet",`${p.moT}`,p.moSheet,"");
   for(const k of mo_?M.skins:[])add(k.mark,k.name==="bottom-skin"?"Bottom skin":"Top skin",1,"Hardboard or thin ply",f1(p.moSkin),`${k.l} × ${k.w}`,"mould-"+k.name);
   if(M.pegs.length)add("PEG","Cassette pegs",M.pegs.length,"Hardwood dowel",`Ø${K.pegD}`,`${f1(M.pegLen)} long`,"cut from dowel");
   add("","Release sheet",2,"","",(q=>`${q[0]} × ${q[1]}`)(K?[Math.round(K.L),K.W]:[Math.round(M.L),M.W]),"");
@@ -2036,7 +2043,7 @@ const WSDRAW={cam:mcDrawView,design:drawDesign,core:drawCore,layup:drawLayup,gra
 
 function loadDesign(...a){for(const k in FLAT0)FLAT0[k]=NaN;return loadDesign0(...a);}
 const FLAT0={cfe:NaN,cfx:NaN,cre:NaN,crx:NaN};
-function draw(){tcPre(P);insFix(P);
+function draw(){tcPre(P);insFix(P);moFix(P);
   GRID=GR[WS]?1:0;$("zgrid").classList.toggle("on",!!GRID);
   let held=fitLength(),hpSw=false;normBuild();
   for(const k of["ctn","ctf","ctc","ctr","ctt"])if(P[k]>7){P[k]=7;held=true;}                    // 7 mm is the thickest core the factory can do
@@ -2048,7 +2055,7 @@ function draw(){tcPre(P);insFix(P);
   if(P.edgeType==="Standard"){if(P.name){P.edgeType="Custom";P.edgeH=2;P.edgeW=2.2;}else P.edgeType=DEF.edgeType;}          // the old 2 x 2.2 "Standard" edge: a saved, named board keeps its size as Custom so its base cut does not move; anything else takes the step edge
   if(P.baseMat==="Sintered, clear (for printing)"||P.baseMat==="IS 7500 sintered, clear (for printing)")P.baseMat=DEF.baseMat;else if(P.baseMat==="Sintered, black")P.baseMat="IS 7200 sintered, black";else if(/^IS 6000/.test(P.baseMat)){P.baseMat="Custom";P.baseT=.8;}baseFix(P);   // base names saved by earlier versions
   if(/^CPS 2835 sintered, clear/.test(P.baseMat))P.baseMat="CPS 2835 sintered, clear, 1.2 mm (sublimation)";topFix(P);if(!(P.insH===0||P.insH===-1||INSH.includes(P.insH)))P.insH=DEF.insH;   // top sheet names and insert heights saved by earlier versions
-  for(const k in VALID)if(!VALID[k].includes(P[k]))P[k]=DEF[k];
+  moFix(P);for(const k in VALID)if(!VALID[k].includes(P[k]))P[k]=DEF[k];
   P.space=P.space<30?20:40;P.rspace=P.rspace<30?20:40;
   if(P.edgeType!=="Custom"){const e=STEPEDGE[P.edgeType]||STEPEDGE[DEF.edgeType];P.edgeW=e.w;P.edgeH=e.h;}if(CUSTOMER)P.topMat="ICP 8210 clear polyamide, 0.4 mm (sublimation, "+(P.topType==="Semi-gloss"?"gloss":"matte")+")";P.topT=topOf(P).t;if(!CUSTOMER)P.topType=topOf(P).fin==="gloss"?"Semi-gloss":"Matte";          // standard steel edge and topsheet film sizes; only a custom edge is adjustable
   if(isHP(P)&&P.sidewall==="ABS"){P.sidewall="Urethane";held=true;hpSw=true;}   // boards for the HØB Custom are urethane only; ABS is for home builds
@@ -2109,7 +2116,7 @@ function draw(){tcPre(P);insFix(P);
   if(WS==="graphics"){const b=artBox(g,P.gSide);if(b&&!b.a.std){dpi=b.a.w/(b.w/25.4);needPx=Math.ceil(b.w/25.4*150);}   // print resolution at the size the image is placed
     extra=`<span>Side <b>${esc(P.gSide)}</b></span><span>Bleed <b>${P.bleed} mm</b></span>`+(b&&!b.a.std?`<span>Print <b${dpi<150?' style="color:var(--warn)"':""}>${Math.round(dpi)} dpi${dpi<150?", too low":""}</b></span>`:"");}
   if(WS==="cam")extra=mcStats();
-  if(WS==="export")extra=KIT?`<span>${isHP(P)||!P.exBagM?"Parts list":"Kit"} <b>${KIT.rows.filter(r=>!r.sec).length} lines${isHP(P)||!P.exBagM?"":", "+kitSteps(KIT.M).length+" steps"}</b></span>${isHP(P)||!P.exBagM?"":`<span>MDF sheets <b>${KIT.M.nest.sheets.length}</b></span>`}<span>Build <b>${esc(BNAME(P.build))}</b></span>`:MO?`<span>Ribs <b>${MO.ribs.length} (${MO.ly.length} long + ${MO.cx.length} cross${MO.press?", top and bottom":""})</b></span><span>MDF sheets <b>${MO.press?`${MO.nB} bottom + ${MO.nT} top, ${MO.nest.sheets.length} total`:MO.nest.sheets.length}</b></span><span>Load <b>${f1(MO.Fb/1000)} kN on the board, ${f1(MO.Fm/1000)} kN on the mould</b></span>`:CV?`<span>Cassette <b>${Math.round(CA.L)} × ${CA.W} × ${f1(plateT(P))} mm</b></span><span>Pins <b>4 locating + ${CA.studs.length} edge</b></span><span>Plate <b>${f1(CA.kg)} kg</b></span>`:PV?(N=>`<span>Plate <b>${N.others.length+(N.on?1:0)} board${N.others.length+(N.on?1:0)===1?"":"s"}, ${N.count-(N.on?0:12)} holes</b></span><span>This board <b>${N.on?"board "+esc(N.letter):"not on the plate"}</b></span>`)(plateNow(P,g)):HP?`<span>Build <b>${esc(BNAME(P.build))}</b></span>`:`<span>Base inset <b>${f1(P.edgeW)} mm</b></span><span>Format <b>${esc(P.fmt)}</b></span><span>Build <b>${esc(BNAME(P.build))}</b></span>`;
+  if(WS==="export")extra=KIT?`<span>${isHP(P)||!P.exBagM?"Parts list":"Kit"} <b>${KIT.rows.filter(r=>!r.sec).length} lines${isHP(P)||!P.exBagM?"":", "+kitSteps(KIT.M).length+" steps"}</b></span>${isHP(P)||!P.exBagM?"":`<span>Sheets <b>${KIT.M.nest.sheets.length}</b></span>`}<span>Build <b>${esc(BNAME(P.build))}</b></span>`:MO?`<span>Ribs <b>${MO.ribs.length} (${MO.ly.length} long + ${MO.cx.length} cross${MO.press?", top and bottom":""})</b></span><span>Sheets <b>${MO.press?`${MO.nB} bottom + ${MO.nT} top, ${MO.nest.sheets.length} total`:MO.nest.sheets.length}</b></span><span>Load <b>${f1(MO.Fb/1000)} kN on the board, ${f1(MO.Fm/1000)} kN on the mould</b></span>`:CV?`<span>Cassette <b>${Math.round(CA.L)} × ${CA.W} × ${f1(plateT(P))} mm</b></span><span>Pins <b>4 locating + ${CA.studs.length} edge</b></span><span>Plate <b>${f1(CA.kg)} kg</b></span>`:PV?(N=>`<span>Plate <b>${N.others.length+(N.on?1:0)} board${N.others.length+(N.on?1:0)===1?"":"s"}, ${N.count-(N.on?0:12)} holes</b></span><span>This board <b>${N.on?"board "+esc(N.letter):"not on the plate"}</b></span>`)(plateNow(P,g)):HP?`<span>Build <b>${esc(BNAME(P.build))}</b></span>`:`<span>Base inset <b>${f1(P.edgeW)} mm</b></span><span>Format <b>${esc(P.fmt)}</b></span><span>Build <b>${esc(BNAME(P.build))}</b></span>`;
   const sv=P.name?(SAVEDC||(SAVEDC=savedBoards()))[P.name]:null,same=sv&&Object.keys(DEF).every(k=>SAVESKIP.includes(k)||sv[k]===undefined||sv[k]===P[k]||(k==="build"&&!BUILDS.includes(sv[k])&&isHP(P)));
   const saved=sv?`<span><b>${esc(P.name)}${same?"":"*"}</b></span>`:"";      // the name shows once the board is saved, and says so when the design has moved on since
   $("stats").innerHTML=`${saved}<span>Length <b>${f1(g.pressed/10)} cm</b></span><span>Running <b>${P.rl} mm</b></span><span>Widths <b>${P.nw} / ${Math.round(g.waist)} / ${P.tw} mm</b></span><span>Sidecut <b>${rad}</b></span>`+extra;
@@ -2136,7 +2143,7 @@ function draw(){tcPre(P);insFix(P);
     if(CV&&!CA.pinOK)w.push(`The board is only ${f1(CA.stPin)} mm thick at the locating pins, too thin for a pin that holds the core and still stays below the top of the board. Move the pins toward the feet.`);
     if(!CA.inMould)w.push("The cassette plate is bigger than the mould face. Raise the mould margin or lower the cassette margins.");
   }
-  if(MO&&MO.nest.over)w.push("Some ribs are longer or taller than the MDF sheet. Choose a bigger sheet or lower the rib height.");
+  if(MO&&MO.nest.over)w.push("Some ribs are longer or taller than the sheet. Choose a bigger sheet or lower the rib height.");
   if(MO&&MO.sag>.25)w.push(`The skin will sag about ${MO.sag.toFixed(1)} mm between long ribs at this pressure. Add long ribs or use a thicker skin.`);
   if(WS!=="design"&&g.waist-2*P.swW<40)w.push("Sidewalls leave almost no wood at the waist. Reduce the sidewall width.");
   $("warn").textContent="";for(const m of w){const d=document.createElement("div");d.textContent=m;$("warn").appendChild(d);}
@@ -2552,8 +2559,8 @@ function buildPalette(){
   mcTab();const pal=$("palette");pal.innerHTML="";if(!CUSTOMER){if(WS==="design")lockTop(pal);else queueMicrotask(lockApply);}
   const slider=([k,label,min,max,step,grp])=>{
     const r=document.createElement("div");r.className="row";if(grp)r.dataset.grp=grp;
-    r.innerHTML=`<label for="n_${k}">${label}</label><input type="number" id="n_${k}" min="${min}" max="${max}" step="${step}"><input type="range" id="r_${k}" min="${min}" max="${max}" step="${step}" aria-label="${label}">`+(WS==="design"||WS==="core"||WS==="cam"?`<button type="button" class="nud dn" tabindex="-1" aria-label="${label} down"></button><button type="button" class="nud up" tabindex="-1" aria-label="${label} up"></button>`:"");
-    const n=r.children[1],g=r.children[2];n.value=g.value=PP()[k];if(WS==="design"||WS==="core"||WS==="cam")r.classList.add("stp");
+    r.innerHTML=`<label for="n_${k}">${label}</label><input type="number" id="n_${k}" min="${min}" max="${max}" step="${step}"><input type="range" id="r_${k}" min="${min}" max="${max}" step="${step}" aria-label="${label}">`+(STPWS(k)?`<button type="button" class="nud dn" tabindex="-1" aria-label="${label} down"></button><button type="button" class="nud up" tabindex="-1" aria-label="${label} up"></button>`:"");
+    const n=r.children[1],g=r.children[2];n.value=g.value=PP()[k];if(STPWS(k))r.classList.add("stp");
     const set=v=>{v=Math.min(max,Math.max(min,Number(v)));if(!isFinite(v))return;PP()[k]=v;if(fitLength(k))sync();n.value=g.value=PP()[k];draw();};
     g.addEventListener("input",()=>set(g.value));n.addEventListener("change",()=>set(n.value));
     r.querySelectorAll(".nud").forEach(b=>{const d=b.classList.contains("up")?1:-1,go=()=>set(+(Math.round((PP()[k]+d*step)/step)*step).toFixed(4));let t=0,iv=0;const stop=()=>{clearTimeout(t);clearInterval(iv);t=iv=0;};   // one step a click, runs on if held
@@ -2841,7 +2848,7 @@ function mouldFiles0(stem,fm){
 function mouldNotes(g,M){
   const N=M.nest,kN=v=>`${f1(v/1000)} kN (${f1(v/9806.65)} tonnes)`,L=[];
   L.push(`HØBcad mould notes`,`Board: ${P.name||"unnamed"}, ${Math.round(g.pressed)} mm pressed, ${Math.round(g.length)} mm of material`,`Build: ${BNAME(P.build)}`,``,
-   `MATERIAL`,`MDF sheets, ${P.moSheet} x ${P.moT} mm: ${sheetCount(M)}${N.over?". SOME RIBS DO NOT FIT THIS SHEET SIZE.":""}`,
+   `MATERIAL`,`Sheets, ${P.moSheet} x ${P.moT} mm: ${sheetCount(M)}${N.over?". SOME RIBS DO NOT FIT THIS SHEET SIZE.":""}`,
    ...M.skins.map(k=>`${k.mark}, ${k.name.replace("-"," ")}: ${k.l} x ${k.w} mm, ${f1(P.moSkin)} mm bendable sheet (hardboard or thin ply). Length is the developed length over the curve.`),
    ...(M.tabH?[`Skin drawings: SKIN_CUT is the outline, TAB_SLOTS the ${M.skins[0].slots.length} slots (${f1(M.slotL)} x ${f1(M.slotW)} mm) that drop over the rib tabs${M.pegs.length?`, PEG_HOLES the ${M.pegs.length} holes for the cassette pegs (bottom skin only)`:""}. LABELS marks the nose end.`,
      M.SH?`Locating tabs: ${M.tabL} x ${f1(M.tabH)} mm, three on each outer long rib (L1 and L${M.ly.length}), outside the board. They come up through the skin and stand ${f1(M.locUp)} mm above it. The slots are ${f1(P.moBit)} mm longer than the tabs to clear the cutter radius at the foot of each tab.${M.press?` The top mould ribs T-L1 and T-L${M.ly.length} have ${M.locN} mm notches, and T-SKIN has slots, that clear the tabs when the press closes.`:""}`:`Tabs: ${M.tabL} x ${f1(M.tabH)} mm, four on each outer long rib (L1 and L${M.ly.length}), outside the board. They stop 0.5 mm below the face of the skin. The slots are ${f1(P.moBit)} mm longer than the tabs to clear the cutter radius at the foot of each tab.`]:[]),``,
@@ -2849,11 +2856,11 @@ function mouldNotes(g,M){
    `${M.ly.length} long ribs per mould, ${M.cx.length} cross ribs per mould.`,
    `Cross ribs C1 (nose) to C${M.cx.length} (tail) at ${M.cx.map(x=>Math.round(x-M.xs)).join(", ")} mm from the nose end of the long ribs.`,
    `Long ribs at ${M.ly.map(y=>Math.round(y+M.W/2)).join(", ")} mm from one end of the cross ribs.${M.pegs.length?" The outer pair sits under the side pegs of the cassette.":""}`,
-   `Slots ${f1(M.w)} mm wide (MDF ${P.moT} + ${P.moClr} clearance), each cut to half the rib height plus 1 mm. Dogbones ${f1(2*M.r)} mm for the cutter.`,
+   `Slots ${f1(M.w)} mm wide (sheet ${P.moT} + ${P.moClr} clearance), each cut to half the rib height plus 1 mm. Dogbones ${f1(2*M.r)} mm for the cutter.`,
    `Every outside corner of the ribs and skins is rounded ${CORNER_R} mm so the bag has nothing to catch on. Sand any sharp edge before bagging.`,
    `Layer MOULD_CUT is the cut. LABELS is text to engrave lightly or switch off. SHEET_REF is the sheet edge, not a cut.`,``,
    `ASSEMBLY (no bolts, no screws)`,...kitSteps(M).map(([t,d],i)=>`${i+1}. ${t}. ${d}`),``,
-   ...(M.K&&M.SH?[`LOCATING THE CASSETTE PLATE`,`Six MDF tabs locate the cassette plate and the top plate: three on each outer long rib, ${M.tabL} mm long, standing ${f1(M.locUp)} mm above the ${P.moSkin>0?"skin":"rib edges"}. Nothing loose, no dowels.`,
+   ...(M.K&&M.SH?[`LOCATING THE CASSETTE PLATE`,`Six tabs locate the cassette plate and the top plate: three on each outer long rib, ${M.tabL} mm long, standing ${f1(M.locUp)} mm above the ${P.moSkin>0?"skin":"rib edges"}. Nothing loose, no dowels.`,
      `Tab centres along ribs L1 and L${M.ly.length}: ${M.tabX.map(x=>f1(x-M.xs)).join(", ")} mm from the nose end. The notches in the plates are ${ST.tab.deep} mm deep; the middle pair is ${ST.tab.snug} mm long (snug), the outer pairs ${ST.tab.slide} mm (room to slide).`,
      `Ease the top corners of the tabs with sandpaper so the plates drop on and the bag has nothing sharp to catch.`,
      `With the cassette in, the stack is ${f1(M.lift)} mm thicker (cassette plate and top plate). They are the same thickness all over, so the rib shapes are unchanged. ${M.press?"The top mould simply closes that much less.":"The bag takes that up."}`,``]:M.K?[`CASSETTE PEGS`,...(M.pegs.length?[M.K.shared?`Four ${M.K.pegD} mm pegs locate the cassette plate: two in the middle notch of each long side, one against each end of the notch.`:`Four ${M.K.pegD} mm pegs locate the cassette plate: one in the notch on each long side, one in the slot at each end.`,
