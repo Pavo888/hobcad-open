@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.30</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.32</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -415,12 +415,31 @@ if(!MC.jobs||typeof MC.jobs!=="object"||Array.isArray(MC.jobs)||MC.jobs===MCDEF.
 const JLIM={D:[1,50],F:[100,6000],Z:[.1,20],S:[3000,30000]},CJOBS={chan:"Sidewall channel",face:"Face bottom",holes:"Insert holes and pockets",sink:"Countersinks",top:"Core top"},CJFILE={chan:"Sidewall channel",face:"Core bottom face",holes:"Core bottom holes",sink:"Core bottom countersinks",top:"Core top"};
 const mcQ=()=>MCLAST.find(q=>q.name===MC.mcShow);
 for(const k of Object.keys(MC.jobs)){const m=/^core \d+ (.+)$/.exec(k),kind=m&&Object.keys(CJOBS).find(c=>CJOBS[c].toLowerCase()===m[1]);if(kind){if(!MC.jobs["core "+kind])MC.jobs["core "+kind]=MC.jobs[k];delete MC.jobs[k];}}   // settings saved by 2.26 and 2.27 under numbered names
-function jobSync(){for(const k of["jD","jF","jZ","jS"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}}   // the sliders show the settings of the job in hand
+function jobSync(){for(const k of["jD","jF","jZ","jS"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}const st=document.getElementById("s_jT");if(st)st.value=MC.jT;}   // the sliders show the settings of the job in hand
+/* 2.31 (Pav): each job has a default tool that suits it, named by type. D mm, F mm/min, Z mm per pass, S rpm, t = the type, which is a recommendation only: every tool but the knife and the
+   countersink bit is cut as a flat-ended cutter of its width. The core top is a flat end mill, not a ball nose: the core's thickness changes only along the board and the lines run along the board,
+   so a flat end leaves a true surface where a ball nose would leave ridges between the lines. */
+const TOOLV=2;
+/* 2.32: the tool of each job can be chosen. The type is a name: every type is cut as a flat-ended tool of its width. Choosing a type sets the feed, spindle and depth per pass from the job's own figures. */
+const TTYPES=["upcut end mill","downcut end mill","compression end mill","single-flute end mill","surfacing bit"],TFEED={"upcut end mill":1,"downcut end mill":.9,"compression end mill":1,"single-flute end mill":.8,"surfacing bit":1.3};
+const toolT=q=>q.job==="sink"?"countersink bit":jobSet(q).t;
+function toolPick(q,t){if(!q||q.job==="sink"||!TTYPES.includes(t))return;const s=jobSet(q),d=toolDef(q);if(s.t===t)return;s.t=t;
+  s.F=Math.min(JLIM.F[1],Math.max(JLIM.F[0],Math.round(d.F*TFEED[t]/TFEED[d.t]/50)*50));s.S=t==="surfacing bit"?12000:d.t==="surfacing bit"?16000:d.S;s.Z=t==="surfacing bit"?Math.min(d.Z,1):d.Z;}
+function toolDef(q){const T=(D,F,Z,S,t)=>({D,F,Z,S,t});
+  if(q.job==="chan")return T(6,1500,3,18000,"upcut end mill");if(q.job==="face")return T(25,2500,1,12000,"surfacing bit");
+  if(q.job==="holes"){const b=insBit(insOf(P));return b<=3?T(b,900,1.5,18000,"upcut end mill"):T(b,1500,3,18000,"upcut end mill");}
+  if(q.job==="sink")return T(6,900,2,12000,"countersink bit");if(q.job==="top")return T(12,1500,3,16000,"upcut end mill");
+  if(cutAlu(q))return T(3,500,.3,12000,"single-flute end mill");if(/^mould sheet/.test(q.name))return T(12,2500,6,16000,"compression end mill");
+  if(/skin/.test(q.name))return T(6,2000,3,18000,"downcut end mill");if(q.name==="sidewall")return T(6,1500,3,16000,"single-flute end mill");if(q.name==="base")return T(3,1500,1.3,18000,"downcut end mill");
+  return T(6,1500,3,18000,"upcut end mill");}
+const cutTool=(J,q)=>!J||!q||J.none&&!J.sink?"":J.knife?"drag knife":J.sink?`${J.sink.ang}° countersink bit`:`${f2(J.D)} mm ${toolT(q)}`;
 function jobSet(q){if(!q)return{D:6,F:1500,Z:3,S:18000};const a=cutAlu(q)?"a":"w";const jk=q.job?"core "+q.job:q.name;let s=MC.jobs[jk];if(!s||typeof s!=="object")s=MC.jobs[jk]={};   // 2.28: a core job keeps its settings under its kind, so they stay when the jobs are renumbered
-  const d={D:+MC["mcD"+a],F:+MC["mcF"+a],Z:+MC["mcZ"+a],S:+MC["mcS"+a]};for(const k in JLIM)if(!(s[k]>=JLIM[k][0]&&s[k]<=JLIM[k][1]))s[k]=d[k];
-  if(q.job==="holes"){const I=insOf(P),ik=I.pk+"/"+insBit(I);if(s.ik!==ik){s.ik=ik;s.D=insBit(I);}}   // 2.27: the insert job's cutter follows the insert chosen in Core, until it is changed by hand; a new insert choice sets it again
+  const d=toolDef(q);if(s.tv!==TOOLV){s.tv=TOOLV;s.D=d.D;s.F=d.F;s.Z=d.Z;s.S=d.S;s.t=d.t;delete s.ik;}if(!TTYPES.includes(s.t))s.t=d.t;   // 2.31: every job starts with the tool that suits it; settings from before 2.31 are set to it once
+  for(const k in JLIM)if(!(s[k]>=JLIM[k][0]&&s[k]<=JLIM[k][1]))s[k]=d[k];
+  if(q.job==="holes"){const I=insOf(P),ik=I.pk+"/"+insBit(I);if(s.ik!==ik){s.ik=ik;s.D=d.D;s.F=d.F;s.Z=d.Z;}}   // 2.27: the insert job's cutter follows the insert chosen in Core, until it is changed by hand; a new insert choice sets it again
   return s;}   // a job seen for the first time starts from the last general settings
 for(const[k,f]of[["jD","D"],["jF","F"],["jZ","Z"],["jS","S"]])Object.defineProperty(MC,k,{get(){return jobSet(mcQ())[f];},set(v){const q=mcQ();if(q)jobSet(q)[f]=+v;},enumerable:true,configurable:true});
+Object.defineProperty(MC,"jT",{get(){const q=mcQ();return q?toolT(q):TTYPES[0];},set(v){toolPick(mcQ(),String(v));queueMicrotask(jobSync);},enumerable:false,configurable:true});
 const mcIsCore=q=>q.ents.some(e=>e.layer==="CORE_WOOD"&&e.pts)&&!q.ents.some(e=>/^CHANNEL_|^SIDEWALL_|^BASE_CUT$/.test(e.layer));
 function mcJobs(o){const c=o.find(mcIsCore);if(!c)return o;const ks=(P.sidewall!=="ABS"?["chan","face","holes","top"]:["face","holes","top"]).flatMap(k=>k==="holes"&&insOf(P).pk==="cone"?[k,"sink"]:[k]);
   const nm=(k,i)=>`core ${i+1} ${CJOBS[k].toLowerCase()}`,sel=/^core \d+ (.+)$/.exec(MC.mcShow||"");
@@ -729,6 +748,7 @@ function cutSteps(J){const box=document.getElementById("cutSteps");if(!box)retur
 }
 function cutUI(){                                                        // after each draw: the sliders follow the drawing's material, and the picture is brought up to date
   const q=MCLAST.find(q=>q.name===MC.mcShow),a=cutMat(q),key=q?q.name:"";if(key!==CUTLAST){CUTLAST=key;CUTT=0;CUTRUN=0;jobSync();if(typeof groups==="function")groups();}
+  {const tt=document.getElementById("toolTxt");if(tt)tt.textContent=q?"Tool: "+(cutKn(q)?"drag knife":cutTool(cutJob(q),q)||(q.job==="sink"?insSink(insOf(P)).ang+"° countersink bit":f2(jobSet(q).D)+" mm "+toolT(q))):"";}
   const bs=cutBase(q)?1:0;if(a!==CUTMAT||bs!==CUTBASE){CUTMAT=a;CUTBASE=bs;if(typeof groups==="function")groups();}
   queueMicrotask(()=>{cutShow();gcShow();});
 }
@@ -799,7 +819,7 @@ function gcFiles(q){
         `FEED ${ff(F)}, PLUNGE ${ff(F/3)} ${IN?"IN":"MM"}/MIN. ONE PASS, BLADE DEPTH ${IN?(J.knife.z/25.4).toFixed(4)+" IN":f2(J.knife.z)+" MM"}. CUT ON A CUTTING MAT.`,
         `THE MOVES RUN THE BLADE OFFSET AHEAD OF THE LINE AND SWING ROUND EACH CORNER, SO THE TIP FOLLOWS THE LINE. THE CUT RUNS ${len(J.knife.over)} PAST ITS START TO CLOSE.`,
         `BEFORE YOU START, TURN THE BLADE BY HAND SO IT CUTS TOWARD X+${Math.abs(J.knife.dir[1])>.02?" (THE FIRST CUT RUNS "+Math.round(Math.abs(Math.atan2(J.knife.dir[1],J.knife.dir[0]))*180/Math.PI)+" DEGREES OFF THAT)":""}, TIP TRAILING TOWARD X-.`]
-       :[J.sink?`TOOL = ${J.sink.ang} DEGREE COUNTERSINK BIT WITH A POINTED TIP, AT LEAST ${len(J.sink.W)} ACROSS. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`:`TOOL = ${len(J.D)} FLAT END CUTTER. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`,
+       :[J.sink?`TOOL = ${J.sink.ang} DEGREE COUNTERSINK BIT WITH A POINTED TIP, AT LEAST ${len(J.sink.W)} ACROSS. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`:`TOOL = ${len(J.D)} ${toolT(q).toUpperCase()}, CUT AS A FLAT-ENDED TOOL OF THAT WIDTH. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`,
       `SPINDLE ${S} RPM, THEN A ${GCWARM} S PAUSE TO RUN UP.`,
       `FEED ${ff(F)}, PLUNGE ${ff(F/3)} ${IN?"IN":"MM"}/MIN. DEPTH PER PASS ${len(J.Z)}.`]),
       `UNITS = ${IN?"INCH, G20":"MM, G21"}. ABSOLUTE. STRAIGHT MOVES ONLY.`,
@@ -844,7 +864,7 @@ function gcSave(){const r=gcNow();if(r.err)return;save(r.files[0][0],r.files[0][
 function gcAllFiles(){const F=[],R=[];let prev="",n=0;
   for(const q of MCLAST){const J=cutJob(q),r=gcFiles(q),nm=q.job?`core, job ${q.jno} of ${q.jof}, ${CJOBS[q.job].toLowerCase()}`:q.name;
     if(r.err){R.push(`--  ${nm}: NOT INCLUDED. ${r.err}`,"");continue;}
-    n++;const tool=J.knife?`drag knife, blade offset ${f2(J.knife.d)} mm`:J.sink?`${J.sink.ang} degree countersink bit, at least ${f2(J.sink.W)} mm across`:`${f2(J.D)} mm flat end cutter`,name=String(n).padStart(2,"0")+"-"+r.files[0][0];
+    n++;const tool=J.knife?`drag knife, blade offset ${f2(J.knife.d)} mm`:J.sink?`${J.sink.ang} degree countersink bit, at least ${f2(J.sink.W)} mm across`:`${f2(J.D)} mm ${toolT(q)}`,name=String(n).padStart(2,"0")+"-"+r.files[0][0];
     if(prev&&tool!==prev)R.push(`    ** CHANGE THE TOOL: fit the ${tool} **`,"");
     R.push(name,`    ${nm}. Tool: ${tool}. `+(J.knife?`Feed ${J.F} mm/min, blade depth ${f2(J.knife.z)} mm.`:`Feed ${J.F} mm/min, depth per pass ${f2(J.Z)} mm, spindle ${Math.round(J.S)} rpm.`)+` About ${cutClock(r.info[0].time)}.`,"");
     F.push([name,r.files[0][1]]);prev=tool;}
@@ -1088,7 +1108,7 @@ const SECTIONS={
  cam:[
   {t:"Machine",roomy:1,items:[{sel:["mcCtl","Controller",MCCTL]},{sel:["mcUnit","Units",[["mm","mm"],["in","inch"]]]},{sel:["mcZero","Zero",["Corner","Centre"]]},{sel:["mcBed","Bed",MCBEDS.map(b=>b[0])]},["mcBX","Bed length",300,4000,10,"mcCus"],["mcBY","Bed width",300,2500,10,"mcCus"]]},
   {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},{fit:1}]},
-  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["jD","Cutter",1,50,.05,"mcCut"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{cut:1}]},
+  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Cut with",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],{txt:"",id:"toolTxt",grp:"mcSinkJ"},{sel:["jT","Tool",[["upcut end mill","Upcut end mill"],["downcut end mill","Downcut end mill"],["compression end mill","Compression end mill"],["single-flute end mill","Single-flute end mill"],["surfacing bit","Surfacing bit"]],"mcCut"]},["jD","Tool size",1,50,.05,"mcCut"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{cut:1}]},
   {t:"G-code",roomy:1,items:[["jS","Spindle, rpm",3000,30000,500,"mcRout"],{gc:1}]}],
  export:[
   {t:"View",grp:"homeb",roomy:1,items:[{sel:["exView","Show",()=>P.exBagM?EXVIEWS:EXVIEWS.filter(v=>!/^(Mould|Steps)/.test(v[0])),"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"]],"hp"]}]},
@@ -1107,7 +1127,7 @@ const SECTIONS={
 };
 {const E=SECTIONS.export,m=E.splice(E.findIndex(s=>s.grp==="plsec"),1)[0];E.splice(E.findIndex(s=>s.grp==="oldcas")+1,0,m);}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
-const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
+const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcSinkJ:()=>CUTMAT!=="k"&&!!(mcQ()&&mcQ().job==="sink"),mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
   full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide]),inscustom:()=>!CUSTOMER&&P.insH===0,insStd:()=>!CUSTOMER&&P.insType!=="Custom",insCus:()=>!CUSTOMER&&P.insType==="Custom",insHexP:()=>!CUSTOMER&&insOf(P).shape==="Hex"};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
@@ -2558,7 +2578,7 @@ function buildPalette(){
       else if(it.cut)el=cutBox();
       else if(it.gc)el=gcBox();
       else if(it.price){el=document.createElement("div");el.className="price";el.id="priceBox";}
-      else{if(!CUSTOMER&&WS==="export"&&it.txt!==OPENNOTE)continue;el=document.createElement("div");el.className="ptxt";el.textContent=it.txt;if(it.grp)el.dataset.grp=it.grp;}
+      else{if(!CUSTOMER&&WS==="export"&&it.txt!==OPENNOTE)continue;el=document.createElement("div");el.className="ptxt";el.textContent=it.txt;if(it.grp)el.dataset.grp=it.grp;if(it.id)el.id=it.id;}
       box.appendChild(el);
     }
     d.appendChild(box);pal.appendChild(d);
