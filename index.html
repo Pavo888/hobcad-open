@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.26</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.27</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -379,16 +379,23 @@ const MCBEDS=[["600 × 400",600,400],["800 × 800",800,800],["1220 × 610 (4 × 
 /* 2.25 (Pav, 2026-12-31, "lets do that"): the insert choices on the Core page. "Hex base" and "Round flange" keep their saved names (the shared table is untouched);
    the second one reads "Hex nut, round base". "Custom" has its own shape, hole, base width and depth. The base thickness (P.insPD) is a Core setting for every type,
    so the core drawing, the spec sheet, the cut preview and the G-code use one number. A hex or round base gets a ROUND pocket, base width + 1 mm; a cone has no clearance. */
-const INSPD={"Round flange":1,"Hex base":1.1},INSLAB={"Round flange":"Hex nut, round base, 18 mm","Hex base":"Hex base, 18 mm"},INSMENU=[["Hex base",INSLAB["Hex base"]],["Round flange",INSLAB["Round flange"]],["Custom","Custom"]],INSSHAPE=["Round","Hex","Cone"],INSSTEP=.25;
+const INSPD={"Round flange":1,"Hex base":1.1},INSLAB={"Round flange":"Hex nut, round base, 18 mm","Hex base":"Hex base, 18 mm"},INSMENU=[["Hex base",INSLAB["Hex base"]],["Round flange",INSLAB["Round flange"]],["Custom","Custom"]],INSSHAPE=["Round","Hex","Cone"],INSSTEP=.25,INSREL=3.2;
+/* 2.27 (Pav): a hex base can have a true HEX pocket (P.insPocket "Hex"; "Round" stays the default so old designs open as they were). The hexagon is the base's corner-to-corner width + 1 mm, the same clearance
+   as the round pocket, points along the board. A router cannot cut a sharp inside corner, so each of the six corners has a round relief INSREL (3.2 mm) across that passes through the corner: a 3 mm or 1/8 in
+   cutter fits it, and it takes only 0.2 mm off each flat beside the corner, so the flats still stop the base turning. One outline (insHexPts) for the core drawing, the DXF, the preview and the G-code.
+   A cone countersink is a job of its own with a countersink bit (insSink): pointed V bit, its angle the one the cone's width, hole and depth give (12 / 6.6 / 2.7 = 90 degrees), plunged at each hole. */
+function insHexPts(x,y,Rc){const rho=INSREL/2,o=[];for(let i=0;i<6;i++){const th=i*Math.PI/3,cx=x+(Rc-rho)*Math.cos(th),cy=y+(Rc-rho)*Math.sin(th);for(let k=-4;k<=4;k++){const a=th+k*Math.PI/12;o.push([cx+rho*Math.cos(a),cy+rho*Math.sin(a)]);}}return o;}
+function insSink(I){const half=Math.atan2((I.pocket-I.hole)/2,I.pd);return{W:I.pocket,ang:Math.round(2*half*180/Math.PI),tip:I.pocket/2/Math.tan(half)};}
+const insBit=I=>I.pk==="hex"?3:Math.max(1,Math.min(6,Math.floor(I.hole)));   // the end mill the insert chosen in Core calls for: 3 mm for the hex pocket's reliefs, else 6 mm (or the hole's size if smaller)
 function insOf(p){
   if(p.insType==="Custom"){const sh=INSSHAPE.includes(p.insShape)?p.insShape:"Round",hole=+p.insHole||11.5,w=+p.insBase||18,cone=sh==="Cone";
-    return{label:"Custom, "+(cone?"cone countersink "+f2(Math.max(w,hole))+" mm":sh.toLowerCase()+" base "+f2(w)+" mm"),hole,pocket:cone?Math.max(w,hole):Math.max(w+1,hole),pd:+p.insCD||1,shape:sh,base:cone?Math.max(w,hole):w};}
+    return{label:"Custom, "+(cone?"cone countersink "+f2(Math.max(w,hole))+" mm":sh.toLowerCase()+" base "+f2(w)+" mm"),hole,pocket:cone?Math.max(w,hole):Math.max(w+1,hole),pd:+p.insCD||1,shape:sh,pk:cone?"cone":sh==="Hex"&&p.insPocket==="Hex"?"hex":"round",base:cone?Math.max(w,hole):w};}
   const k=INSERT[p.insType]?p.insType:"Round flange",I=INSERT[k];
-  return{label:INSLAB[k],hole:I.hole,pocket:I.pocket,pd:p.insPD>=.5&&p.insPD<=3?p.insPD:INSPD[k],shape:k==="Hex base"?"Hex":"Round",base:18};}
+  return{label:INSLAB[k],hole:I.hole,pocket:I.pocket,pd:p.insPD>=.5&&p.insPD<=3?p.insPD:INSPD[k],shape:k==="Hex base"?"Hex":"Round",pk:k==="Hex base"&&p.insPocket==="Hex"?"hex":"round",base:18};}
 function insFix(p){if(!(p.insPD>=.5&&p.insPD<=3))p.insPD=INSPD[p.insType]||1;if(!(p.insHole>=5&&p.insHole<=14))p.insHole=11.5;if(!(p.insBase>=8&&p.insBase<=30))p.insBase=18;if(!(p.insCD>=.5&&p.insCD<=6))p.insCD=1;}
 function insPick(v){if(INSPD[v])P.insPD=INSPD[v];}                         // choosing a listed type sets its base thickness; the slider can then change it
-const insConeSpec=(p,I)=>`Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), cone countersink ${f2(I.pocket)} mm across at the face x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;
-const insKey=()=>[P.insType,P.insPD,P.insShape,P.insHole,P.insBase,P.insCD].join("/");
+const insConeSpec=(p,I)=>`Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), cone countersink ${f2(I.pocket)} mm across at the face x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE), a ${insSink(I).ang} degree countersink bit`;
+const insKey=()=>[P.insType,P.insPD,P.insShape,P.insHole,P.insBase,P.insCD,P.insPocket].join("/");
 const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:MCBEDS[4][0],mcBX:2440,mcBY:1220,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1,jobs:{},jD:6,jF:1500,jZ:3,jS:18000};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
 const MC={...MCDEF};
 try{const s=JSON.parse(localStorage.getItem("hobcad.machine")||"null");if(s&&typeof s==="object")for(const k in MCDEF)if(typeof s[k]===typeof MCDEF[k])MC[k]=s[k];}catch(e){}
@@ -405,14 +412,16 @@ let FITREC=null,MCLAST=[];MC.mcShow="";
 /* 2.26 (Pav, 2026-12-31): every machining step is a job of its own in the Drawing menu, with its own cutter, feed, depth per pass and spindle speed, kept per job (MC.jobs, by the job's name).
    The core is four jobs (ABS: three): sidewall channel, face bottom, insert holes, core top. The palette's sliders reach the job in hand through MC.jD, jF, jZ, jS. */
 if(!MC.jobs||typeof MC.jobs!=="object"||Array.isArray(MC.jobs)||MC.jobs===MCDEF.jobs)MC.jobs={};
-const JLIM={D:[1,50],F:[100,6000],Z:[.1,20],S:[3000,30000]},CJOBS={chan:"Sidewall channel",face:"Face bottom",holes:"Insert holes and pockets",top:"Core top"},CJFILE={chan:"Sidewall channel",face:"Core bottom face",holes:"Core bottom holes",top:"Core top"};
+const JLIM={D:[1,50],F:[100,6000],Z:[.1,20],S:[3000,30000]},CJOBS={chan:"Sidewall channel",face:"Face bottom",holes:"Insert holes and pockets",sink:"Countersinks",top:"Core top"},CJFILE={chan:"Sidewall channel",face:"Core bottom face",holes:"Core bottom holes",sink:"Core bottom countersinks",top:"Core top"};
 const mcQ=()=>MCLAST.find(q=>q.name===MC.mcShow);
 function jobSync(){for(const k of["jD","jF","jZ","jS"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}}   // the sliders show the settings of the job in hand
 function jobSet(q){if(!q)return{D:6,F:1500,Z:3,S:18000};const a=cutAlu(q)?"a":"w";let s=MC.jobs[q.name];if(!s||typeof s!=="object")s=MC.jobs[q.name]={};
-  const d={D:+MC["mcD"+a],F:+MC["mcF"+a],Z:+MC["mcZ"+a],S:+MC["mcS"+a]};for(const k in JLIM)if(!(s[k]>=JLIM[k][0]&&s[k]<=JLIM[k][1]))s[k]=d[k];return s;}   // a job seen for the first time starts from the last general settings
+  const d={D:+MC["mcD"+a],F:+MC["mcF"+a],Z:+MC["mcZ"+a],S:+MC["mcS"+a]};for(const k in JLIM)if(!(s[k]>=JLIM[k][0]&&s[k]<=JLIM[k][1]))s[k]=d[k];
+  if(q.job==="holes"){const I=insOf(P),ik=I.pk+"/"+insBit(I);if(s.ik!==ik){s.ik=ik;s.D=insBit(I);}}   // 2.27: the insert job's cutter follows the insert chosen in Core, until it is changed by hand; a new insert choice sets it again
+  return s;}   // a job seen for the first time starts from the last general settings
 for(const[k,f]of[["jD","D"],["jF","F"],["jZ","Z"],["jS","S"]])Object.defineProperty(MC,k,{get(){return jobSet(mcQ())[f];},set(v){const q=mcQ();if(q)jobSet(q)[f]=+v;},enumerable:true,configurable:true});
 const mcIsCore=q=>q.ents.some(e=>e.layer==="CORE_WOOD"&&e.pts)&&!q.ents.some(e=>/^CHANNEL_|^SIDEWALL_|^BASE_CUT$/.test(e.layer));
-function mcJobs(o){const c=o.find(mcIsCore);if(!c)return o;const ks=P.sidewall!=="ABS"?["chan","face","holes","top"]:["face","holes","top"];   // the channel drawing is the core's first job, so it is not listed twice
+function mcJobs(o){const c=o.find(mcIsCore);if(!c)return o;const ks=(P.sidewall!=="ABS"?["chan","face","holes","top"]:["face","holes","top"]).flatMap(k=>k==="holes"&&insOf(P).pk==="cone"?[k,"sink"]:[k]);   // the channel drawing is the core's first job, so it is not listed twice
   return o.filter(q=>q===c||!q.ents.some(e=>/^CHANNEL_/.test(e.layer))).flatMap(q=>q!==c?[q]:ks.map((k,i)=>({...q,name:`core ${i+1} ${CJOBS[k].toLowerCase()}`,job:k,jno:i+1,jof:ks.length})));}                                  // while the fit check runs, dxfDoc notes each drawing here. mcShow = which drawing the CAM page shows; not kept
 function mcSize(ents,b){const s=ents.find(e=>e.layer==="SHEET_REF"&&e.pts);return s?bbox(s.pts):b;}   // a nested sheet counts as one sheet
 const mcMid=e=>{if(!mcCen())return e;const b=mcSize(e,bbox(e.flatMap(q=>q.pts||[])));return moveEnts(e,[b.x+b.w/2,b.y+b.h/2]);};   // mould sheets and skins: zero at their own middle
@@ -470,7 +479,7 @@ let CUTMAT="w",CUTBASE=0;                                                       
 const cutBase=q=>!!q&&q.ents.some(e=>e.layer==="BASE_CUT");
 const cutKn=q=>cutBase(q)&&MC.mcTool!=="Router cutter";
 const cutMat=q=>cutKn(q)?"k":cutAlu(q)?"a":"w";
-const cutSet=q=>{const a=cutMat(q);if(a==="k")return{D:.5,F:+MC.mcKF,Z:+MC.mcKZ,S:0,a};const j=jobSet(q);return{D:+j.D,F:+j.F,Z:+j.Z,S:+j.S,a};};
+const cutSet=q=>{const a=cutMat(q);if(a==="k")return{D:.5,F:+MC.mcKF,Z:+MC.mcKZ,S:0,a};const j=jobSet(q);return{D:q.job==="sink"?insOf(P).pocket:+j.D,F:+j.F,Z:+j.Z,S:+j.S,a};};
 function cutKnife(pts,d){
   const Q=cutClean(pts),n=Q.length;if(n<3)return null;const tan=i=>{const a=Q[i%n],b=Q[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l,l];};
   let s=0,best=-2;for(let i=0;i<n;i++){const t=tan(i),p=tan(i+n-1),v=Math.min(t[0],p[0])+(t[2]>2?.001:0);if(v>best){best=v;s=i;}}   // start where the line runs straightest toward X+, so the blade can be set by hand
@@ -560,16 +569,17 @@ function cutJob(q){
        lies flat when it is turned over), 4 core bottom (turned over: faced flat to open the channel, then the insert holes with their pockets and the locating holes), 5 core top (turned back: the thickness
        profile, then the outline cut, last of all). ABS: core bottom, core top. o.sub = 1 marks the holes of the bottom pass: the G-code puts them in a file of their own, so the cutter can be changed. */
     /* 2.24 (Pav): the bottom is two lines of its own, "Face bottom" and "Insert holes and pockets" (2a, 2b), each with its time and its G-code file; the pour and the skim are not in the list. */
-    G.pre.forEach(o=>o.step=0);const ST=ur?[{n:"Sidewall channel",lab:"1"}]:[],b=ST.length+1,hl=G.seq.filter(o=>o.kind==="hole"),fc=C.skim>.01,two=fc&&hl.length>0;
+    G.pre.forEach(o=>o.step=0);const ST=ur?[{n:"Sidewall channel",lab:"1"}]:[],b=ST.length+1,hl=G.seq.filter(o=>o.kind==="hole"&&!o.sink),sks=G.seq.filter(o=>o.sink),fc=C.skim>.01,two=fc&&hl.length>0;
     if(fc){const path=face();mid.push({kind:"face",path,dep:C.skim,at:path[0],step:ST.length});ST.push({n:"Face bottom",lab:b+(two?"a":""),f:"face",fn:"Core bottom face"});}
     if(hl.length){for(const o of hl){o.step=ST.length;mid.push(o);}ST.push({n:"Insert holes and pockets",lab:b+(two?"b":""),f:"holes",fn:"Core bottom holes"});}
+    if(sks.length){for(const o of sks){o.step=ST.length;mid.push(o);}ST.push({n:"Countersinks",f:"sink",fn:"Core bottom countersinks"});}
     for(const o of cutProf(C,S.Z)){o.step=ST.length;mid.push(o);}
     for(const o of G.seq)if(o.kind!=="hole"){o.step=ST.length;mid.push(o);}
     ST.push({n:"Core top",lab:String(fc||hl.length?b+1:b)});
     seq=J.ops=[...G.pre,...mid];J.steps=ST;
-    if(q.job){const i=ST.findIndex(st=>st.n===CJOBS[q.job]);seq=J.ops=seq.filter(o=>o.step===i);J.job={k:q.job,n:CJOBS[q.job],fn:CJFILE[q.job],no:q.jno,of:q.jof};J.steps=null;   // 2.26: one job = one of the core's steps, worked out with that job's own cutter, feed and depth
+    if(q.job){const i=ST.findIndex(st=>st.n===CJOBS[q.job]);seq=J.ops=seq.filter(o=>o.step===i);J.job={k:q.job,n:CJOBS[q.job],fn:CJFILE[q.job],no:q.jno,of:q.jof};J.steps=null;if(q.job==="sink")J.sink=insSink(insOf(P));   // 2.26: one job = one of the core's steps, worked out with that job's own cutter, feed and depth
       if(q.job!=="holes"){J.small=0;J.smalls=[];}if(q.job!=="chan")J.tight=0;if(q.job!=="top"){J.miss=0;J.wide=false;}
-      if(!seq.length&&!J.small&&!J.tight)J.none=q.job==="face"?"Nothing to face: the blank is already as thin as the core.":"Nothing to cut in this job.";}}
+      if(!seq.length&&!J.small&&!J.tight)J.none=q.job==="face"?"Nothing to face: the blank is already as thin as the core.":q.job==="sink"&&J.cnt&&J.cnt.sinkS?"The countersink bit’s tip would go through the core. Make the cone shallower or wider.":"Nothing to cut in this job.";}}
   /* the moves: rapid over, plunge, cut, and up again. Times: cutting at the feed, plunging at a third of it, rapids at CUTRAPID. */
   let x=0,y=0,z=CUTSAFE,t=0;const mv=(nx,ny,nz,kind,op,pass)=>{const l=Math.hypot(nx-x,ny-y,nz-z);if(l<1e-9)return;const v=kind==="r"?CUTRAPID:kind==="p"?S.F/3:S.F,t1=t+l/v*60;J.moves.push({x0:x,y0:y,z0:z,x1:nx,y1:ny,z1:nz,k:kind,op,pass,t0:t,t1,s0:0});if(kind==="c")J.cutLen+=l;x=nx;y=ny;z=nz;t=t1;};
   seq.forEach((o,oi)=>{const np=Math.max(1,Math.ceil(o.dep/S.Z-1e-9));o.np=np;o.len=[0];for(let i=1;i<o.path.length;i++)o.len.push(o.len[i-1]+Math.hypot(o.path[i][0]-o.path[i-1][0],o.path[i][1]-o.path[i-1][1]));
@@ -617,27 +627,33 @@ function cutGeom(q,R,T){
   const cw0=q.ents.find(e=>e.layer==="CORE_WOOD"&&e.pts);if(cw0&&!MC.mcLoc)use=use.filter(e=>!/^(POST_HOLES|PIN_HOLES)$/.test(e.layer));   // 2.21: a builder with their own template leaves the locating holes out
   const cw=q.ents.find(e=>e.layer==="CORE_WOOD"&&e.pts),core=cw&&!q.ents.some(e=>/^CHANNEL_|^SIDEWALL_|^BASE_CUT$/.test(e.layer))?cutCore(cw,R,T):null;   // 2.20: the core drawing is cut in its passes
   const notch=use.filter(e=>e.pts&&e.layer==="LOCATING_NOTCH_CUT"),chan=core&&core.chan?core.chan:use.filter(e=>e.pts&&/^CHANNEL_/.test(e.layer));
-  let polys=use.filter(e=>e.pts&&!notch.includes(e)&&!chan.includes(e)).map(e=>({layer:e.layer,pts:cutClean(e.pts)})).filter(e=>e.pts.length>2);
+  let polys=use.filter(e=>e.pts&&!notch.includes(e)&&!chan.includes(e)&&!/POCKET/.test(e.layer)).map(e=>({layer:e.layer,pts:cutClean(e.pts)})).filter(e=>e.pts.length>2);
   if(core&&core.chan)polys.push({layer:"CORE_TRIM",pts:cutClean(core.chan[1].pts),extra:+MC.mcOA||0});   // 2.21: the poured core is cut out of the blank along the channel's outer wall, cutter outside it: all the urethane stays on the core
   const Tc=core?core.top:T;                                                // a core is cut after its bottom is faced, so it is that much thinner
   for(const nt of notch){const B=cutClean(nt.pts);let hit=false;for(const pl of polys){const r=cutMinus(pl.pts,B);if(r!==pl.pts){pl.pts=r;hit=true;break;}}if(!hit)polys.push({layer:nt.layer,pts:B});}
   for(const pl of polys)pl.dep=polys.filter(o=>o!==pl&&cutIn(o.pts,pl.pts[0][0],pl.pts[0][1])).length;
   const holes=[],ins=[],outs=[];
-  J.cnt={ins:0,pin:0,pinS:0,insS:0};const INS=insOf(P);
+  J.cnt={ins:0,pin:0,pinS:0,insS:0,hex:0,hexS:0,sink:0,sinkS:0};const INS=insOf(P);
   const RH=R;                                      // 2.26: a core's holes pass has its own cutter
   for(const e of use.filter(e=>e.c)){const pinL=/^(POST_HOLES|PIN_HOLES)/.test(e.layer);if(pinL)J.cnt.pin++;else if(e.layer==="INSERT_HOLE")J.cnt.ins++;if(RH>e.c[2]+.01&&!/POCKET/.test(e.layer)){if(pinL)J.cnt.pinS++;else J.cnt.insS++;}
     const[x,y,r]=e.c,TH=core?core.top:T,pk=/POCKET/.test(e.layer),dep=pk?Math.min(TH,INS.pd):TH;   // 2.25: the pocket depth is the insert's base thickness, set on the Core page
-    if(pk&&INS.shape==="Cone"){                                               // a cone countersink: the flat cutter steps down a layer at a time, each ring inside the cone at its depth
-      const rh=INS.hole/2,ym=core?2*core.cy-y:y;if(RH>rh+.01||r-rh<.01)continue;   // no room for the cutter in the hole (it is counted with the hole), or no cone at all
-      const n=Math.max(1,Math.ceil(dep/INSSTEP-1e-6));J.cone={n,step:dep/n,top:2*r,hole:INS.hole,dep};
-      for(let k=1;k<=n;k++){const z=dep*k/n,rz=r-(r-rh)*z/dep,path=[];for(let c=rz-RH;c>.05;c-=1.8*RH){path.push(...cutRing(x,ym,c));if(c-RH<=rh)break;}
-        if(path.length)holes.push({kind:"hole",path,dep:z,at:[x,ym],src:[x,ym,rz],cone:k});}
+    if(pk&&INS.pk==="cone"){                                                  // 2.27: a cone countersink is its own job: a countersink bit plunged at each hole, its tip going down the through hole
+      const rh=INS.hole/2,ym=core?2*core.cy-y:y;if(r-rh<.01)continue;const sk=insSink(INS);J.cnt.sink++;
+      if(q.job!=="sink")continue;if(sk.tip>TH+1e-9){J.cnt.sinkS++;continue;}
+      holes.push({kind:"hole",path:[[x,ym]],dep:sk.tip,at:[x,ym],src:[x,ym,r],sink:1});
       continue;}
     if(RH>r+.01){if(!pk)J.small++;holes.push({kind:"small",c:[x,y,r]});continue;}   // 2.26: a pocket too small for the cutter is not counted as a second hole
     if(core){const ym=2*core.cy-y;holes.push(r-RH<.25?{kind:"hole",path:[[x,ym]],dep,at:[x,ym],src:[x,ym,r]}:{kind:"hole",path:(n=>{const p=[];for(let k=1;k<=n;k++)p.push(...cutRing(x,ym,(r-RH)*k/n));return p;})(Math.ceil((r-RH)/(.9*RH))),dep,at:[x,ym],src:[x,ym,r]});continue;}   // 2.22: a core's holes are cut from the bottom face, the blank turned over about its centreline
     if(r-RH<.25){holes.push({kind:"hole",path:[[x,y]],dep,at:[x,y],src:e.c});continue;}
     const n=Math.ceil((r-RH)/(.9*RH)),path=[];for(let k=1;k<=n;k++)path.push(...cutRing(x,y,(r-RH)*k/n));
     holes.push({kind:"hole",path,dep,at:[x,y],src:e.c});}
+  for(const e of use.filter(e=>e.pts&&/POCKET/.test(e.layer))){                // 2.27: hex pockets. The cutter goes round inside the hexagon, out into each corner's relief and back, then inward in rings until it meets the through hole
+    const b=bbox(e.pts),x=b.x+b.w/2,y0=b.y+b.h/2,y=core?2*core.cy-y0:y0,TH=core?core.top:T,dep=Math.min(TH,INS.pd),Rc=INS.pocket/2,c30=Math.cos(Math.PI/6),rh=RH<=INS.hole/2+.01?INS.hole/2:0;J.cnt.hex++;
+    if(RH>INSREL/2+.01){J.cnt.hexS++;continue;}
+    const u=i=>[Math.cos(i*Math.PI/3),Math.sin(i*Math.PI/3)],path=[];let ak=Rc*c30-RH;
+    for(let i=0;i<=6;i++){const v=u(i%6),rv=ak/c30;path.push([x+rv*v[0],y+rv*v[1]]);if(i<6)path.push([x+(Rc-RH)*v[0],y+(Rc-RH)*v[1]],[x+rv*v[0],y+rv*v[1]]);}
+    while(ak>c30*rh+RH){ak-=1.6*RH;if(ak<=.1){path.push([x,y]);break;}const rv=ak/c30;for(let i=0;i<=6;i++){const v=u(i%6);path.push([x+rv*v[0],y+rv*v[1]]);}}
+    holes.push({kind:"hole",path,dep,at:[x,y],src:[x,y,Rc],hex:1});}
   CUTMISS=0;for(const pl of polys){const o=cutOff(pl.pts,pl.dep%2?-R:R+(pl.extra||0));if(!o){J.tight++;continue;}
     if(pl.layer==="CORE_TRIM"){const b=bbox(o),bl=blankOf(P);J.wide=b.h-2*R>bl.W+.01||b.w-2*R>bl.L+.01;}(pl.dep%2?ins:outs).push({kind:pl.dep%2?"in":"out",ring:o,dep:Tc,at:o[0],src:pl.pts});}
   J.miss=CUTMISS;if(chan.length===2){const A=chan.map(e=>cutClean(e.pts)).sort((a,b)=>Math.abs(cutArea(a))-Math.abs(cutArea(b))),inn=A[0],out=A[1],src=[inn,out];
@@ -693,14 +709,15 @@ function cutShow(){
         +(dn?`\nPass ${o.lay?o.lay[0]:Math.max(1,m.pass)} of ${o.lay?o.lay[1]:o.np}, ${f1(Math.max(0,-cz))} mm deep. ${cutClock(t)} in.`:"")+`\nPreview only. Not tested on a machine.`;}}
   else if(info)info.textContent=J.none||(J.small||J.tight?"":"Nothing to cut in this drawing.");
   gcShow();
-  if(wrn)wrn.textContent=[J.small?(J.core&&J.cnt&&J.cnt.pinS===J.small?`${J.small} pin hole${J.small>1?"s are":" is"} too small for this cutter: drill ${J.small>1?"them":"it"}.`:`${J.small} hole${J.small>1?"s are":" is"} smaller than the cutter: drill ${J.small>1?"them":"it"}.`):"",J.tight?`${J.tight} cut${J.tight>1?"s are":" is"} too narrow for the cutter.`:"",J.miss?"The cutter does not reach into every corner.":"",J.core&&J.job&&J.job.k==="top"&&J.core.left>.2&&J.moves.length?`This wide flat cutter leaves the core up to ${f1(J.core.left)} mm too thick on its tapers.`:"",!J.knife&&J.moves.length&&J.ops.some(o=>o.np&&Math.min(J.Z,o.dep)>(o.D||J.D)+1e-9)?`Depth per pass is more than the cutter is wide: a heavy cut. Check the cutter's flute length.`:"",J.wide?"The outline cut is bigger than the core blank.":"",J.knife&&J.knife.z<J.T-.001?`The blade depth is less than the ${f1(J.T)} mm sheet: it will not cut through.`:""].filter(Boolean).join("\n");
+  if(wrn)wrn.textContent=[J.small?(J.core&&J.cnt&&J.cnt.pinS===J.small?`${J.small} pin hole${J.small>1?"s are":" is"} too small for this cutter: drill ${J.small>1?"them":"it"}.`:`${J.small} hole${J.small>1?"s are":" is"} smaller than the cutter: drill ${J.small>1?"them":"it"}.`):"",J.tight?`${J.tight} cut${J.tight>1?"s are":" is"} too narrow for the cutter.`:"",J.job&&J.job.k==="holes"&&J.cnt&&J.cnt.hexS?`The hex pockets need a cutter of ${INSREL} mm or less: they are not cut.`:"",J.miss?"The cutter does not reach into every corner.":"",J.core&&J.job&&J.job.k==="top"&&J.core.left>.2&&J.moves.length?`This wide flat cutter leaves the core up to ${f1(J.core.left)} mm too thick on its tapers.`:"",!J.knife&&J.moves.length&&J.ops.some(o=>o.np&&Math.min(J.Z,o.dep)>(o.D||J.D)+1e-9)?`Depth per pass is more than the cutter is wide: a heavy cut. Check the cutter's flute length.`:"",J.wide?"The outline cut is bigger than the core blank.":"",J.knife&&J.knife.z<J.T-.001?`The blade depth is less than the ${f1(J.T)} mm sheet: it will not cut through.`:""].filter(Boolean).join("\n");
 }
 /* 2.20: the core's passes, one line each with its own time. A click moves the preview to the start of that pass. */
 let CUTSTK="",CUTSTG="";
 const cutJobTxt=J=>{const C=J.core,k=J.job.k;return k==="chan"?`Job ${J.job.no} of ${J.job.of}. Top face up. The channel stops 1 mm short of the bottom face.`:k==="face"?`Job ${J.job.no} of ${J.job.of}. Bottom face up. Faces ${f1(C.skim)} mm off${C.chan?", which opens the channel":""}.`
-  :k==="holes"?`Job ${J.job.no} of ${J.job.of}. Bottom face up. ${cutHoles(J)}`:`Job ${J.job.no} of ${J.job.of}. Top face up. Cut to the core profile, ${f1(C.tmin)} to ${f1(C.tmax)} mm thick, then the outline`+(C.chan?` ${f1(P.bit+(+MC.mcOA||0))} mm outside the board outline.`:".");};
-function cutHoles(J){const c=J.cnt,I=insOf(P);if(!c)return"";const pc=c.pin-c.pinS;   // what the holes pass cuts, in plain numbers
-  return(c.ins?`${c.ins} insert hole${c.ins>1?"s":""} with `+(I.shape==="Cone"?`${f2(I.pocket)} mm cone countersinks, ${f2(I.pd)} mm deep${J.cone?", in "+J.cone.n+" steps":""}`:`${f2(I.pocket)} × ${f2(I.pd)} mm pockets`):"No insert holes")+(pc?` and ${pc} pin hole${pc>1?"s":""}`:"")+", cut from the bottom.";}
+  :k==="holes"?`Job ${J.job.no} of ${J.job.of}. Bottom face up. ${cutHoles(J)}`:k==="sink"?`Job ${J.job.no} of ${J.job.of}. Bottom face up. ${J.ops.length} countersinks, ${f2(J.sink.W)} mm across at the face. Bit: ${J.sink.ang}° countersink bit with a pointed tip, at least ${f2(J.sink.W)} mm across. Its tip goes ${f2(J.sink.tip)} mm deep, down the insert hole.`:`Job ${J.job.no} of ${J.job.of}. Top face up. Cut to the core profile, ${f1(C.tmin)} to ${f1(C.tmax)} mm thick, then the outline`+(C.chan?` ${f1(P.bit+(+MC.mcOA||0))} mm outside the board outline.`:".");};
+function cutHoles(J){const c=J.cnt,I=insOf(P);if(!c)return"";const pc=c.pin-c.pinS;   // what the holes job cuts, in plain numbers
+  return(c.ins?`${c.ins} insert hole${c.ins>1?"s":""}`+(I.pk==="cone"?`, ${f2(I.hole)} mm`:I.pk==="hex"?` with ${f2(I.pocket)} mm hex pockets, ${f2(I.pd)} mm deep`:` with ${f2(I.pocket)} × ${f2(I.pd)} mm pockets`):"No insert holes")+(pc?` and ${pc} pin hole${pc>1?"s":""}`:"")+", cut from the bottom."+(I.pk==="cone"?" The countersinks are the next job.":"")
+    +` Bit: ${f2(J.D)} mm end mill`+(Math.abs(J.D-insBit(I))<1e-9?", set from the insert chosen in Core.":` (set by hand; the insert chosen in Core suggests ${insBit(I)} mm).`);}
 const cutCur=J=>{if(!J||!J.steps||!J.moves.length||!(CUTT>0&&CUTT<1))return-1;const t=CUTT*J.time;let c=-1;J.steps.forEach((st,i)=>{if(!st.off&&st.time>0&&t>=st.t0-1e-6)c=i;});return c;};   // the pass the preview is in; -1 before the start and after the end
 function cutSteps(J){const box=document.getElementById("cutSteps");if(!box)return;const S=J&&J.steps&&J.moves.length?J.steps:null;
   if(!S){if(CUTSTK!==""){CUTSTK="";box.innerHTML="";}return;}
@@ -780,7 +797,7 @@ function gcFiles(q){
         `FEED ${ff(F)}, PLUNGE ${ff(F/3)} ${IN?"IN":"MM"}/MIN. ONE PASS, BLADE DEPTH ${IN?(J.knife.z/25.4).toFixed(4)+" IN":f2(J.knife.z)+" MM"}. CUT ON A CUTTING MAT.`,
         `THE MOVES RUN THE BLADE OFFSET AHEAD OF THE LINE AND SWING ROUND EACH CORNER, SO THE TIP FOLLOWS THE LINE. THE CUT RUNS ${len(J.knife.over)} PAST ITS START TO CLOSE.`,
         `BEFORE YOU START, TURN THE BLADE BY HAND SO IT CUTS TOWARD X+${Math.abs(J.knife.dir[1])>.02?" (THE FIRST CUT RUNS "+Math.round(Math.abs(Math.atan2(J.knife.dir[1],J.knife.dir[0]))*180/Math.PI)+" DEGREES OFF THAT)":""}, TIP TRAILING TOWARD X-.`]
-       :[`TOOL = ${len(J.D)} FLAT END CUTTER. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`,
+       :[J.sink?`TOOL = ${J.sink.ang} DEGREE COUNTERSINK BIT WITH A POINTED TIP, AT LEAST ${len(J.sink.W)} ACROSS. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`:`TOOL = ${len(J.D)} FLAT END CUTTER. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`,
       `SPINDLE ${S} RPM, THEN A ${GCWARM} S PAUSE TO RUN UP.`,
       `FEED ${ff(F)}, PLUNGE ${ff(F/3)} ${IN?"IN":"MM"}/MIN. DEPTH PER PASS ${len(J.Z)}.`]),
       `UNITS = ${IN?"INCH, G20":"MM, G21"}. ABSOLUTE. STRAIGHT MOVES ONLY.`,
@@ -799,7 +816,10 @@ function gcFiles(q){
       if(g.f==="face")H.push(`${flip} SET Z0 ON THIS FACE. THIS FILE FACES ${len(C.skim)} OFF IT${C.chan?", WHICH OPENS THE URETHANE":""}.`);
       if(g.f==="holes"){const I=insOf(P);
         H.push(C.skim>.01?`BOTTOM FACE UP, SAME SET-UP AS THE FACE BOTTOM JOB. SET Z0 AGAIN, ON THE FACED SURFACE.`:`${flip} SET Z0 ON THIS FACE.`);
-        H.push(`INSERT HOLES ${len(I.hole)} THROUGH, `+(I.shape==="Cone"?`WITH A CONE COUNTERSINK ${len(I.pocket)} ACROSS AT THE FACE AND ${len(I.pd)} DEEP, CUT IN ${J.cone?J.cone.n:0} STEPS WITH THE FLAT CUTTER. THE STEPS STAY IN THE CONE: FINISH WITH A COUNTERSINK BIT IF YOU NEED IT SMOOTH`:`WITH A ROUND POCKET ${len(I.pocket)} ACROSS AND ${len(I.pd)} DEEP FOR THE INSERT BASE`)+`, ${I.label}. MEASURE YOUR INSERTS FIRST.`+(J.cnt&&J.cnt.pin-J.cnt.pinS>0?` THE CASSETTE PIN HOLES ARE IN THIS FILE TOO.`:``)+` HOLE POSITIONS ARE MIRRORED ABOUT THE CENTRELINE, FOR THE TURNED-OVER BLANK.`);}
+        H.push(`INSERT HOLES ${len(I.hole)} THROUGH`+(I.pk==="cone"?`. THE CONE COUNTERSINKS ARE THE NEXT JOB, WITH A COUNTERSINK BIT`:I.pk==="hex"?(J.cnt&&J.cnt.hexS?`. THE HEX POCKETS ARE NOT IN THIS FILE: THEY NEED A CUTTER OF ${len(INSREL)} OR LESS`:`, WITH A HEX POCKET ${len(I.pocket)} ACROSS CORNERS AND ${len(I.pd)} DEEP FOR THE INSERT BASE, POINTS ALONG THE BOARD, A ROUND RELIEF ${len(INSREL)} ACROSS AT EACH CORNER`):`, WITH A ROUND POCKET ${len(I.pocket)} ACROSS AND ${len(I.pd)} DEEP FOR THE INSERT BASE`)+`, ${I.label}. MEASURE YOUR INSERTS FIRST.`+(J.cnt&&J.cnt.pin-J.cnt.pinS>0?` THE CASSETTE PIN HOLES ARE IN THIS FILE TOO.`:``)+` HOLE POSITIONS ARE MIRRORED ABOUT THE CENTRELINE, FOR THE TURNED-OVER BLANK.`);}
+      if(g.f==="sink"){const I=insOf(P);
+        H.push(`BOTTOM FACE UP, SAME SET-UP AS THE INSERT HOLES JOB. SET Z0 ON THIS FACE WITH THE BIT'S TIP.`);
+        H.push(`CONE COUNTERSINKS ${len(I.pocket)} ACROSS AT THE FACE AND ${len(I.pd)} DEEP ON ${len(I.hole)} HOLES: THE BIT IS PLUNGED AT EACH INSERT HOLE UNTIL ITS TIP IS ${len(J.sink.tip)} DEEP. THE BIT'S ANGLE AND POINTED TIP ARE ASSUMED: WITH ANOTHER BIT THE WIDTH WILL DIFFER. TRY ONE HOLE IN SCRAP FIRST.`);}
       if(g.f==="top")H.push(`${C.chan?"TURN THE BLANK BACK, TOP FACE UP, IN THE SAME PLACE AS FOR THE CHANNEL":"TURN THE BLANK OVER, TOP FACE UP, NOSE AT THE SAME END"}, CORE CENTRELINE AT Y${yc}. SET Z0 ON THE TOP FACE. THE BLANK IS NOW ${len(C.top)} THICK. THE THICKNESS PROFILE IS CUT FIRST, THEN THE OUTLINE, LAST OF ALL${C.chan?`, ${len(P.bit+(+MC.mcOA||0))} OUTSIDE THE BOARD OUTLINE`:``}.`);}
     if(d.note&&!J.knife)H.push(d.note);
     const cm=s=>gcWrap(s,66).map(l=>d.semi?"; "+l:"("+l+")"),o=[];
@@ -822,7 +842,7 @@ function gcSave(){const r=gcNow();if(r.err)return;save(r.files[0][0],r.files[0][
 function gcAllFiles(){const F=[],R=[];let prev="",n=0;
   for(const q of MCLAST){const J=cutJob(q),r=gcFiles(q),nm=q.job?`core, job ${q.jno} of ${q.jof}, ${CJOBS[q.job].toLowerCase()}`:q.name;
     if(r.err){R.push(`--  ${nm}: NOT INCLUDED. ${r.err}`,"");continue;}
-    n++;const tool=J.knife?`drag knife, blade offset ${f2(J.knife.d)} mm`:`${f2(J.D)} mm flat end cutter`,name=String(n).padStart(2,"0")+"-"+r.files[0][0];
+    n++;const tool=J.knife?`drag knife, blade offset ${f2(J.knife.d)} mm`:J.sink?`${J.sink.ang} degree countersink bit, at least ${f2(J.sink.W)} mm across`:`${f2(J.D)} mm flat end cutter`,name=String(n).padStart(2,"0")+"-"+r.files[0][0];
     if(prev&&tool!==prev)R.push(`    ** CHANGE THE TOOL: fit the ${tool} **`,"");
     R.push(name,`    ${nm}. Tool: ${tool}. `+(J.knife?`Feed ${J.F} mm/min, blade depth ${f2(J.knife.z)} mm.`:`Feed ${J.F} mm/min, depth per pass ${f2(J.Z)} mm, spindle ${Math.round(J.S)} rpm.`)+` About ${cutClock(r.info[0].time)}.`,"");
     F.push([name,r.files[0][1]]);prev=tool;}
@@ -902,12 +922,12 @@ const INSH=[5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5];
 const insCore=(p,g)=>{const c=coreProfile(p,g);return g.holes.length?Math.min(...g.holes.map(q=>c.t(q[0]))):p.ctc;};
 const insAuto=(p,g)=>{const m=insCore(p,g)+.05;return INSH.filter(v=>v<=m).pop()||INSH[0];};
 const insHt=(p,g)=>p.insH>0?p.insH:p.insH===0?p.insHc:insAuto(p,g||geometry(p));
-const insEnts=g=>{const I=insOf(P);return g.holes.flatMap(q=>[{layer:"INSERT_POCKET_BASE_SIDE",c:[q[0],q[1],I.pocket/2]},{layer:"INSERT_HOLE",c:[q[0],q[1],I.hole/2]}]);};
+const insEnts=g=>{const I=insOf(P);if(I.pk==="hex")return g.holes.flatMap(q=>[{layer:"INSERT_POCKET_BASE_SIDE",pts:insHexPts(q[0],q[1],I.pocket/2)},{layer:"INSERT_HOLE",c:[q[0],q[1],I.hole/2]}]);return g.holes.flatMap(q=>[{layer:"INSERT_POCKET_BASE_SIDE",c:[q[0],q[1],I.pocket/2]},{layer:"INSERT_HOLE",c:[q[0],q[1],I.hole/2]}]);};
 const insSvg=(g,col)=>{const I=insOf(P),hex=I.shape==="Hex",rb=I.base/2;let s="";
-  for(const[x,y]of g.holes){s+=hex?`<path d="M${[0,1,2,3,4,5].map(i=>(x+rb*Math.cos(i*Math.PI/3)).toFixed(2)+" "+(y+rb*Math.sin(i*Math.PI/3)).toFixed(2)).join("L")}Z" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`:`<circle cx="${x}" cy="${y}" r="${rb}" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`;
+  for(const[x,y]of g.holes){s+=hex?`<path d="M${[0,1,2,3,4,5].map(i=>(x+rb*Math.cos(i*Math.PI/3)).toFixed(2)+" "+(y+rb*Math.sin(i*Math.PI/3)).toFixed(2)).join("L")+(I.pk==="hex"?"ZM"+insHexPts(x,y,I.pocket/2).map(p=>p[0].toFixed(2)+" "+p[1].toFixed(2)).join("L"):"")+([""]).join("L")}Z" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`:`<circle cx="${x}" cy="${y}" r="${rb}" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`;
     s+=`<circle cx="${x}" cy="${y}" r="${I.hole/2}" fill="none" stroke="${col}" stroke-width="1.4" vector-effect="non-scaling-stroke"/><circle cx="${x}" cy="${y}" r="1.6" fill="${col}"/>`;}
   return s;};
-const insSpec=p=>{const I=insOf(p);if(I.shape==="Cone")return insConeSpec(p,I);return `Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, estimates only, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), round pocket ${f2(I.pocket)} mm x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;};
+const insSpec=p=>{const I=insOf(p);if(I.shape==="Cone")return insConeSpec(p,I);if(I.pk==="hex")return `Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, estimates only, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), hex pocket ${f2(I.pocket)} mm across corners x ${f2(I.pd)} mm deep in the base side of the core, a round relief ${INSREL} mm across at each corner for a cutter of that size or less (INSERT_POCKET_BASE_SIDE)`;return `Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, estimates only, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), round pocket ${f2(I.pocket)} mm x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;};
 /* "Open a design file" and "Lock design" sit at the top of the Design panel. The lock greys the Design controls and the shape handles. P.lock is saved with the design (file, saved boards). */
 function lockKeys(){return lockKeys.k||(lockKeys.k=SECTIONS.design.flatMap(s=>s.items.map(it=>Array.isArray(it)?it[0]:it.sel?it.sel[0]:it.chk?it.chk[0]:null)).filter(Boolean));}
 function lockSame(a,b){return lockKeys().every(k=>a[k]===b[k]);}
@@ -1011,14 +1031,14 @@ function normBuild(){                                                   // older
   if(!coreOpts(P).includes(P.coreMat)){P.coreMat="Custom";P.lamW=20;const n=Math.ceil((Math.max(P.nw,P.tw)+4+2*P.bit+10)/20);P.lamN=n%2?n:n+1;}
   if(P.casS<20)P.casS=20;if(SHARED(P))P.casTop=2;
 }
-const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:[...Object.keys(INSERT),"Custom"],insShape:INSSHAPE};
+const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),moT:[12,15,18,25],psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:[...Object.keys(INSERT),"Custom"],insShape:INSSHAPE,insPocket:["Round","Hex"]};
 const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
   nfull:55,nblunt:60,tfull:55,tblunt:60,tailCut:"Round",tcw:120,tcd:60,tcr:15,tcro:15,tcri:15,tcao:90,tcai:90,tcPri:"o",tcWrap:1,tcEdge:40,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
   /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
-  /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,insPD:0,insShape:"Round",insHole:11.5,insBase:18,insCD:1,secX:-275,
+  /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,insPD:0,insShape:"Round",insHole:11.5,insBase:18,insCD:1,insPocket:"Round",secX:-275,
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
   /* export */ build:"Home build vacuum bag",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,exBagM:0,ex_cas:1,fmtT:"DXF",lock:0,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
@@ -1043,7 +1063,7 @@ const SECTIONS={
   {t:"Tail cut",items:[{sel:["tailCut","Tail shape",TCUTS]},["tcw","Cut width",10,340,1,"tcOn"],["tcd","Cut depth",10,400,1,"tcDeep"],["tcr","Corner radius",0,80,1,"tcOne"],["tcro","Outside radius",0,150,1,"tcNotch"],["tcri","Inside radius",0,150,1,"tcNotch"],["tcao","Outside angle",15,90,1,"tcNotch"],["tcai","Inside angle",15,90,1,"tcNotch"],{chk:["tcWrap","Steel edge wraps the cut","tcOn"]},["tcEdge","Edge runs past",0,400,5,"tcStop"]]},
   {t:"Camber",items:[["camber","Camber height",-5,10,1],["cset","Camber shift",-300,300,5],{chk:["camW","Camber follows waist"]},["crn","Nose early rise",0,200,5],["crt","Tail early rise",0,150,5],["tipr","Nose kick",250,5000,10],["tailr","Tail kick",250,5000,10]]}],
  core:[
-  {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",INSMENU,"full"]},["insPD","Base thickness",.5,3,.1,"insStd"],{sel:["insShape","Shape",INSSHAPE,"insCus"]},["insHole","Hole",5,14,.1,"insCus"],["insBase","Base width",8,30,.5,"insCus"],["insCD","Depth",.5,6,.1,"insCus"],{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
+  {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",INSMENU,"full"]},["insPD","Base thickness",.5,3,.1,"insStd"],{sel:["insShape","Shape",INSSHAPE,"insCus"]},["insHole","Hole",5,14,.1,"insCus"],["insBase","Base width",8,30,.5,"insCus"],["insCD","Depth",.5,6,.1,"insCus"],{sel:["insPocket","Pocket shape",["Round","Hex"],"insHexP"]},{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
   {t:"Core",items:[{sel:["sidewall","Sidewalls",[["Urethane","Urethane"],["ABS",OPEN?"ABS":"ABS (home build)"]],"homeb"]},{sel:["swCol","Urethane colour",Object.keys(URE),"ure"]},["swW","Sidewall width",0,30,1,"full"],
     {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],{chk:["hard","Hardwood stringers","full"]},
     {chk:["blank","Whole core"]},["bit","+ CNC bit Ø",0,60,1,"ureblank"],["coreShift","Core shift",-200,200,5,"blank"],
@@ -1066,7 +1086,7 @@ const SECTIONS={
  cam:[
   {t:"Machine",roomy:1,items:[{sel:["mcCtl","Controller",MCCTL]},{sel:["mcUnit","Units",[["mm","mm"],["in","inch"]]]},{sel:["mcZero","Zero",["Corner","Centre"]]},{sel:["mcBed","Bed",MCBEDS.map(b=>b[0])]},["mcBX","Bed length",300,4000,10,"mcCus"],["mcBY","Bed width",300,2500,10,"mcCus"]]},
   {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},{fit:1}]},
-  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["jD","Cutter",1,50,.05,"mcRout"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{txt:"Untick if you use your own template.",grp:"mcCoreD"},{cut:1}]},
+  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["jD","Cutter",1,50,.05,"mcCut"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{txt:"Untick if you use your own template.",grp:"mcCoreD"},{cut:1}]},
   {t:"G-code",roomy:1,items:[["jS","Spindle, rpm",3000,30000,500,"mcRout"],{gc:1}]}],
  export:[
   {t:"View",grp:"homeb",roomy:1,items:[{sel:["exView","Show",()=>P.exBagM?EXVIEWS:EXVIEWS.filter(v=>!/^(Mould|Steps)/.test(v[0])),"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"]],"hp"]}]},
@@ -1085,8 +1105,8 @@ const SECTIONS={
 };
 {const E=SECTIONS.export,m=E.splice(E.findIndex(s=>s.grp==="plsec"),1)[0];E.splice(E.findIndex(s=>s.grp==="oldcas")+1,0,m);}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
-const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
-  full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide]),inscustom:()=>!CUSTOMER&&P.insH===0,insStd:()=>!CUSTOMER&&P.insType!=="Custom",insCus:()=>!CUSTOMER&&P.insType==="Custom"};
+const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
+  full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide]),inscustom:()=>!CUSTOMER&&P.insH===0,insStd:()=>!CUSTOMER&&P.insType!=="Custom",insCus:()=>!CUSTOMER&&P.insType==="Custom",insHexP:()=>!CUSTOMER&&insOf(P).shape==="Hex"};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
 /* One end of the board past the flat running surface, measured along the material: an optional early rise of length E where the bend builds up evenly from flat, then a true circular arc of radius R for the tip length.
