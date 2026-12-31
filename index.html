@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.27</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.30</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -414,14 +414,17 @@ let FITREC=null,MCLAST=[];MC.mcShow="";
 if(!MC.jobs||typeof MC.jobs!=="object"||Array.isArray(MC.jobs)||MC.jobs===MCDEF.jobs)MC.jobs={};
 const JLIM={D:[1,50],F:[100,6000],Z:[.1,20],S:[3000,30000]},CJOBS={chan:"Sidewall channel",face:"Face bottom",holes:"Insert holes and pockets",sink:"Countersinks",top:"Core top"},CJFILE={chan:"Sidewall channel",face:"Core bottom face",holes:"Core bottom holes",sink:"Core bottom countersinks",top:"Core top"};
 const mcQ=()=>MCLAST.find(q=>q.name===MC.mcShow);
+for(const k of Object.keys(MC.jobs)){const m=/^core \d+ (.+)$/.exec(k),kind=m&&Object.keys(CJOBS).find(c=>CJOBS[c].toLowerCase()===m[1]);if(kind){if(!MC.jobs["core "+kind])MC.jobs["core "+kind]=MC.jobs[k];delete MC.jobs[k];}}   // settings saved by 2.26 and 2.27 under numbered names
 function jobSync(){for(const k of["jD","jF","jZ","jS"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}}   // the sliders show the settings of the job in hand
-function jobSet(q){if(!q)return{D:6,F:1500,Z:3,S:18000};const a=cutAlu(q)?"a":"w";let s=MC.jobs[q.name];if(!s||typeof s!=="object")s=MC.jobs[q.name]={};
+function jobSet(q){if(!q)return{D:6,F:1500,Z:3,S:18000};const a=cutAlu(q)?"a":"w";const jk=q.job?"core "+q.job:q.name;let s=MC.jobs[jk];if(!s||typeof s!=="object")s=MC.jobs[jk]={};   // 2.28: a core job keeps its settings under its kind, so they stay when the jobs are renumbered
   const d={D:+MC["mcD"+a],F:+MC["mcF"+a],Z:+MC["mcZ"+a],S:+MC["mcS"+a]};for(const k in JLIM)if(!(s[k]>=JLIM[k][0]&&s[k]<=JLIM[k][1]))s[k]=d[k];
   if(q.job==="holes"){const I=insOf(P),ik=I.pk+"/"+insBit(I);if(s.ik!==ik){s.ik=ik;s.D=insBit(I);}}   // 2.27: the insert job's cutter follows the insert chosen in Core, until it is changed by hand; a new insert choice sets it again
   return s;}   // a job seen for the first time starts from the last general settings
 for(const[k,f]of[["jD","D"],["jF","F"],["jZ","Z"],["jS","S"]])Object.defineProperty(MC,k,{get(){return jobSet(mcQ())[f];},set(v){const q=mcQ();if(q)jobSet(q)[f]=+v;},enumerable:true,configurable:true});
 const mcIsCore=q=>q.ents.some(e=>e.layer==="CORE_WOOD"&&e.pts)&&!q.ents.some(e=>/^CHANNEL_|^SIDEWALL_|^BASE_CUT$/.test(e.layer));
-function mcJobs(o){const c=o.find(mcIsCore);if(!c)return o;const ks=(P.sidewall!=="ABS"?["chan","face","holes","top"]:["face","holes","top"]).flatMap(k=>k==="holes"&&insOf(P).pk==="cone"?[k,"sink"]:[k]);   // the channel drawing is the core's first job, so it is not listed twice
+function mcJobs(o){const c=o.find(mcIsCore);if(!c)return o;const ks=(P.sidewall!=="ABS"?["chan","face","holes","top"]:["face","holes","top"]).flatMap(k=>k==="holes"&&insOf(P).pk==="cone"?[k,"sink"]:[k]);
+  const nm=(k,i)=>`core ${i+1} ${CJOBS[k].toLowerCase()}`,sel=/^core \d+ (.+)$/.exec(MC.mcShow||"");
+  if(sel&&!ks.some((k,i)=>nm(k,i)===MC.mcShow)){let i=ks.findIndex(k=>CJOBS[k].toLowerCase()===sel[1]);if(i<0)i=ks.indexOf("holes");MC.mcShow=nm(ks[i],i);}   // the job in hand keeps its place when the jobs are renumbered   // the channel drawing is the core's first job, so it is not listed twice
   return o.filter(q=>q===c||!q.ents.some(e=>/^CHANNEL_/.test(e.layer))).flatMap(q=>q!==c?[q]:ks.map((k,i)=>({...q,name:`core ${i+1} ${CJOBS[k].toLowerCase()}`,job:k,jno:i+1,jof:ks.length})));}                                  // while the fit check runs, dxfDoc notes each drawing here. mcShow = which drawing the CAM page shows; not kept
 function mcSize(ents,b){const s=ents.find(e=>e.layer==="SHEET_REF"&&e.pts);return s?bbox(s.pts):b;}   // a nested sheet counts as one sheet
 const mcMid=e=>{if(!mcCen())return e;const b=mcSize(e,bbox(e.flatMap(q=>q.pts||[])));return moveEnts(e,[b.x+b.w/2,b.y+b.h/2]);};   // mould sheets and skins: zero at their own middle
@@ -704,9 +707,8 @@ function cutShow(){
       if(cur>=0&&o.path.length>1&&m.op===i&&m.run){const L=m.s0+f*Math.hypot(m.x1-m.x0,m.y1-m.y0);let j=1;while(j<o.len.length&&o.len[j]<=L)j++;part=cutPath(o.path.slice(0,j))+`L${cx.toFixed(2)} ${cy.toFixed(2)}`;}});
     const pc=document.getElementById("ckc");if(pc){pc.setAttribute("d",part);pc.setAttribute("stroke-width",od);}
     if(info){const o=J.ops[m.op],dn=CUTT>0&&CUTT<1;
-      info.textContent=(J.knife?`Drag knife. The line shown is where the machine goes: ${f2(J.knife.d)} mm ahead of the blade tip, swinging round each corner, and ${f1(J.knife.over)} mm on past the start.\n`:"")+`${J.mat[0].toUpperCase()+J.mat.slice(1)} ${f1(J.T)} mm. About ${cutClock(J.time)}, ${J.moves.length.toLocaleString("en")} moves.`
-        +(J.job&&J.core?"\n"+cutJobTxt(J):"")
-        +(dn?`\nPass ${o.lay?o.lay[0]:Math.max(1,m.pass)} of ${o.lay?o.lay[1]:o.np}, ${f1(Math.max(0,-cz))} mm deep. ${cutClock(t)} in.`:"")+`\nPreview only. Not tested on a machine.`;}}
+      info.textContent=(J.job&&J.core?(/^(face|holes|sink)$/.test(J.job.k)?"Bottom face up. ":"Top face up. "):"")+`${J.mat[0].toUpperCase()+J.mat.slice(1)} ${f1(J.T)} mm. About ${cutClock(J.time)}, ${J.moves.length.toLocaleString("en")} moves.`   // 2.28 (Pav): two short lines, nothing else
+        +(J.job&&J.job.k==="chan"&&J.ops.length?`\nLeaves ${f2(J.T-Math.max(...J.ops.map(o=>o.dep)))} mm of wood.`:"");}}   // 2.29 (Pav): no "Preview only" line (it is a beta); the channel job says how much wood stays under the channel
   else if(info)info.textContent=J.none||(J.small||J.tight?"":"Nothing to cut in this drawing.");
   gcShow();
   if(wrn)wrn.textContent=[J.small?(J.core&&J.cnt&&J.cnt.pinS===J.small?`${J.small} pin hole${J.small>1?"s are":" is"} too small for this cutter: drill ${J.small>1?"them":"it"}.`:`${J.small} hole${J.small>1?"s are":" is"} smaller than the cutter: drill ${J.small>1?"them":"it"}.`):"",J.tight?`${J.tight} cut${J.tight>1?"s are":" is"} too narrow for the cutter.`:"",J.job&&J.job.k==="holes"&&J.cnt&&J.cnt.hexS?`The hex pockets need a cutter of ${INSREL} mm or less: they are not cut.`:"",J.miss?"The cutter does not reach into every corner.":"",J.core&&J.job&&J.job.k==="top"&&J.core.left>.2&&J.moves.length?`This wide flat cutter leaves the core up to ${f1(J.core.left)} mm too thick on its tapers.`:"",!J.knife&&J.moves.length&&J.ops.some(o=>o.np&&Math.min(J.Z,o.dep)>(o.D||J.D)+1e-9)?`Depth per pass is more than the cutter is wide: a heavy cut. Check the cutter's flute length.`:"",J.wide?"The outline cut is bigger than the core blank.":"",J.knife&&J.knife.z<J.T-.001?`The blade depth is less than the ${f1(J.T)} mm sheet: it will not cut through.`:""].filter(Boolean).join("\n");
@@ -1086,7 +1088,7 @@ const SECTIONS={
  cam:[
   {t:"Machine",roomy:1,items:[{sel:["mcCtl","Controller",MCCTL]},{sel:["mcUnit","Units",[["mm","mm"],["in","inch"]]]},{sel:["mcZero","Zero",["Corner","Centre"]]},{sel:["mcBed","Bed",MCBEDS.map(b=>b[0])]},["mcBX","Bed length",300,4000,10,"mcCus"],["mcBY","Bed width",300,2500,10,"mcCus"]]},
   {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},{fit:1}]},
-  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["jD","Cutter",1,50,.05,"mcCut"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{txt:"Untick if you use your own template.",grp:"mcCoreD"},{cut:1}]},
+  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["jD","Cutter",1,50,.05,"mcCut"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{cut:1}]},
   {t:"G-code",roomy:1,items:[["jS","Spindle, rpm",3000,30000,500,"mcRout"],{gc:1}]}],
  export:[
   {t:"View",grp:"homeb",roomy:1,items:[{sel:["exView","Show",()=>P.exBagM?EXVIEWS:EXVIEWS.filter(v=>!/^(Mould|Steps)/.test(v[0])),"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"]],"hp"]}]},
