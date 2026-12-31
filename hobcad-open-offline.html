@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.25</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.26</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -581,19 +581,31 @@ function insFix(p){if(!(p.insPD>=.5&&p.insPD<=3))p.insPD=INSPD[p.insType]||1;if(
 function insPick(v){if(INSPD[v])P.insPD=INSPD[v];}                         // choosing a listed type sets its base thickness; the slider can then change it
 const insConeSpec=(p,I)=>`Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), cone countersink ${f2(I.pocket)} mm across at the face x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE)`;
 const insKey=()=>[P.insType,P.insPD,P.insShape,P.insHole,P.insBase,P.insCD].join("/");
-const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:MCBEDS[4][0],mcBX:2440,mcBY:1220,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
+const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:MCBEDS[4][0],mcBX:2440,mcBY:1220,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1,jobs:{},jD:6,jF:1500,jZ:3,jS:18000};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
 const MC={...MCDEF};
 try{const s=JSON.parse(localStorage.getItem("hobcad.machine")||"null");if(s&&typeof s==="object")for(const k in MCDEF)if(typeof s[k]===typeof MCDEF[k])MC[k]=s[k];}catch(e){}
 if(!MCCTL.includes(MC.mcCtl))MC.mcCtl=MCDEF.mcCtl;if(MC.mcUnit!=="in")MC.mcUnit="mm";if(MC.mcZero!=="Centre")MC.mcZero="Corner";if(!MCBEDS.some(b=>b[0]===MC.mcBed))MC.mcBed=MCDEF.mcBed;
 for(const k of["mcBX","mcBY"])if(!(MC[k]>=100&&MC[k]<=6000))MC[k]=MCDEF[k];
-for(const[k,a,b]of[["mcDw",1,13],["mcDa",1,13],["mcFw",100,6000],["mcFa",100,6000],["mcZw",.1,12],["mcZa",.1,12],["mcOA",0,30],["mcSw",3000,30000],["mcSa",3000,30000],["mcKO",.1,10],["mcKF",100,6000],["mcKZ",.1,3],["mcPD",.5,3]])if(!(MC[k]>=a&&MC[k]<=b))MC[k]=MCDEF[k];
+for(const[k,a,b]of[["mcDw",1,50],["mcDa",1,13],["mcFw",100,6000],["mcFa",100,6000],["mcZw",.1,20],["mcZa",.1,12],["mcOA",0,30],["mcSw",3000,30000],["mcSa",3000,30000],["mcKO",.1,10],["mcKF",100,6000],["mcKZ",.1,3],["mcPD",.5,3]])if(!(MC[k]>=a&&MC[k]<=b))MC[k]=MCDEF[k];
 MC.mcLoc=MC.mcLoc?1:0;if(MC.mcTool!=="Router cutter")MC.mcTool="Drag knife";
 const PP=()=>WS==="cam"?MC:P,PD=()=>WS==="cam"?MCDEF:DEF;                 // the palette builder reads and writes through these, so the CAM page's controls work on MC and every other page on the board
 function mcKeep(){const b=MCBEDS.find(q=>q[0]===MC.mcBed);if(b&&b[1]){MC.mcBX=b[1];MC.mcBY=b[2];}   // Custom starts from the last bed picked
   try{const o={};for(const k in MCDEF)o[k]=MC[k];localStorage.setItem("hobcad.machine",JSON.stringify(o));}catch(e){}}
 const mcIn=()=>MC.mcUnit==="in",mcCen=()=>MC.mcZero==="Centre",mcPlain=()=>!mcIn()&&!mcCen()&&MC.mcCtl===MCCTL[0];
 const mcBedSize=()=>{const b=MCBEDS.find(q=>q[0]===MC.mcBed),a=b&&b[1]?[b[1],b[2]]:[MC.mcBX,MC.mcBY];return[Math.max(...a),Math.min(...a)];};   // long side first
-let FITREC=null,MCLAST=[];MC.mcShow="";                                  // while the fit check runs, dxfDoc notes each drawing here. mcShow = which drawing the CAM page shows; not kept
+let FITREC=null,MCLAST=[];MC.mcShow="";
+/* 2.26 (Pav, 2026-12-31): every machining step is a job of its own in the Drawing menu, with its own cutter, feed, depth per pass and spindle speed, kept per job (MC.jobs, by the job's name).
+   The core is four jobs (ABS: three): sidewall channel, face bottom, insert holes, core top. The palette's sliders reach the job in hand through MC.jD, jF, jZ, jS. */
+if(!MC.jobs||typeof MC.jobs!=="object"||Array.isArray(MC.jobs)||MC.jobs===MCDEF.jobs)MC.jobs={};
+const JLIM={D:[1,50],F:[100,6000],Z:[.1,20],S:[3000,30000]},CJOBS={chan:"Sidewall channel",face:"Face bottom",holes:"Insert holes and pockets",top:"Core top"},CJFILE={chan:"Sidewall channel",face:"Core bottom face",holes:"Core bottom holes",top:"Core top"};
+const mcQ=()=>MCLAST.find(q=>q.name===MC.mcShow);
+function jobSync(){for(const k of["jD","jF","jZ","jS"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}}   // the sliders show the settings of the job in hand
+function jobSet(q){if(!q)return{D:6,F:1500,Z:3,S:18000};const a=cutAlu(q)?"a":"w";let s=MC.jobs[q.name];if(!s||typeof s!=="object")s=MC.jobs[q.name]={};
+  const d={D:+MC["mcD"+a],F:+MC["mcF"+a],Z:+MC["mcZ"+a],S:+MC["mcS"+a]};for(const k in JLIM)if(!(s[k]>=JLIM[k][0]&&s[k]<=JLIM[k][1]))s[k]=d[k];return s;}   // a job seen for the first time starts from the last general settings
+for(const[k,f]of[["jD","D"],["jF","F"],["jZ","Z"],["jS","S"]])Object.defineProperty(MC,k,{get(){return jobSet(mcQ())[f];},set(v){const q=mcQ();if(q)jobSet(q)[f]=+v;},enumerable:true,configurable:true});
+const mcIsCore=q=>q.ents.some(e=>e.layer==="CORE_WOOD"&&e.pts)&&!q.ents.some(e=>/^CHANNEL_|^SIDEWALL_|^BASE_CUT$/.test(e.layer));
+function mcJobs(o){const c=o.find(mcIsCore);if(!c)return o;const ks=P.sidewall!=="ABS"?["chan","face","holes","top"]:["face","holes","top"];   // the channel drawing is the core's first job, so it is not listed twice
+  return o.filter(q=>q===c||!q.ents.some(e=>/^CHANNEL_/.test(e.layer))).flatMap(q=>q!==c?[q]:ks.map((k,i)=>({...q,name:`core ${i+1} ${CJOBS[k].toLowerCase()}`,job:k,jno:i+1,jof:ks.length})));}                                  // while the fit check runs, dxfDoc notes each drawing here. mcShow = which drawing the CAM page shows; not kept
 function mcSize(ents,b){const s=ents.find(e=>e.layer==="SHEET_REF"&&e.pts);return s?bbox(s.pts):b;}   // a nested sheet counts as one sheet
 const mcMid=e=>{if(!mcCen())return e;const b=mcSize(e,bbox(e.flatMap(q=>q.pts||[])));return moveEnts(e,[b.x+b.w/2,b.y+b.h/2]);};   // mould sheets and skins: zero at their own middle
 function mcParts(){                                                      // every DXF the cut package would hold now: name, size in mm, and its lines as they sit from zero
@@ -601,7 +613,7 @@ function mcParts(){                                                      // ever
   const st=fileStem(),[X,Y]=mcBedSize(),o=[];
   for(const[n,t]of F){const r=typeof t==="string"&&rec.get(t);if(!r||r.ents.some(e=>e.layer==="OUTLINE"))continue;const{w,h}=r.b;   // 2.21: the finished outline is a reference drawing, never cut, so the CAM page leaves it out
     o.push({name:(n.startsWith(st+"-")?n.slice(st.length+1):n).replace(/\.dxf$/,"").replace(/-/g," "),w,h,ents:r.ents,ok:w<=X+.01&&h<=Y+.01||w<=Y+.01&&h<=X+.01});}
-  return o;
+  return mcJobs(o);
 }
 const mcNames=()=>{const a=mcParts().map(q=>q.name);if(!a.includes(MC.mcShow))MC.mcShow=a[0]||"";return a.length?a:[""];};
 function mcFrame(){                                                      // the CAM page frames the bed, and the drawing where it runs past it
@@ -622,9 +634,9 @@ function mcDrawView(C){
   s+=cutSvg(q,k);mcFit();cutUI();return s;
 }
 const mcLen=v=>mcIn()?(v/25.4).toFixed(1):String(Math.ceil(v-.01));
-function mcFit(){const box=document.getElementById("fitBox");if(!box)return;const all=MCLAST,bad=all.filter(q=>!q.ok);
+function mcFit(){const box=document.getElementById("fitBox");if(!box)return;const all=MCLAST.filter(q=>!q.job||q.jno===1),bad=all.filter(q=>!q.ok);
   box.style.whiteSpace="pre-line";box.style.color=bad.length?"var(--warn)":"";
-  box.textContent=!all.length?"No drawings ticked in Export.":!bad.length?`✓ All ${all.length} drawings fit the bed.`:`✗ ${bad.length} of ${all.length} drawings do not fit the bed:\n`+bad.map(q=>`${q.name} ${mcLen(q.w)} × ${mcLen(q.h)}${mcIn()?" in":""}`).join("\n");}
+  box.textContent=!all.length?"No drawings ticked in Export.":!bad.length?`✓ All ${all.length} drawings fit the bed.`:`✗ ${bad.length} of ${all.length} drawings do not fit the bed:\n`+bad.map(q=>`${q.job?"core":q.name} ${mcLen(q.w)} × ${mcLen(q.h)}${mcIn()?" in":""}`).join("\n");}
 const mcStats=()=>{const[X,Y]=mcBedSize();return`<span>Machine <b>${esc(MC.mcCtl)}</b></span><span>Bed <b>${mcLen(X)} × ${mcLen(Y)}${mcIn()?" in":" mm"}</b></span><span>Zero <b>${MC.mcZero}</b></span>${cutStat()}`;};
 function mcTab(){const t=document.querySelector('.tab[data-ws="cam"]');if(t&&typeof brandOffSec==="function")t.style.display=SECTIONS.cam.every(sec=>brandOffSec("cam",sec))?"none":"";}   // a branded copy can leave the CAM page out
 /* wording for the spec sheet and the cassette notes; with the machine left as it starts, the old wording stands */
@@ -650,7 +662,7 @@ let CUTMAT="w",CUTBASE=0;                                                       
 const cutBase=q=>!!q&&q.ents.some(e=>e.layer==="BASE_CUT");
 const cutKn=q=>cutBase(q)&&MC.mcTool!=="Router cutter";
 const cutMat=q=>cutKn(q)?"k":cutAlu(q)?"a":"w";
-const cutSet=q=>{const a=cutMat(q);return a==="k"?{D:.5,F:+MC.mcKF,Z:+MC.mcKZ,a}:{D:+MC["mcD"+a],F:+MC["mcF"+a],Z:+MC["mcZ"+a],a};};
+const cutSet=q=>{const a=cutMat(q);if(a==="k")return{D:.5,F:+MC.mcKF,Z:+MC.mcKZ,S:0,a};const j=jobSet(q);return{D:+j.D,F:+j.F,Z:+j.Z,S:+j.S,a};};
 function cutKnife(pts,d){
   const Q=cutClean(pts),n=Q.length;if(n<3)return null;const tan=i=>{const a=Q[i%n],b=Q[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l,l];};
   let s=0,best=-2;for(let i=0;i<n;i++){const t=tan(i),p=tan(i+n-1),v=Math.min(t[0],p[0])+(t[2]>2?.001:0);if(v>best){best=v;s=i;}}   // start where the line runs straightest toward X+, so the blade can be set by hand
@@ -733,9 +745,9 @@ function cutJob(q){
   if(!q)return null;const S=cutSet(q),R=S.D/2,[mat,T]=cutSheet(q);
   const key=[q.name,S.D,S.F,S.Z,T,P.sidewall+MC.mcOA+"/"+MC.mcLoc+"/"+insKey()+"/"+(S.a==="k"?"k"+MC.mcKO+"/"+MC.mcKZ:""),q.ents.some(e=>e.layer==="CORE_WOOD")?[P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.cfe,P.cfx,P.crx,P.cre,P.setback,P.bit,P.swW].join(","):"",q.ents.length,q.ents.reduce((a,e)=>a+(e.pts?e.pts.length*7.3+e.pts[0][0]+e.pts[0][1]*1.7+e.pts[e.pts.length>>1][0]*.31:e.c?e.c[0]*.9+e.c[1]+e.c[2]:0),0).toFixed(3)].join("|");
   if(CUTC.key===key)return CUTC.job;
-  const gk=key.replace(/^([^|]*\|[^|]*)\|[^|]*\|[^|]*\|/,"$1|"),G=CUTC.gk===gk?CUTC.G:cutGeom(q,R,T),J={mat,T,D:S.D,F:S.F,Z:S.Z,alu:S.a==="a",knife:G.knife||null,cnt:G.cnt||null,cone:G.cone||null,wide:!!G.wide,ops:G.seq,core:G.core||null,refs:G.refs||[],steps:null,small:G.small,tight:G.tight,miss:G.miss,smalls:G.smalls,none:G.none,moves:[],time:0,cutLen:0};CUTC={key,job:J,gk,G};
+  const gk=key.replace(/^([^|]*\|[^|]*)\|[^|]*\|[^|]*\|/,"$1|"),G=CUTC.gk===gk?CUTC.G:cutGeom(q,R,T),J={mat,T,D:S.D,F:S.F,Z:S.Z,S:S.S,alu:S.a==="a",knife:G.knife||null,cnt:G.cnt||null,cone:G.cone||null,wide:!!G.wide,ops:G.seq,core:G.core||null,refs:G.refs||[],steps:null,small:G.small,tight:G.tight,miss:G.miss,smalls:G.smalls,none:G.none,moves:[],time:0,cutLen:0};CUTC={key,job:J,gk,G};
   if(J.none)return J;let seq=G.seq;
-  if(G.core){const C=G.core,ur=!!C.chan,u=ur?1:0,face=()=>{const path=[];C.ys.forEach((y,i)=>path.push(i%2?[C.x1,y]:[C.x0,y],i%2?[C.x0,y]:[C.x1,y]));return path;},mid=[];
+  if(G.core){const C=G.core,ur=!!C.chan,u=ur?1:0,face=()=>{const path=[];C.fys.forEach((y,i)=>path.push(i%2?[C.x1,y]:[C.x0,y],i%2?[C.x0,y]:[C.x1,y]));return path;},mid=[];
     /* 2.22 (Pav): the core's passes. Urethane: 1 sidewall channel, 2 pour (off the machine), 3 skim the top (the cutter runs at the blank's top face and takes off only the urethane standing proud, so the blank
        lies flat when it is turned over), 4 core bottom (turned over: faced flat to open the channel, then the insert holes with their pockets and the locating holes), 5 core top (turned back: the thickness
        profile, then the outline cut, last of all). ABS: core bottom, core top. o.sub = 1 marks the holes of the bottom pass: the G-code puts them in a file of their own, so the cutter can be changed. */
@@ -746,7 +758,10 @@ function cutJob(q){
     for(const o of cutProf(C,S.Z)){o.step=ST.length;mid.push(o);}
     for(const o of G.seq)if(o.kind!=="hole"){o.step=ST.length;mid.push(o);}
     ST.push({n:"Core top",lab:String(fc||hl.length?b+1:b)});
-    seq=J.ops=[...G.pre,...mid];J.steps=ST;}
+    seq=J.ops=[...G.pre,...mid];J.steps=ST;
+    if(q.job){const i=ST.findIndex(st=>st.n===CJOBS[q.job]);seq=J.ops=seq.filter(o=>o.step===i);J.job={k:q.job,n:CJOBS[q.job],fn:CJFILE[q.job],no:q.jno,of:q.jof};J.steps=null;   // 2.26: one job = one of the core's steps, worked out with that job's own cutter, feed and depth
+      if(q.job!=="holes"){J.small=0;J.smalls=[];}if(q.job!=="chan")J.tight=0;if(q.job!=="top"){J.miss=0;J.wide=false;}
+      if(!seq.length&&!J.small&&!J.tight)J.none=q.job==="face"?"Nothing to face: the blank is already as thin as the core.":"Nothing to cut in this job.";}}
   /* the moves: rapid over, plunge, cut, and up again. Times: cutting at the feed, plunging at a third of it, rapids at CUTRAPID. */
   let x=0,y=0,z=CUTSAFE,t=0;const mv=(nx,ny,nz,kind,op,pass)=>{const l=Math.hypot(nx-x,ny-y,nz-z);if(l<1e-9)return;const v=kind==="r"?CUTRAPID:kind==="p"?S.F/3:S.F,t1=t+l/v*60;J.moves.push({x0:x,y0:y,z0:z,x1:nx,y1:ny,z1:nz,k:kind,op,pass,t0:t,t1,s0:0});if(kind==="c")J.cutLen+=l;x=nx;y=ny;z=nz;t=t1;};
   seq.forEach((o,oi)=>{const np=Math.max(1,Math.ceil(o.dep/S.Z-1e-9));o.np=np;o.len=[0];for(let i=1;i<o.path.length;i++)o.len.push(o.len[i-1]+Math.hypot(o.path[i][0]-o.path[i-1][0],o.path[i][1]-o.path[i-1][1]));
@@ -769,10 +784,10 @@ function cutJob(q){
 function cutCore(cw,R,T){
   const g=geometry(P),pt=parts(P,g),cp=coreProfile(P,g),b0=bbox(pt.wood),b1=bbox(cw.pts),dx=b1.x-b0.x,cy=b1.y+b1.h/2,ur=P.sidewall!=="ABS",sh=S=>S.map(q=>[q[0]+dx,q[1]+cy]);
   let tmax=0,tmin=1e9;for(let x=pt.tipN;x<=pt.tipT;x+=5){const v=cp.t(x);tmax=Math.max(tmax,v);tmin=Math.min(tmin,v);}
-  const skim=Math.max(0,Math.min(1,T-tmax)),top=T-skim,a=bbox(ur?pt.chanOut:pt.wood),n=Math.max(1,Math.ceil(a.h/(1.6*R))),ys=[],xs=[],ds=[];
-  for(let i=0;i<=n;i++)ys.push(a.y+cy+a.h*i/n);
-  for(let x=a.x;;x+=5){const xx=Math.min(x,a.x+a.w);xs.push(xx+dx);ds.push(Math.max(0,top-Math.max(cp.t(xx-R),cp.t(xx),cp.t(xx+R))));if(xx>=a.x+a.w)break;}
-  return{cy:a.y+cy+a.h/2,chan:ur?[{pts:sh(pt.woodFull)},{pts:sh(pt.chanOut)}]:null,skim,top,tmax,tmin,xs,ds,ys,x0:a.x+dx,x1:a.x+a.w+dx};
+  const skim=Math.max(0,Math.min(1,T-tmax)),top=T-skim,a=bbox(ur?pt.chanOut:pt.wood),n=Math.max(1,Math.ceil(a.h/(1.6*R))),ys=[],xs=[],ds=[],fys=[],nf=Math.max(1,Math.ceil(a.h/(1.6*R)));let left=0;   // 2.26: the facing pass has its own cutter
+  for(let i=0;i<=n;i++)ys.push(a.y+cy+a.h*i/n);for(let i=0;i<=nf;i++)fys.push(a.y+cy+a.h*i/nf);
+  for(let x=a.x;;x+=5){const xx=Math.min(x,a.x+a.w);xs.push(xx+dx);let tm=cp.t(xx);const m=Math.max(1,Math.ceil(R/2.5));for(let j=-m;j<=m;j++)tm=Math.max(tm,cp.t(xx+R*j/m));ds.push(Math.max(0,top-tm));left=Math.max(left,tm-cp.t(xx));if(xx>=a.x+a.w)break;}   // 2.26: the whole width of the cutter is looked at, every 2.5 mm, so a wide cutter cannot dip below the profile
+  return{cy:a.y+cy+a.h/2,chan:ur?[{pts:sh(pt.woodFull)},{pts:sh(pt.chanOut)}]:null,skim,top,tmax,tmin,left,xs,ds,ys,fys,x0:a.x+dx,x1:a.x+a.w+dx};
 }
 /* the top profile in layers of the set depth: each layer covers only the stretches where wood is still left above the profile, so the deeper layers work on the nose and tail alone */
 function cutProf(C,Z){
@@ -801,18 +816,19 @@ function cutGeom(q,R,T){
   for(const pl of polys)pl.dep=polys.filter(o=>o!==pl&&cutIn(o.pts,pl.pts[0][0],pl.pts[0][1])).length;
   const holes=[],ins=[],outs=[];
   J.cnt={ins:0,pin:0,pinS:0,insS:0};const INS=insOf(P);
-  for(const e of use.filter(e=>e.c)){const pinL=/^(POST_HOLES|PIN_HOLES)/.test(e.layer);if(pinL)J.cnt.pin++;else if(e.layer==="INSERT_HOLE")J.cnt.ins++;if(R>e.c[2]+.01){if(pinL)J.cnt.pinS++;else J.cnt.insS++;}
+  const RH=R;                                      // 2.26: a core's holes pass has its own cutter
+  for(const e of use.filter(e=>e.c)){const pinL=/^(POST_HOLES|PIN_HOLES)/.test(e.layer);if(pinL)J.cnt.pin++;else if(e.layer==="INSERT_HOLE")J.cnt.ins++;if(RH>e.c[2]+.01&&!/POCKET/.test(e.layer)){if(pinL)J.cnt.pinS++;else J.cnt.insS++;}
     const[x,y,r]=e.c,TH=core?core.top:T,pk=/POCKET/.test(e.layer),dep=pk?Math.min(TH,INS.pd):TH;   // 2.25: the pocket depth is the insert's base thickness, set on the Core page
     if(pk&&INS.shape==="Cone"){                                               // a cone countersink: the flat cutter steps down a layer at a time, each ring inside the cone at its depth
-      const rh=INS.hole/2,ym=core?2*core.cy-y:y;if(R>rh+.01||r-rh<.01)continue;   // no room for the cutter in the hole (it is counted with the hole), or no cone at all
+      const rh=INS.hole/2,ym=core?2*core.cy-y:y;if(RH>rh+.01||r-rh<.01)continue;   // no room for the cutter in the hole (it is counted with the hole), or no cone at all
       const n=Math.max(1,Math.ceil(dep/INSSTEP-1e-6));J.cone={n,step:dep/n,top:2*r,hole:INS.hole,dep};
-      for(let k=1;k<=n;k++){const z=dep*k/n,rz=r-(r-rh)*z/dep,path=[];for(let c=rz-R;c>.05;c-=1.8*R){path.push(...cutRing(x,ym,c));if(c-R<=rh)break;}
+      for(let k=1;k<=n;k++){const z=dep*k/n,rz=r-(r-rh)*z/dep,path=[];for(let c=rz-RH;c>.05;c-=1.8*RH){path.push(...cutRing(x,ym,c));if(c-RH<=rh)break;}
         if(path.length)holes.push({kind:"hole",path,dep:z,at:[x,ym],src:[x,ym,rz],cone:k});}
       continue;}
-    if(R>r+.01){J.small++;holes.push({kind:"small",c:[x,y,r]});continue;}
-    if(core){const ym=2*core.cy-y;holes.push(r-R<.25?{kind:"hole",path:[[x,ym]],dep,at:[x,ym],src:[x,ym,r]}:{kind:"hole",path:(n=>{const p=[];for(let k=1;k<=n;k++)p.push(...cutRing(x,ym,(r-R)*k/n));return p;})(Math.ceil((r-R)/(.9*R))),dep,at:[x,ym],src:[x,ym,r]});continue;}   // 2.22: a core's holes are cut from the bottom face, the blank turned over about its centreline
-    if(r-R<.25){holes.push({kind:"hole",path:[[x,y]],dep,at:[x,y],src:e.c});continue;}
-    const n=Math.ceil((r-R)/(.9*R)),path=[];for(let k=1;k<=n;k++)path.push(...cutRing(x,y,(r-R)*k/n));
+    if(RH>r+.01){if(!pk)J.small++;holes.push({kind:"small",c:[x,y,r]});continue;}   // 2.26: a pocket too small for the cutter is not counted as a second hole
+    if(core){const ym=2*core.cy-y;holes.push(r-RH<.25?{kind:"hole",path:[[x,ym]],dep,at:[x,ym],src:[x,ym,r]}:{kind:"hole",path:(n=>{const p=[];for(let k=1;k<=n;k++)p.push(...cutRing(x,ym,(r-RH)*k/n));return p;})(Math.ceil((r-RH)/(.9*RH))),dep,at:[x,ym],src:[x,ym,r]});continue;}   // 2.22: a core's holes are cut from the bottom face, the blank turned over about its centreline
+    if(r-RH<.25){holes.push({kind:"hole",path:[[x,y]],dep,at:[x,y],src:e.c});continue;}
+    const n=Math.ceil((r-RH)/(.9*RH)),path=[];for(let k=1;k<=n;k++)path.push(...cutRing(x,y,(r-RH)*k/n));
     holes.push({kind:"hole",path,dep,at:[x,y],src:e.c});}
   CUTMISS=0;for(const pl of polys){const o=cutOff(pl.pts,pl.dep%2?-R:R+(pl.extra||0));if(!o){J.tight++;continue;}
     if(pl.layer==="CORE_TRIM"){const b=bbox(o),bl=blankOf(P);J.wide=b.h-2*R>bl.W+.01||b.w-2*R>bl.L+.01;}(pl.dep%2?ins:outs).push({kind:pl.dep%2?"in":"out",ring:o,dep:Tc,at:o[0],src:pl.pts});}
@@ -831,22 +847,22 @@ function cutGeom(q,R,T){
   let p=[0,0];const seq=[];for(const L of[holes.filter(h=>h.kind==="hole"),rest,outs]){const o=near(L,p);seq.push(...o);if(o.length)p=o[o.length-1].path[0];}
   J.smalls=holes.filter(h=>h.kind==="small").map(h=>h.c);J.seq=seq;return J;
 }
-const cutTrimOn=()=>CUTMAT!=="a"&&MC.mcShow==="core"&&P.sidewall!=="ABS";   // the Outline allowance slider shows for the poured core only
-const cutCoreOn=()=>CUTMAT!=="a"&&MC.mcShow==="core";
+const cutTrimOn=()=>{const q=mcQ();return!!q&&q.job==="top"&&P.sidewall!=="ABS";};   // the Outline allowance slider shows for the poured core only
+const cutCoreOn=()=>{const q=mcQ();return!!q&&q.job==="holes";};
 const cutOn=()=>{const sec=SECTIONS.cam.find(x=>x.t==="Cut preview");return!!sec&&!(typeof brandOffSec==="function"&&brandOffSec("cam",sec));};   // a branded copy can leave the cut preview out
 const cutPath=p=>p.map((q,i)=>(i?"L":"M")+q[0].toFixed(2)+" "+q[1].toFixed(2)).join("");
 const cutClock=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} h ${String(m).padStart(2,"0")} min`:s<90?`${s} s`:`${Math.round(s/60)} min`;};
 function cutSvg(q,k){                                                    // drawn over the drawing: the path, the cut so far, the cutter
   if(!cutOn())return"";const J=cutJob(q);if(!J||J.none)return"";let s=`<g id="cutG">`;
   for(const r of J.refs||[])s+=`<path d="${cutPath(r)}Z" fill="none" stroke="var(--muted)" stroke-width="1" ${NS}/>`;
-  J.ops.forEach((o,i)=>{if(o.path.length>1)s+=`<path id="ck${i}" d="${cutPath(o.path)}" fill="none" stroke="var(--accent)" stroke-width="${J.D}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0"/>`;
-    else s+=`<circle id="ck${i}" cx="${o.path[0][0]}" cy="${o.path[0][1]}" r="${J.D/2}" fill="var(--accent)" fill-opacity="0"/>`;});
+  J.ops.forEach((o,i)=>{if(o.path.length>1)s+=`<path id="ck${i}" d="${cutPath(o.path)}" fill="none" stroke="var(--accent)" stroke-width="${o.D||J.D}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0"/>`;
+    else s+=`<circle id="ck${i}" cx="${o.path[0][0]}" cy="${o.path[0][1]}" r="${(o.D||J.D)/2}" fill="var(--accent)" fill-opacity="0"/>`;});
   s+=`<path id="ckc" d="" fill="none" stroke="var(--accent)" stroke-width="${J.D}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".6"/>`;
   const NST=J.steps?J.steps.length:1,stOf=o=>J.steps?o.step:0;                    // 2.22: the thin lines and the dashed rapids of each pass sit in a group of their own (cst0, cst1 ...)
   for(let i=0;i<NST;i++){const rp=J.moves.filter(m=>stOf(J.ops[m.op])===i&&m.k==="r"&&Math.hypot(m.x1-m.x0,m.y1-m.y0)>.01).map(m=>`M${m.x0.toFixed(1)} ${m.y0.toFixed(1)}L${m.x1.toFixed(1)} ${m.y1.toFixed(1)}`).join(""),ln=J.ops.filter(o=>stOf(o)===i&&o.path.length>1).map(o=>cutPath(o.path)).join("");
     if(rp||ln)s+=`<g id="cst${i}"><path d="${rp}" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 5" stroke-opacity=".7" ${NS}/><path d="${ln}" fill="none" stroke="var(--accent)" stroke-width="1" stroke-opacity=".45" ${NS}/></g>`;}
   for(const c of J.smalls)s+=`<circle cx="${c[0]}" cy="${c[1]}" r="${Math.max(c[2],4*k)}" fill="none" stroke="var(--warn)" stroke-width="2" ${NS}/>`;
-  s+=`<circle id="ccut" cx="0" cy="0" r="${Math.max(J.D/2,4*k)}" fill="var(--accent)" fill-opacity=".45" stroke="var(--fg)" stroke-width="1.5" ${NS}/></g>`;
+  s+=`<circle id="ccut" data-k="${4*k}" cx="0" cy="0" r="${Math.max(J.D/2,4*k)}" fill="var(--accent)" fill-opacity=".45" stroke="var(--fg)" stroke-width="1.5" ${NS}/></g>`;
   CUTSEEN=[];CUTSTG="";return s;
 }
 /* Show the job as it stands at CUTT (0 to 1 of its time). Only what has changed since the last frame is touched. */
@@ -856,34 +872,36 @@ function cutShow(){
   cutSteps(J);if(!J)return;
   if(J.moves.length&&document.getElementById("cutG")){const t=CUTT*J.time,M=J.moves;let a=0,b=M.length-1;while(a<b){const m=(a+b)>>1;if(M[m].t1<t)a=m+1;else b=m;}
     const m=M[a],f=m.t1>m.t0?Math.max(0,Math.min(1,(t-m.t0)/(m.t1-m.t0))):1,cx=m.x0+(m.x1-m.x0)*f,cy=m.y0+(m.y1-m.y0)*f,cz=m.z0+(m.z1-m.z0)*f,cut=document.getElementById("ccut");
-    if(cut){cut.setAttribute("cx",cx.toFixed(2));cut.setAttribute("cy",cy.toFixed(2));cut.setAttribute("fill-opacity",cz<0?".85":".35");}
+    const od=(J.ops[m.op]&&J.ops[m.op].D)||J.D;if(cut){cut.setAttribute("r",Math.max(od/2,+cut.dataset.k||0));cut.setAttribute("cx",cx.toFixed(2));cut.setAttribute("cy",cy.toFixed(2));cut.setAttribute("fill-opacity",cz<0?".85":".35");}
     let part="";
     const cs=cutCur(J);if(J.steps&&CUTSTG!==String(cs)){CUTSTG=String(cs);J.steps.forEach((st,i)=>{const e=document.getElementById("cst"+i);if(e)e.setAttribute("opacity",cs<0||cs===i?"1":"0");});}   // 2.22: only the pass in hand shows its lines
     J.ops.forEach((o,i)=>{let done=0,cur=-1;for(let k=0;k<o.np;k++){if(t>=o.tp[k][1])done=k+1;else if(t>=o.tp[k][0])cur=k;}
       const op=(!done?0:J.steps&&cs>=0&&o.step!==cs?.1:.45+.5*done/o.np).toFixed(2);if(CUTSEEN[i]!==op){CUTSEEN[i]=op;const e=document.getElementById("ck"+i);if(e)e.setAttribute(o.path.length>1?"stroke-opacity":"fill-opacity",op);}
       if(cur>=0&&o.path.length>1&&m.op===i&&m.run){const L=m.s0+f*Math.hypot(m.x1-m.x0,m.y1-m.y0);let j=1;while(j<o.len.length&&o.len[j]<=L)j++;part=cutPath(o.path.slice(0,j))+`L${cx.toFixed(2)} ${cy.toFixed(2)}`;}});
-    const pc=document.getElementById("ckc");if(pc)pc.setAttribute("d",part);
+    const pc=document.getElementById("ckc");if(pc){pc.setAttribute("d",part);pc.setAttribute("stroke-width",od);}
     if(info){const o=J.ops[m.op],dn=CUTT>0&&CUTT<1;
       info.textContent=(J.knife?`Drag knife. The line shown is where the machine goes: ${f2(J.knife.d)} mm ahead of the blade tip, swinging round each corner, and ${f1(J.knife.over)} mm on past the start.\n`:"")+`${J.mat[0].toUpperCase()+J.mat.slice(1)} ${f1(J.T)} mm. About ${cutClock(J.time)}, ${J.moves.length.toLocaleString("en")} moves.`
-        +(J.core?`\nBottom faced ${f1(J.core.skim)} mm. ${cutHoles(J)} Top cut to the core profile, ${f1(J.core.tmin)} to ${f1(J.core.tmax)} mm thick.`+(J.core.chan?`\nOutline cut ${f1(P.bit+(+MC.mcOA||0))} mm outside the board outline.`:""):"")
+        +(J.job&&J.core?"\n"+cutJobTxt(J):"")
         +(dn?`\nPass ${o.lay?o.lay[0]:Math.max(1,m.pass)} of ${o.lay?o.lay[1]:o.np}, ${f1(Math.max(0,-cz))} mm deep. ${cutClock(t)} in.`:"")+`\nPreview only. Not tested on a machine.`;}}
   else if(info)info.textContent=J.none||(J.small||J.tight?"":"Nothing to cut in this drawing.");
   gcShow();
-  if(wrn)wrn.textContent=[J.small?(J.core&&J.cnt&&J.cnt.pinS===J.small?`${J.small} pin hole${J.small>1?"s are":" is"} too small for this cutter: drill ${J.small>1?"them":"it"}.`:`${J.small} hole${J.small>1?"s are":" is"} smaller than the cutter: drill ${J.small>1?"them":"it"}.`):"",J.tight?`${J.tight} cut${J.tight>1?"s are":" is"} too narrow for the cutter.`:"",J.miss?"The cutter does not reach into every corner.":"",J.wide?"The outline cut is bigger than the core blank.":"",J.knife&&J.knife.z<J.T-.001?`The blade depth is less than the ${f1(J.T)} mm sheet: it will not cut through.`:""].filter(Boolean).join("\n");
+  if(wrn)wrn.textContent=[J.small?(J.core&&J.cnt&&J.cnt.pinS===J.small?`${J.small} pin hole${J.small>1?"s are":" is"} too small for this cutter: drill ${J.small>1?"them":"it"}.`:`${J.small} hole${J.small>1?"s are":" is"} smaller than the cutter: drill ${J.small>1?"them":"it"}.`):"",J.tight?`${J.tight} cut${J.tight>1?"s are":" is"} too narrow for the cutter.`:"",J.miss?"The cutter does not reach into every corner.":"",J.core&&J.job&&J.job.k==="top"&&J.core.left>.2&&J.moves.length?`This wide flat cutter leaves the core up to ${f1(J.core.left)} mm too thick on its tapers.`:"",!J.knife&&J.moves.length&&J.ops.some(o=>o.np&&Math.min(J.Z,o.dep)>(o.D||J.D)+1e-9)?`Depth per pass is more than the cutter is wide: a heavy cut. Check the cutter's flute length.`:"",J.wide?"The outline cut is bigger than the core blank.":"",J.knife&&J.knife.z<J.T-.001?`The blade depth is less than the ${f1(J.T)} mm sheet: it will not cut through.`:""].filter(Boolean).join("\n");
 }
 /* 2.20: the core's passes, one line each with its own time. A click moves the preview to the start of that pass. */
 let CUTSTK="",CUTSTG="";
+const cutJobTxt=J=>{const C=J.core,k=J.job.k;return k==="chan"?`Job ${J.job.no} of ${J.job.of}. Top face up. The channel stops 1 mm short of the bottom face.`:k==="face"?`Job ${J.job.no} of ${J.job.of}. Bottom face up. Faces ${f1(C.skim)} mm off${C.chan?", which opens the channel":""}.`
+  :k==="holes"?`Job ${J.job.no} of ${J.job.of}. Bottom face up. ${cutHoles(J)}`:`Job ${J.job.no} of ${J.job.of}. Top face up. Cut to the core profile, ${f1(C.tmin)} to ${f1(C.tmax)} mm thick, then the outline`+(C.chan?` ${f1(P.bit+(+MC.mcOA||0))} mm outside the board outline.`:".");};
 function cutHoles(J){const c=J.cnt,I=insOf(P);if(!c)return"";const pc=c.pin-c.pinS;   // what the holes pass cuts, in plain numbers
   return(c.ins?`${c.ins} insert hole${c.ins>1?"s":""} with `+(I.shape==="Cone"?`${f2(I.pocket)} mm cone countersinks, ${f2(I.pd)} mm deep${J.cone?", in "+J.cone.n+" steps":""}`:`${f2(I.pocket)} × ${f2(I.pd)} mm pockets`):"No insert holes")+(pc?` and ${pc} pin hole${pc>1?"s":""}`:"")+", cut from the bottom.";}
 const cutCur=J=>{if(!J||!J.steps||!J.moves.length||!(CUTT>0&&CUTT<1))return-1;const t=CUTT*J.time;let c=-1;J.steps.forEach((st,i)=>{if(!st.off&&st.time>0&&t>=st.t0-1e-6)c=i;});return c;};   // the pass the preview is in; -1 before the start and after the end
 function cutSteps(J){const box=document.getElementById("cutSteps");if(!box)return;const S=J&&J.steps&&J.moves.length?J.steps:null;
   if(!S){if(CUTSTK!==""){CUTSTK="";box.innerHTML="";}return;}
   const cur=cutCur(J);
-  const key=S.map(st=>st.n+Math.round(st.time)).join("|")+cur;if(key===CUTSTK)return;CUTSTK=key;
-  box.innerHTML=S.map((st,i)=>`<button type="button" data-i="${i}" style="display:flex;justify-content:space-between;gap:8px;width:100%;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:${st.off?"default":"pointer"};font-weight:${i===cur?700:400};${i===cur?"background:var(--accent);color:var(--bg);border-radius:4px;padding:2px 6px;margin:0 -6px;width:calc(100% + 12px)":""}"><span>${st.lab}. ${esc(st.n)}</span><span style="white-space:nowrap">${st.off?"":st.time>0?cutClock(st.time):"–"}</span></button>`).join("");
+  const key=S.map(st=>st.n+Math.round(st.time)+(st.D||J.D)).join("|")+cur;if(key===CUTSTK)return;CUTSTK=key;
+  box.innerHTML=S.map((st,i)=>`<button type="button" data-i="${i}" style="display:flex;justify-content:space-between;gap:8px;width:100%;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:${st.off?"default":"pointer"};font-weight:${i===cur?700:400};${i===cur?"background:var(--accent);color:var(--bg);border-radius:4px;padding:2px 6px;margin:0 -6px;width:calc(100% + 12px)":""}"><span>${st.lab}. ${esc(st.n)}${S.some(q=>(q.D||J.D)!==J.D)?`, ${f2(st.D||J.D)} mm`:""}</span><span style="white-space:nowrap">${st.off?"":st.time>0?cutClock(st.time):"–"}</span></button>`).join("");
 }
 function cutUI(){                                                        // after each draw: the sliders follow the drawing's material, and the picture is brought up to date
-  const q=MCLAST.find(q=>q.name===MC.mcShow),a=cutMat(q),key=q?q.name:"";if(key!==CUTLAST){CUTLAST=key;CUTT=0;CUTRUN=0;}
+  const q=MCLAST.find(q=>q.name===MC.mcShow),a=cutMat(q),key=q?q.name:"";if(key!==CUTLAST){CUTLAST=key;CUTT=0;CUTRUN=0;jobSync();if(typeof groups==="function")groups();}
   const bs=cutBase(q)?1:0;if(a!==CUTMAT||bs!==CUTBASE){CUTMAT=a;CUTBASE=bs;if(typeof groups==="function")groups();}
   queueMicrotask(()=>{cutShow();gcShow();});
 }
@@ -921,13 +939,13 @@ const gcSlug=s=>gcPlain(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|
 /* The G-code for one drawing: {files:[[name,text]…], info:[…per file]} or {err}. */
 function gcFiles(q){
   const d=GCD[MC.mcCtl];if(!d)return{err:"No G-code for “"+MCCTL[0]+"”. Choose your controller in Machine."};
-  const J=cutJob(q);if(!J||J.none||!J.moves.length)return{err:"Nothing to cut in this drawing."};
-  const IN=mcIn(),u=IN?1/25.4:1,dp=IN?4:3,[BX,BY]=mcBedSize(),cen=mcCen(),S=Math.round(+MC[J.alu?"mcSa":"mcSw"]),F=J.F,TOL=.001;
+  const J=cutJob(q);if(!J||J.none||!J.moves.length)return{err:J&&J.none||(J&&J.tight?"The cutter is too wide for this cut.":q.job?"Nothing to cut in this job.":"Nothing to cut in this drawing.")};
+  const IN=mcIn(),u=IN?1/25.4:1,dp=IN?4:3,[BX,BY]=mcBedSize(),cen=mcCen(),S=Math.round(J.S),F=J.F,TOL=.001;
   const fm=v=>{const s=(v*u).toFixed(dp);return/^-0\.0+$/.test(s)?s.slice(1):s;},ff=v=>(v*u).toFixed(IN?2:1),len=v=>IN?(v/25.4).toFixed(3)+" IN":f1(v)+" MM";
   const x0=cen?-BX/2:0,x1=cen?BX/2:BX,y0=cen?-BY/2:0,y1=cen?BY/2:BY;
-  const G=J.steps?J.steps.map((st,i)=>({n:st.fn||st.n,i,lab:st.lab,f:st.f||"",mv:J.moves.filter(m=>J.ops[m.op].step===i)})).filter(g=>g.mv.length):[{n:"",i:0,mv:J.moves}];
+  const G=J.steps?J.steps.map((st,i)=>({n:st.fn||st.n,i,lab:st.lab,f:st.f||"",D:st.D||0,mv:J.moves.filter(m=>J.ops[m.op].step===i)})).filter(g=>g.mv.length):[{n:J.job?J.job.fn:"",i:0,f:J.job?J.job.k:"",mv:J.moves}];
   const stem=fileStem()+"-"+q.name.replace(/[^A-Za-z0-9]+/g,"-"),files=[],info=[],nSt=J.steps?parseInt(J.steps[J.steps.length-1].lab):0;
-  let sh=0;if(!cen&&J.moves.some(m=>m.x1<-TOL||-m.y1<-TOL))sh=FACM;          // a drawing with zero on its own corner (top plate, mould sheets, skins): the cutter would run past zero, so this file's zero sits FACM outside that corner
+  let sh=0;if(!cen&&J.moves.some(m=>m.x1<-TOL||-m.y1<-TOL)){const far=Math.max(...J.moves.map(m=>Math.max(-m.x0,-m.x1,m.y0,m.y1)));sh=far<=FACM?FACM:Math.ceil(far/10)*10;}   // 2.26: a wide cutter reaches further past the corner, so the zero moves out in 10 mm steps to stay clear of it          // a drawing with zero on its own corner (top plate, mould sheets, skins): the cutter would run past zero, so this file's zero sits FACM outside that corner
   for(const g of G){
     const L=[];let cx=null,cy=null,cz=GCSAFE,sx="",sy="",sz=fm(GCSAFE),sf="",t=J.knife?0:GCWARM,n=0,bx0=1e9,bx1=-1e9,by0=1e9,by1=-1e9,zmin=0,bad="";
     const seen=(X,Y)=>{bx0=Math.min(bx0,X);bx1=Math.max(bx1,X);by0=Math.min(by0,Y);by1=Math.max(by1,Y);if(X<x0-TOL||X>x1+TOL||Y<y0-TOL||Y>y1+TOL)bad=bad||"the cut runs off the bed";};
@@ -947,7 +965,7 @@ function gcFiles(q){
     if(zmin<-J.T-(J.knife?1:0)-TOL)bad=bad||(J.knife?"the blade depth is more than 1 mm past the sheet":"a cut goes deeper than the sheet is thick");
     if(bad)return{err:"No G-code: "+bad+(G.length>1?" ("+g.n+")":"")+"."};
     const H=[`HOBCAD BETA ${gcVer()} G-CODE FOR ${MC.mcCtl}`,GCWARN,
-      `BOARD ${P.name||"UNNAMED"}. DRAWING ${q.name}.`+(J.steps?` PASS ${g.lab} OF ${nSt}, ${g.n}.`:""),
+      `BOARD ${P.name||"UNNAMED"}. DRAWING ${q.job?"core":q.name}.`+(J.job?` JOB ${J.job.no} OF ${J.job.of}, ${J.job.n}.`:""),
       `SHEET = ${J.mat}, ${len(J.T)} THICK.`,
       ...(J.knife?[`TOOL = DRAG KNIFE, BLADE OFFSET ${IN?(J.knife.d/25.4).toFixed(4)+" IN":f2(J.knife.d)+" MM"}. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`,
         `NO SPINDLE. THIS FILE NEVER STARTS IT. KEEP THE SPINDLE OFF AND FREE TO TURN, OR USE A KNIFE THAT SWIVELS IN ITS OWN HOLDER.`,
@@ -968,13 +986,13 @@ function gcFiles(q){
     if(J.miss)H.push(`THE CUTTER DOES NOT REACH INTO EVERY CORNER.`);
     if(J.wide)H.push(`THE OUTLINE CUT IS BIGGER THAN THE CORE BLANK.`);
     if(J.core){const C=J.core,yc=fm(-(C.ys[0]+C.ys[C.ys.length-1])/2);
-      if(g.n==="Sidewall channel")H.push(`TOP FACE UP. THE CHANNEL STOPS 1 MM SHORT OF THE BOTTOM FACE.`);
+      if(g.f==="chan")H.push(`TOP FACE UP. THE CHANNEL STOPS 1 MM SHORT OF THE BOTTOM FACE.`);
       const flip=C.chan?`TURN THE BLANK OVER, BOTTOM FACE UP, NOSE AT THE SAME END, WITH THE CORE CENTRELINE AT Y${yc} AS BEFORE.`:`BOTTOM FACE UP. THE CORE CENTRELINE IS AT Y${yc}.`;
       if(g.f==="face")H.push(`${flip} SET Z0 ON THIS FACE. THIS FILE FACES ${len(C.skim)} OFF IT${C.chan?", WHICH OPENS THE URETHANE":""}.`);
       if(g.f==="holes"){const I=insOf(P);
-        H.push(C.skim>.01?`BOTTOM FACE UP, SAME SET-UP AS THE BOTTOM FACE FILE. SET Z0 AGAIN, ON THE FACED SURFACE. CHANGE THE CUTTER FIRST IF YOU WANT, BUT THIS FILE IS WRITTEN FOR THE ${len(J.D)} CUTTER.`:`${flip} SET Z0 ON THIS FACE.`);
+        H.push(C.skim>.01?`BOTTOM FACE UP, SAME SET-UP AS THE FACE BOTTOM JOB. SET Z0 AGAIN, ON THE FACED SURFACE.`:`${flip} SET Z0 ON THIS FACE.`);
         H.push(`INSERT HOLES ${len(I.hole)} THROUGH, `+(I.shape==="Cone"?`WITH A CONE COUNTERSINK ${len(I.pocket)} ACROSS AT THE FACE AND ${len(I.pd)} DEEP, CUT IN ${J.cone?J.cone.n:0} STEPS WITH THE FLAT CUTTER. THE STEPS STAY IN THE CONE: FINISH WITH A COUNTERSINK BIT IF YOU NEED IT SMOOTH`:`WITH A ROUND POCKET ${len(I.pocket)} ACROSS AND ${len(I.pd)} DEEP FOR THE INSERT BASE`)+`, ${I.label}. MEASURE YOUR INSERTS FIRST.`+(J.cnt&&J.cnt.pin-J.cnt.pinS>0?` THE CASSETTE PIN HOLES ARE IN THIS FILE TOO.`:``)+` HOLE POSITIONS ARE MIRRORED ABOUT THE CENTRELINE, FOR THE TURNED-OVER BLANK.`);}
-      if(g.n==="Core top")H.push(`${C.chan?"TURN THE BLANK BACK, TOP FACE UP, IN THE SAME PLACE AS FOR THE CHANNEL":"TURN THE BLANK OVER, TOP FACE UP, NOSE AT THE SAME END"}, CORE CENTRELINE AT Y${yc}. SET Z0 ON THE TOP FACE. THE BLANK IS NOW ${len(C.top)} THICK. THE THICKNESS PROFILE IS CUT FIRST, THEN THE OUTLINE, LAST OF ALL${C.chan?`, ${len(P.bit+(+MC.mcOA||0))} OUTSIDE THE BOARD OUTLINE`:``}.`);}
+      if(g.f==="top")H.push(`${C.chan?"TURN THE BLANK BACK, TOP FACE UP, IN THE SAME PLACE AS FOR THE CHANNEL":"TURN THE BLANK OVER, TOP FACE UP, NOSE AT THE SAME END"}, CORE CENTRELINE AT Y${yc}. SET Z0 ON THE TOP FACE. THE BLANK IS NOW ${len(C.top)} THICK. THE THICKNESS PROFILE IS CUT FIRST, THEN THE OUTLINE, LAST OF ALL${C.chan?`, ${len(P.bit+(+MC.mcOA||0))} OUTSIDE THE BOARD OUTLINE`:``}.`);}
     if(d.note&&!J.knife)H.push(d.note);
     const cm=s=>gcWrap(s,66).map(l=>d.semi?"; "+l:"("+l+")"),o=[];
     if(d.tape)o.push("%","O"+(1001+files.length));
@@ -986,17 +1004,27 @@ function gcFiles(q){
   return{files,info,stem,sh};
 }
 let GCK="",GCR=null;
-function gcNow(){const q=MCLAST.find(q=>q.name===MC.mcShow),J=cutJob(q),k=[CUTC.key,MC.mcCtl,MC.mcUnit,MC.mcZero,mcBedSize(),MC.mcSw,MC.mcSa,MC.mcTool,MC.mcKO,MC.mcKZ,MC.mcKF,insKey(),P.name].join("|");if(k!==GCK||!GCR||GCR.J!==J){GCK=k;GCR=q?gcFiles(q):{err:"No drawings ticked in Export."};GCR.J=J;}return GCR;}
-function gcShow(){const b=document.getElementById("gcBtn"),i=document.getElementById("gcInfo");if(!b||!i)return;const r=gcNow();
-  b.disabled=!!r.err;b.textContent=r.err||r.files.length<2?"Download G-code":"Download all passes (zip)";
-  const o=document.getElementById("gcOne");if(o){const c=cutCur(r.J),has=!r.err&&r.files.length>1&&r.info.some(q=>q.i===c);o.style.display=!r.err&&r.files.length>1?"":"none";o.disabled=!has;o.textContent=has?`Download pass ${r.J.steps[c].lab}, ${r.J.steps[c].n.toLowerCase()}`:"Download one pass (click a pass above)";}
+function gcNow(){const q=MCLAST.find(q=>q.name===MC.mcShow),J=cutJob(q),k=[CUTC.key,MC.mcCtl,MC.mcUnit,MC.mcZero,mcBedSize(),JSON.stringify(q?jobSet(q):0),MC.mcTool,MC.mcKO,MC.mcKZ,MC.mcKF,insKey(),P.name].join("|");if(k!==GCK||!GCR||GCR.J!==J){GCK=k;GCR=q?gcFiles(q):{err:"No drawings ticked in Export."};GCR.J=J;}return GCR;}
+function gcShow(){const b=document.getElementById("gcBtn"),i=document.getElementById("gcInfo"),a=document.getElementById("gcAll");if(!b||!i)return;const r=gcNow();
+  b.disabled=!!r.err;if(a)a.disabled=!GCD[MC.mcCtl]||!MCLAST.length;
   if(b.dataset.k===GCK+b.disabled)return;b.dataset.k=GCK+b.disabled;
-  i.style.color=r.err&&GCD[MC.mcCtl]?"var(--warn)":"";i.textContent=r.err||(r.files.length>1?`${r.files.length} files, in the order of the passes.`:`One file, .${r.files[0][0].split(".").pop()}`)+(r.sh?`\nZero in this file is ${mcIn()?(r.sh/25.4).toFixed(3)+" in":r.sh+" mm"} outside the sheet’s corner.`:"");}
-function gcSaveOne(){const r=gcNow();if(r.err)return;const c=cutCur(r.J),F=r.files.filter((f,k)=>r.info[k].i===c);if(!F.length)return;if(F.length===1)save(F[0][0],F[0][1]);else save(`${r.stem}-${r.J.steps[c].lab}-${gcSlug(r.J.steps[c].n)}-gcode.zip`,zip(F));}
-function gcSave(){const r=gcNow();if(r.err)return;if(r.files.length===1)save(r.files[0][0],r.files[0][1]);else save(r.stem+"-gcode.zip",zip(r.files));}
+  i.style.color=r.err&&GCD[MC.mcCtl]?"var(--warn)":"";i.textContent=r.err||`One file for this job, .${r.files[0][0].split(".").pop()}`+(r.sh?`\nZero in this file is ${mcIn()?(r.sh/25.4).toFixed(3)+" in":r.sh+" mm"} outside the sheet’s corner.`:"");}
+function gcSave(){const r=gcNow();if(r.err)return;save(r.files[0][0],r.files[0][1]);}
+/* every job in the Drawing menu, one file each, numbered in the menu's order, with a plain list of them that marks each change of tool */
+function gcAllFiles(){const F=[],R=[];let prev="",n=0;
+  for(const q of MCLAST){const J=cutJob(q),r=gcFiles(q),nm=q.job?`core, job ${q.jno} of ${q.jof}, ${CJOBS[q.job].toLowerCase()}`:q.name;
+    if(r.err){R.push(`--  ${nm}: NOT INCLUDED. ${r.err}`,"");continue;}
+    n++;const tool=J.knife?`drag knife, blade offset ${f2(J.knife.d)} mm`:`${f2(J.D)} mm flat end cutter`,name=String(n).padStart(2,"0")+"-"+r.files[0][0];
+    if(prev&&tool!==prev)R.push(`    ** CHANGE THE TOOL: fit the ${tool} **`,"");
+    R.push(name,`    ${nm}. Tool: ${tool}. `+(J.knife?`Feed ${J.F} mm/min, blade depth ${f2(J.knife.z)} mm.`:`Feed ${J.F} mm/min, depth per pass ${f2(J.Z)} mm, spindle ${Math.round(J.S)} rpm.`)+` About ${cutClock(r.info[0].time)}.`,"");
+    F.push([name,r.files[0][1]]);prev=tool;}
+  if(!F.length)return null;
+  const txt=[`HOBCAD BETA ${gcVer()} G-CODE FOR ${MC.mcCtl}. BOARD ${P.name||"UNNAMED"}.`,GCWARN,"","Run the files in this order. Each file is one job with one tool. Set X0 Y0 and Z0 for each job as the top of its file says.","",...R].join("\r\n");
+  return[[ "00-README.txt",txt],...F];}
+function gcSaveAll(){const F=gcAllFiles();if(F)save(fileStem()+"-gcode-all-jobs.zip",zip(F));}
 function gcBox(){const el=document.createElement("div");el.id="gcBox";
-  el.innerHTML=`<button type="button" class="pbtn" id="gcOne" style="display:none;margin-bottom:6px">Download one pass</button><button type="button" class="pbtn" id="gcBtn">Download G-code</button><div class="ptxt" id="gcInfo" style="white-space:pre-line"></div><div class="ptxt" id="gcWarnTxt" style="color:var(--warn)">${GCWARN}</div>`;
-  el.querySelector("#gcBtn").addEventListener("click",gcSave);el.querySelector("#gcOne").addEventListener("click",gcSaveOne);return el;}
+  el.innerHTML=`<button type="button" class="pbtn go" id="gcBtn">Download G-code</button><button type="button" class="pbtn" id="gcAll">Download all jobs (zip)</button><div class="ptxt" id="gcInfo" style="white-space:pre-line"></div><div class="ptxt" id="gcWarnTxt" style="color:var(--warn)">${GCWARN}</div>`;
+  el.querySelector("#gcBtn").addEventListener("click",gcSave);el.querySelector("#gcAll").addEventListener("click",gcSaveAll);return el;}
 <~HOB~/script>
 <~HOB~script>
 "use strict";
@@ -1231,8 +1259,8 @@ const SECTIONS={
  cam:[
   {t:"Machine",roomy:1,items:[{sel:["mcCtl","Controller",MCCTL]},{sel:["mcUnit","Units",[["mm","mm"],["in","inch"]]]},{sel:["mcZero","Zero",["Corner","Centre"]]},{sel:["mcBed","Bed",MCBEDS.map(b=>b[0])]},["mcBX","Bed length",300,4000,10,"mcCus"],["mcBY","Bed width",300,2500,10,"mcCus"]]},
   {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},{fit:1}]},
-  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["mcDw","Cutter",1,13,.05,"mcWood"],["mcFw","Feed, mm/min",100,6000,50,"mcWood"],["mcZw","Depth per pass",.1,12,.1,"mcWood"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{txt:"Untick if you use your own template.",grp:"mcCoreD"},["mcDa","Cutter",1,13,.05,"mcAlu"],["mcFa","Feed, mm/min",100,6000,50,"mcAlu"],["mcZa","Depth per pass",.1,12,.1,"mcAlu"],{cut:1}]},
-  {t:"G-code",roomy:1,items:[["mcSw","Spindle, rpm",3000,30000,500,"mcWood"],["mcSa","Spindle, rpm",3000,30000,500,"mcAlu"],{gc:1}]}],
+  {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Tool",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],["jD","Cutter",1,50,.05,"mcRout"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{txt:"Untick if you use your own template.",grp:"mcCoreD"},{cut:1}]},
+  {t:"G-code",roomy:1,items:[["jS","Spindle, rpm",3000,30000,500,"mcRout"],{gc:1}]}],
  export:[
   {t:"Order",grp:"rbmail",items:[{btn:["rborder","Order board","go"]}]},
   {t:"View",grp:"homeb",roomy:1,items:[{sel:["exView","Show",()=>P.exBagM?EXVIEWS:EXVIEWS.filter(v=>!/^(Mould|Steps)/.test(v[0])),"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"]],"hp"]}]},
@@ -1251,7 +1279,7 @@ const SECTIONS={
 };
 {const E=SECTIONS.export,m=E.splice(E.findIndex(s=>s.grp==="plsec"),1)[0];E.splice(E.findIndex(s=>s.grp==="oldcas")+1,0,m);}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
-const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcWood:()=>CUTMAT==="w",mcAlu:()=>CUTMAT==="a",mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
+const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
   full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide])&&!BRAND.boards.length,rbmail:()=>!!brandMail(),inscustom:()=>!CUSTOMER&&P.insH===0,insStd:()=>!CUSTOMER&&P.insType!=="Custom",insCus:()=>!CUSTOMER&&P.insType==="Custom"};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
