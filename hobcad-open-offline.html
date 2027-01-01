@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.40</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.41</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -589,7 +589,11 @@ const STPWS=k=>WS==="design"||WS==="core"||WS==="cam"||WS==="graphics"||k==="moT
 // 2.38: the mould sheet's size. A preset, or Custom with its own Length and Width (an offcut)
 const moSh=p=>p.moSheet==="Custom"?[Math.max(+p.moSL||0,+p.moSW||0)||2400,Math.min(+p.moSL||1e9,+p.moSW||1e9)<1e9?Math.min(+p.moSL,+p.moSW):1200]:(SHEETS[p.moSheet]||[2400,1200]),moShTxt=p=>p.moSheet==="Custom"?moSh(p).join(" × "):p.moSheet;
 let MOOV=[null,false];const moOver=()=>{const k=JSON.stringify(P);if(MOOV[0]!==k){let o=false;try{o=!!mould(P,geometry(P)).nest.over;}catch(e){}MOOV=[k,o];}return MOOV[1];};
-function moFix(p){if(!(p.moT>=9&&p.moT<=30))p.moT=18;if(!(p.moSL>=300&&p.moSL<=3600))p.moSL=2400;if(!(p.moSW>=200&&p.moSW<=1600))p.moSW=1200;
+// 2.41: the Custom core's blank thickness. It follows the automatic value (thickest core + 2 mm, rounded up) until the user moves the slider; after that it stays where it was put.
+function lamFix(p){const a=Math.ceil(Math.max(Math.min(p.ctn,10),Math.min(p.ctf,10),Math.min(p.ctc,10),Math.min(p.ctr,10),Math.min(p.ctt,10))+2);
+  if(!(p.lamT>=4&&p.lamT<=20)||p.lamT===p.lamTa)p.lamT=a;p.lamTa=a;
+  if(p===P)for(const id of["n_lamT","r_lamT"]){const el=document.getElementById(id);if(el&&document.activeElement!==el&&+el.value!==p.lamT)el.value=p.lamT;}}
+function moFix(p){lamFix(p);if(!(p.moT>=9&&p.moT<=30))p.moT=18;if(!(p.moSL>=300&&p.moSL<=3600))p.moSL=2400;if(!(p.moSW>=200&&p.moSW<=1600))p.moSW=1200;
   if(p.moSheet==="2440 × 1220"){if(p.name){p.moSheet="Custom";p.moSL=2440;p.moSW=1220;}else{p.moSheet="2400 × 1200";if(p.moSL===2440&&p.moSW===1220){p.moSL=2400;p.moSW=1200;}}}   // 2.40 (Pav): the 2440 x 1220 preset is gone. A named board keeps its sheet as Custom 2440 x 1220; the unnamed working design moves to 2400 x 1200
   // 2.37: once per browser, an unnamed design remembered from before 2.35 leaves the old mould cutter default (6) for the new one (12); named boards keep theirs
   try{if(!localStorage.getItem("hobcad.open.mo12")){localStorage.setItem("hobcad.open.mo12","1");if(!p.name&&+p.moBit===6){p.moBit=12;const s1=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s1&&typeof s1==="object"&&!s1.name&&+s1.moBit===6){s1.moBit=12;localStorage.setItem("hobcad.design",JSON.stringify(s1));}}}}catch(e){}}   // 2.35: the mould sheet thickness is a slider, 9 to 30 mm
@@ -1107,7 +1111,7 @@ const coreOpts=p=>brandOffer("coreMat",Object.keys(WOOD).filter(k=>!WOOD[k].fit)
 function blankOf(p){const b=WOOD[p.coreMat]||WOOD[DEF.coreMat];if(!b.custom&&!b.fit)return b;      // a custom blank is glued up from the laminates chosen and is as long as the board needs
   const abs=p.sidewall==="ABS",wl=p.nl+p.rl+p.tl-(abs?p.nsp+p.tsp:0),m=(abs?0:p.bit)+10;
   const lw=b.fit?20:p.lamW,ln=b.fit?(k=>k%2?k:k+1)(Math.ceil((Math.max(p.nw,p.tw)+10)/20)):p.lamN;
-  return{...b,w:lw,L:Math.ceil((wl+2*m)/10)*10,W:ln*lw,T:Math.ceil(Math.max(p.ctn,p.ctf,p.ctc,p.ctr,p.ctt)+2)};}
+  return{...b,w:lw,L:Math.ceil((wl+2*m)/10)*10,W:ln*lw,T:b.custom&&p.lamT>=4&&p.lamT<=20?p.lamT:Math.ceil(Math.max(p.ctn,p.ctf,p.ctc,p.ctr,p.ctt)+2)};}
 const blankTxt=p=>{const b=blankOf(p);return`${b.L} × ${b.W} × ${b.T}`;};
 function woodDefs(){const w=blankOf(P),K=10,cols=w.sym?Array.from({length:2*K+1},(_,i)=>{const d=Math.abs(i-K);return d<w.sym.length?w.sym[d]:w.c[(d-w.sym.length)%w.c.length];}):w.c,n=cols.length;let s=`<defs><pattern id="wood" patternUnits="userSpaceOnUse" width="600" height="${w.w*n}" y="${w.sym?-w.w*n/2:-w.w/2}">`,r=7;
   const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
@@ -1280,7 +1284,7 @@ const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
   nfull:55,nblunt:60,tfull:55,tblunt:60,tailCut:"Round",tcw:120,tcd:60,tcr:15,tcro:15,tcri:15,tcao:90,tcai:90,tcPri:"o",tcWrap:1,tcEdge:40,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
-  /* core */ coreMat:"Poplar",lamN:17,lamW:20,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
+  /* core */ coreMat:"Poplar",lamN:17,lamW:20,lamT:0,lamTa:0,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
   /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,insPD:0,insShape:"Round",insHole:11.5,insBase:18,insCD:1,insPocket:"Round",secX:-275,
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
@@ -1309,11 +1313,11 @@ const SECTIONS={
  core:[
   {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",INSMENU,"full"]},["insPD","Base thickness",.5,3,.1,"insStd"],{sel:["insShape","Shape",INSSHAPE,"insCus"]},["insHole","Hole",5,14,.1,"insCus"],["insBase","Base width",8,30,.5,"insCus"],["insCD","Depth",.5,6,.1,"insCus"],{sel:["insPocket","Pocket shape",["Round","Hex"],"insHexP"]},{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
   {t:"Core",items:[{sel:["sidewall","Sidewalls",[["Urethane","Urethane"],["ABS",OPEN?"ABS":"ABS (home build)"]],"homeb"]},{sel:["swCol","Urethane colour",Object.keys(URE),"ure"]},["swW","Sidewall width",0,30,1,"full"],
-    {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],{chk:["hard","Hardwood stringers","full"]},
+    {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],["lamT","Blank thickness",4,20,.5,"custom"],{chk:["hard","Hardwood stringers","full"]},
     {chk:["blank","Whole core"]},["bit","+ CNC bit Ø",0,60,1,"ureblank"],["coreShift","Core shift",-200,200,5,"blank"],
     ["nsp","Nose spacer",30,300,5,"abs"],["tsp","Tail spacer",30,300,5,"abs"],{btn:["abstpl","Download glue-up template (PDF)",0,"abs"]},{txt:"Full-size template for gluing the ABS strips and the nose and tail spacer pieces to the core, with the four pin holes marked. One PDF with a full-length page and A4 tiles. Print at 100 %.",grp:"abs"}]},
-  {t:"Core profile",items:[["ctn","Nose",2,7,.1],["cfe","Front entry",20,400,5],["ctf","Front stance",2,7,.1],["cfx","Front exit",20,400,5],["ctc","Centre",2,7,.1],
-    ["cre","Rear entry",20,400,5],["ctr","Rear stance",2,7,.1],["crx","Rear exit",20,400,5],["ctt","Tail",2,7,.1],{chk:["flatLock","Flats centred on stance"]}]}],
+  {t:"Core profile",items:[["ctn","Nose",2,10,.1],["cfe","Front entry",20,400,5],["ctf","Front stance",2,10,.1],["cfx","Front exit",20,400,5],["ctc","Centre",2,10,.1],
+    ["cre","Rear entry",20,400,5],["ctr","Rear stance",2,10,.1],["crx","Rear exit",20,400,5],["ctt","Tail",2,10,.1],{chk:["flatLock","Flats centred on stance"]}]}],
  layup:[
   ...(CUSTOMER?[]:[{t:"Topsheet",items:[CUSTOMER?{sel:["topType","Finish",VALID.topType]}:{sel:["topMat","Material",Object.keys(TOPS)]}]}]),
   {t:"Base",items:[{sel:["baseMat","Material",()=>baseOpts()]},["baseT","Thickness",.5,2,.1,"basecustom"]]},
@@ -2263,7 +2267,7 @@ const FLAT0={cfe:NaN,cfx:NaN,cre:NaN,crx:NaN};
 function draw(){tcPre(P);insFix(P);moFix(P);
   GRID=GR[WS]?1:0;$("zgrid").classList.toggle("on",!!GRID);
   let held=fitLength(),hpSw=false;normBuild();
-  for(const k of["ctn","ctf","ctc","ctr","ctt"])if(P[k]>7){P[k]=7;held=true;}                    // 7 mm is the thickest core the factory can do
+  for(const k of["ctn","ctf","ctc","ctr","ctt"])if(P[k]>10){P[k]=10;held=true;}                    // 10 mm is the thickest core (Open, 2.41)
   if(P.flatLock)for(const[a,b]of[["cfe","cfx"],["cre","crx"]]){                 // locked: the flat under each foot reaches the same distance either side of the stance centre. Move one end and the other follows; a board that comes in uneven keeps its flat length
     if(P[a]!==P[b]){const da=P[a]!==FLAT0[a],db=P[b]!==FLAT0[b],v=da&&!db?P[a]:db&&!da?P[b]:Math.min(400,Math.max(20,Math.round((P[a]+P[b])/10)*5));P[a]=P[b]=v;held=true;}}
   for(const k in FLAT0)FLAT0[k]=P[k];
@@ -2350,6 +2354,7 @@ function draw(){tcPre(P);insFix(P);moFix(P);
   if(g.waist<230)w.push(`Waist is ${Math.round(g.waist)} mm, narrow for most boots. Raise the sidecut radius or the widths.`);
   if(g.holes.some(([x])=>Math.abs(x)>h-20))w.push("Some inserts sit outside the running length. Reduce stance width, setback or rows.");
   if(!CUSTOMER&&(WS==="layup"||WS==="core")&&g.holes.length){const mn=insCore(P,g),hh=insHt(P,g);if(hh>mn+.05)w.push(`The inserts are ${f2(hh)} mm tall. The core is ${f1(mn)} mm at its thinnest insert.`);}
+  if(WS==="core"||WS==="export"||WS==="cam"){const bl=blankOf(P),ct=Math.max(P.ctn,P.ctf,P.ctc,P.ctr,P.ctt);if(ct>bl.T+1e-9)w.push(`The core is ${f1(ct)} mm at its thickest and the ${bl.custom?"":P.coreMat+" "}blank is ${f1(bl.T)} mm thick. ${bl.custom?"Raise the blank thickness in Core.":"A Custom core would cover it."}`);}
   if(WS==="core"){const bl=blankOf(P),wl=Math.round(x1-P.tsp-x0-P.nsp),abs=P.sidewall==="ABS",need=Math.round(widest+(abs?0:2*P.bit));
     if(wl>bl.L)w.push(`The wood is ${wl} mm long and the ${P.coreMat} blank is ${bl.L} mm. ${abs?`Spacers ${Math.ceil((wl-bl.L)/10)*5} mm longer at each end would make it fit.`:`A Custom core would cover it.`}`);
     if(widest>bl.W)w.push(`The board is ${Math.round(widest)} mm at its widest and the ${P.coreMat} blank is ${bl.W} mm wide.`);
