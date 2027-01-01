@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.43</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.45</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -223,18 +223,40 @@ function brandApply(){
    BRAND.hide = menu choices left out, by the menu's key. A menu with one choice left, or none, is not shown.
    BRAND.fix  = written when the copy is saved: the value on screen of every menu and tick box that is not shown. Every board in that copy is held to it.
    A slider that is not shown is not held: the board keeps its own number. With nothing left out all of this changes nothing. */
-const BRAND_PAGES=[["design","Design"],["core","Core"],["layup","Layup"],["export","Export"],["cam","CAM"]];let BRAND_RAW=false;
-const brandSecs=ws=>ws==="design"?SECTIONS[ws].filter(x=>x.t==="Tail cut"):SECTIONS[ws];   // 2.15: on Design only the Tail cut section can be left out
+const BRAND_PAGES=[["design","Design"],["core","Core"],["layup","Layup"],["graphics","Graphics"],["export","Export"],["cam","CAM"]];let BRAND_RAW=false;
+const brandSecs=ws=>SECTIONS[ws];   // 2.45: every section of every page can be left out (Design was Tail cut only, Graphics was not listed)
+/* 2.45: a whole tab can be left out ("@page" in BRAND.off). At least one tab always stays. The copy opens on the first tab left. A board keeps its own settings for a tab
+   that is left out: nothing on it is held. Order board sits on Export; when Export is left out it moves to the last tab left. */
+const brandPageOff=ws=>BRAND.off.includes("@"+ws);
+const brandWs=ws=>{if(!brandPageOff(ws))return ws;const f=BRAND_PAGES.find(p=>!brandPageOff(p[0]));return f?f[0]:ws;};
+const brandLast=()=>{const a=BRAND_PAGES.filter(p=>!brandPageOff(p[0]));return a.length?a[a.length-1][0]:"export";};
+function brandList(ws){const S=SECTIONS[ws];if(ws==="export"||!brandPageOff("export")||ws!==brandLast())return S;const o=SECTIONS.export.find(x=>x.grp==="rbmail");return o?[...S,o]:S;}
+function brandTabs(){
+  for(const[ws]of BRAND_PAGES){if(ws==="cam"&&!brandPageOff(ws))continue;const t=document.querySelector('.tab[data-ws="'+ws+'"]');if(t)t.style.display=brandPageOff(ws)?"none":"";}
+  if(brandPageOff(WS))queueMicrotask(()=>{if(brandPageOff(WS)&&brandWs(WS)!==WS)setWS(WS);});}   // setWS goes to the first tab left
+/* 2.45: a slider that is left out cannot be moved from the drawing either. Its handle is not drawn when everything the handle moves is left out; a handle that
+   moves two things (length and width, say) stays, and the part that is left out does not move. */
+const BRAND_HK={nt:["nl"],tt:["tl"],nc:["rl","nw"],tc:["rl","tw"],fs:["stance"],rs:["stance"],sc:["setback"],nf:["nfull"],tf:["tfull"],nb:["nblunt"],tb:["tblunt"],cb:["cset","camber"],nk:["tipr"],tk:["tailr"],nr:["crn"],tr:["crt"],
+  zn:["ctn"],zf:["ctf"],zc:["ctc"],zr:["ctr"],zt:["ctt"],xfe:["cfe"],xfx:["cfx"],xre:["cre"],xrx:["crx"],sx:["secX"]};
+let BRAND_LK=[null,new Set()];
+function brandLocks(){const key=BRAND.off.join("|");if(BRAND_LK[0]!==key){const s=new Set();
+    if(BRAND.off.length)for(const[ws]of BRAND_PAGES){if(ws==="cam")continue;for(const sec of SECTIONS[ws]){const so=brandPageOff(ws)||BRAND.off.includes(ws+"/#"+sec.t);for(const it of sec.items)if(Array.isArray(it)&&(so||BRAND.off.includes(ws+"/"+it[0])))s.add(it[0]);}}
+    BRAND_LK=[key,s];}return BRAND_LK[1];}
+function brandLockH(id){const L=brandLocks();if(!L.size)return false;let k=BRAND_HK[id];
+  if(id==="ws")k=["bias",...(P.type==="radial"?["r"]:P.type==="quadratic"?["qt","qc"]:["rn","rc","rt"])];if(id==="gm")k=P.gSide==="Top"?["tX","tY"]:["bX","bY"];return!!k&&k.every(x=>L.has(x));}
+function brandKeep(){const L=brandLocks();if(!L.size)return null;const o={};for(const k of L)o[k]=P[k];return o;}
+function brandBack(o){if(o)for(const k in o)P[k]=o[k];}
 const brandKey=it=>Array.isArray(it)?it[0]:it.sel?it.sel[0]:it.chk?it.chk[0]:it.btn?it.btn[0]:null;
 const brandOffer=(key,all)=>{const h=BRAND.hide[key];if(BRAND_RAW||!h||!h.length)return all;const r=all.filter(x=>!h.includes(String(x)));return r.length?r:[key in BRAND.fix?BRAND.fix[key]:P[key]];};
 const brandSel=(key,pairs)=>{const h=BRAND.hide[key];if(BRAND_RAW||!h||!h.length)return pairs;const r=pairs.filter(o=>!h.includes(String(o[0])));return r.length?r:pairs.filter(o=>String(o[0])===String(P[key]));};
 const brandOptsOf=it=>{const o=it.sel[2];return(typeof o==="function"?o():o).map(x=>Array.isArray(x)?x:[x,x]);};
 function brandOffItem(ws,it){const k=brandKey(it);if(!k)return false;if(BRAND.off.includes(ws+"/"+k))return true;
   return!!(it.sel&&BRAND.hide[k]&&BRAND.hide[k].length&&brandSel(k,brandOptsOf(it)).length<2);}
-function brandOffSec(ws,sec){if(!BRAND.off.length&&!Object.keys(BRAND.hide).length)return false;if(BRAND.off.includes(ws+"/#"+sec.t))return true;
+function brandOffSec(ws,sec){if(!BRAND.off.length&&!Object.keys(BRAND.hide).length)return false;if(sec.grp==="rbmail")return BRAND.off.includes("export/#"+sec.t);if(brandPageOff(ws)||BRAND.off.includes(ws+"/#"+sec.t))return true;
   if(sec.t==="Tail cut"&&BRAND.hide.tailCut&&TCUTS.every(v=>BRAND.hide.tailCut.includes(v)))return true;
   const c=sec.items.filter(brandKey);return c.length>0&&c.every(it=>brandOffItem(ws,it));}
 function brandNorm(){
+  brandTabs();
   for(const k in BRAND.fix){const v=BRAND.fix[k];if(k in DEF&&typeof v===typeof DEF[k]&&P[k]!==v){if(k==="sidewall"&&v==="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}P[k]=v;}}
   for(const k in BRAND.hide){if(!(k in DEF)||k in BRAND.fix)continue;let it=null;for(const[ws]of BRAND_PAGES)for(const sec of brandSecs(ws))for(const x of sec.items)if(x.sel&&x.sel[0]===k)it=it||x;if(!it)continue;
     if(k==="baseMat")baseFix(P);const o=brandSel(k,brandOptsOf(it)).map(q=>q[0]);if(o.length&&!o.map(String).includes(String(P[k])))P[k]=typeof DEF[k]==="number"?Number(o[0]):o[0];}
@@ -243,13 +265,14 @@ function brandNorm(){
 function brandFixNow(){                                  // on saving: hold every menu and tick box that is not shown to what is on screen
   BRAND.fix={};
   for(const[ws]of BRAND_PAGES)for(const sec of brandSecs(ws)){const so=BRAND.off.includes(ws+"/#"+sec.t);
+    if(brandPageOff(ws)||ws==="graphics"||(ws==="design"&&sec.t!=="Tail cut"))continue;   // 2.45: a tab that is left out, the shape (Design) and the artwork (Graphics) are never held: each board keeps its own
     for(const it of sec.items){const k=brandKey(it);if(!k||!(it.sel||it.chk)||!(k in DEF))continue;
       const gone=so||BRAND.off.includes(ws+"/"+k)||(it.sel&&BRAND.hide[k]&&BRAND.hide[k].length&&(()=>{BRAND_RAW=true;let all;try{all=brandOptsOf(it);}finally{BRAND_RAW=false;}return all.every(o=>BRAND.hide[k].includes(String(o[0])));})());
       if(gone&&["string","number"].includes(typeof P[k]))BRAND.fix[k]=P[k];}}
 }
 /* Which sections and controls can ever show in this edition: the groups are tried against a few boards (ABS, custom core, custom base and so on). */
 function brandPossible(){
-  const keep=P,vars=[{},{sidewall:"ABS"},{sidewall:"Urethane",blank:1},{sidewall:"ABS",blank:1},{blank:0},{coreMat:"Custom"},{baseMat:"Custom"},{edgeType:"Custom"},{exBagM:1},{mirror:0},{insH:0},{tailCut:"Swallowtail",tcWrap:0},{tailCut:"Notch"}],ok={};
+  const keep=P,vars=[{},{type:"radial"},{type:"quadratic"},{type:"progressive"},{gSide:"Top"},{gSide:"Base"},{sidewall:"ABS"},{sidewall:"Urethane",blank:1},{sidewall:"ABS",blank:1},{blank:0},{coreMat:"Custom"},{baseMat:"Custom"},{edgeType:"Custom"},{exBagM:1},{mirror:0},{insH:0},{tailCut:"Swallowtail",tcWrap:0},{tailCut:"Notch"}],ok={};
   try{for(const v of vars){P={...keep,...v};for(const g in VIS){if(ok[g])continue;try{if(VIS[g]())ok[g]=1;}catch(e){}}}}finally{P=keep;}
   if(ok.plOn||ok.plOff)ok.plOn=ok.plOff=1;ok.rbmail=1;   // Order board is always listed, email typed or not
   return g=>!g||!VIS[g]||!!ok[g];}
@@ -316,11 +339,14 @@ function brandPanel(){
       const flip=(id,on)=>{BRAND.off=BRAND.off.filter(x=>x!==id);if(!on)BRAND.off.push(id);};
       BRAND_RAW=true;
       try{for(const[ws,title]of BRAND_PAGES){const pg=document.createElement("details");pg.className="rbp";const sm=document.createElement("summary");sm.textContent=title;pg.appendChild(sm);
+        {const l=document.createElement("label");l.className="rbk rbo rbs";const c=document.createElement("input");c.type="checkbox";c.checked=!brandPageOff(ws);
+          c.onchange=()=>{if(!c.checked&&BRAND_PAGES.every(p=>p[0]===ws||brandPageOff(p[0]))){c.checked=true;q("rbMsg").textContent="At least one tab has to stay.";return;}
+            q("rbMsg").textContent="";flip("@"+ws,c.checked);again();};l.append(c," The whole "+title+" tab");pg.appendChild(l);}
         for(const sec of brandSecs(ws)){if(!can(sec.grp))continue;const items=sec.items.filter(it=>brandKey(it)&&can(Array.isArray(it)?it[5]:(it.sel||it.chk||it.btn)[3-(it.chk?1:0)]));if(!items.length)continue;
           const sid=ws+"/#"+sec.t;
           if(sec.grp==="rbmail"){pg.appendChild(tick("Order board (needs your email, above)",!BRAND.off.includes(sid),on=>flip(sid,on),"rbs"));continue;}
           pg.appendChild(tick(sec.t,!BRAND.off.includes(sid),on=>flip(sid,on),"rbs"));
-          for(const it of items){const k=brandKey(it),id=ws+"/"+k,lab=Array.isArray(it)?it[1]:(it.sel||it.chk||it.btn)[1];pg.appendChild(tick(typeof lab==="function"?lab():lab,!BRAND.off.includes(id),on=>flip(id,on),"rbc"));
+          for(const it of items){const k=brandKey(it),id=ws+"/"+k,lab=Array.isArray(it)?it[1]:(it.sel||it.chk||it.btn)[1];const gq=Array.isArray(it)?it[5]:"";pg.appendChild(tick((typeof lab==="function"?lab():lab)+(gq==="gtop"?" (top)":gq==="gbase"?" (base)":""),!BRAND.off.includes(id),on=>flip(id,on),"rbc"));
             if(it.sel){const all=brandOptsOf(it);if(all.length>1){const ch=document.createElement("div");ch.className="rbch";
               all.forEach(o=>ch.appendChild(tick(String(o[1]),!(BRAND.hide[k]||[]).includes(String(o[0])),on=>{const h=(BRAND.hide[k]||[]).filter(x=>x!==String(o[0]));if(!on)h.push(String(o[0]));if(h.length)BRAND.hide[k]=h;else delete BRAND.hide[k];})));
               pg.appendChild(ch);}}}}
@@ -1106,7 +1132,7 @@ const SECFOLD={};   // 2.40: which palette sections the user has opened or close
 const URE={Blue:"#0B3CDE",Brown:"#8A4B20",Green:"#009245",Orange:"#F7931D",Purple:"#7A1FE6",Red:"#E10600","Light Flesh":"#F2C6A0","Medium Flesh":"#B07A55","Dark Flesh":"#5A2A0A",Yellow:"#F7EA00",White:"#F4F4F2",Black:"#111111"};
 /* The two core blanks that can be bought: blank size in mm, how each looks (stringer width in mm and strip colours, running the length of the board) and a rough stiffness figure for the flex meter. */
 /* Poplar and the birch core are made to fit the board (fit). sym = laminate colours from the centreline out, mirrored both sides: paulownia, birch under the insert rows, paulownia, then poplar. */
-const WOOD={Poplar:{fit:1,E:10.5,c:["#efe3c9","#e8d8b8","#f1e7d0","#e5d3b0"]},"Birch / Paulownia / Poplar":{fit:1,E:10.5,sym:["#e6e08f","#f3f0ea","#e6e08f"],c:["#e0c492","#d9ba84"]},"Poplar / Paulownia (Junk Supply)":{L:1600,W:310,T:10,w:20,E:7.5,c:["#d3b47c","#e6d6ae","#dabd88","#decb9e"]},"Poplar / Beech (Junk Supply)":{L:1630,W:320,T:9,w:20,E:10.5,c:["#d3b47c","#b48a5c","#dabd88","#a97f52"]},Custom:{custom:1,E:9,c:["#d3b47c","#c8a66c","#dabd88","#c4a064"]}};
+const WOOD={Poplar:{fit:1,E:10.5,c:["#efe3c9","#e8d8b8","#f1e7d0","#e5d3b0"]},"Birch / Paulownia / Poplar":{fit:1,E:10.5,sym:["#e6e08f","#f3f0ea","#e6e08f"],c:["#e0c492","#d9ba84"]},"Poplar / Paulownia (junksupply.com)":{L:1600,W:310,T:10,w:20,E:7.5,c:["#d3b47c","#e6d6ae","#dabd88","#decb9e"]},"Poplar / Beech (junksupply.com)":{L:1630,W:320,T:9,w:20,E:10.5,c:["#d3b47c","#b48a5c","#dabd88","#a97f52"]},"Poplar (skibaumarkt.de)":{L:1700,W:330,T:9,w:20.625,E:10.5,sym:["#efe3c9"],c:["#e8d8b8","#f1e7d0","#e5d3b0","#efe3c9"]},"Poplar / Beech (skibaumarkt.de)":{L:1700,W:330,T:9,w:20.625,E:10.5,sym:["#e6d6ae","#b48a5c"],c:["#dabd88","#e6d6ae","#d3b47c","#decb9e"]},Custom:{custom:1,E:9,c:["#d3b47c","#c8a66c","#dabd88","#c4a064"]}};
 const coreOpts=p=>brandOffer("coreMat",Object.keys(WOOD).filter(k=>!WOOD[k].fit));   // HØB Custom offers the two factory cores, home builds the two bought blanks
 function blankOf(p){const b=WOOD[p.coreMat]||WOOD[DEF.coreMat];if(!b.custom&&!b.fit)return b;      // a custom blank is glued up from the laminates chosen and is as long as the board needs
   const abs=p.sidewall==="ABS",wl=p.nl+p.rl+p.tl-(abs?p.nsp+p.tsp:0),m=(abs?0:p.bit)+10;
@@ -1274,7 +1300,7 @@ function normBuild(){                                                   // older
   if(OPEN&&P.moP>1)P.moP=.9;                                             // a vacuum cannot pull more than about 1 bar
   P.moType=P.build===BUILDS[1]?MOTYPE[1]:MOTYPE[0];
   if(RIBF&&!P.prSet){P.moP=3;P.prSet=1;}                                  // factory app: the press mould starts at 3 bar, once; after that the slider is yours
-  if(!WOOD[P.coreMat])P.coreMat=/ash|beech/i.test(P.coreMat)?"Poplar / Beech (Junk Supply)":/paulownia/i.test(P.coreMat)?"Poplar / Paulownia (Junk Supply)":P.coreMat;
+  if(!WOOD[P.coreMat])P.coreMat=/ash|beech/i.test(P.coreMat)?"Poplar / Beech (junksupply.com)":/paulownia/i.test(P.coreMat)?"Poplar / Paulownia (junksupply.com)":P.coreMat;
   if(!coreOpts(P).includes(P.coreMat)){P.coreMat="Custom";P.lamW=20;const n=Math.ceil((Math.max(P.nw,P.tw)+4+2*P.bit+10)/20);P.lamN=n%2?n:n+1;}
   brandNorm();
   if(P.casS<20)P.casS=20;if(SHARED(P))P.casTop=2;
@@ -1399,7 +1425,7 @@ const isBandit=()=>P.from==="bandit"||P.from==="b160"||banditShape(P),stdFor=()=
 function stdLook(v){const bd=v==="bandit"||v==="b160";ART.Top=stdTop(bd?6:5);topHome();ART.Base=bd?BANDITBASE:STDBASE;P.bS=v==="b160"?104:100;P.bX=0;P.bY=0;P.bR=0;P.swCol=bd?"Red":"Orange";P.topType="Matte";}   // stock look: HØB base, orange sidewalls, matte black top with the HØB logos in orange (Bandits: red)
 const ART={Top:null,Base:null};                                        // artwork images, held in memory only
 try{const s=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s&&typeof s==="object"){for(const k in DEF)if(typeof s[k]===typeof DEF[k])P[k]=s[k];if(s.topMat===undefined&&s.topType==="Semi-gloss")P.topMat="ICP 8210 clear polyamide, 0.4 mm (sublimation, gloss)";}}catch(e){}
-if(!CUSTOMER)try{if(!localStorage.getItem("hobcad.open.whole")){P.blank=1;localStorage.setItem("hobcad.open.whole","1");const s0=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s0&&typeof s0==="object"){s0.blank=1;localStorage.setItem("hobcad.design",JSON.stringify(s0));}}}catch(e){}if(!CUSTOMER)try{if(!localStorage.getItem("hobcad.open.sw8")){localStorage.setItem("hobcad.open.sw8","1");if(!P.name&&P.swW===7)P.swW=8;}}catch(e){}try{if(!localStorage.getItem("hobcad.open.custom")){localStorage.setItem("hobcad.open.custom","1");if(!P.name&&P.coreMat==="Poplar / Beech (Junk Supply)"){P.coreMat="Poplar";const s1=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s1&&typeof s1==="object"){s1.coreMat="Poplar";localStorage.setItem("hobcad.design",JSON.stringify(s1));}}}}catch(e){}P.exView="Board 3D";P.facView="Board";P.camber=Math.min(10,Math.max(-5,P.camber));normType();normBuild();
+if(!CUSTOMER)try{if(!localStorage.getItem("hobcad.open.whole")){P.blank=1;localStorage.setItem("hobcad.open.whole","1");const s0=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s0&&typeof s0==="object"){s0.blank=1;localStorage.setItem("hobcad.design",JSON.stringify(s0));}}}catch(e){}if(!CUSTOMER)try{if(!localStorage.getItem("hobcad.open.sw8")){localStorage.setItem("hobcad.open.sw8","1");if(!P.name&&P.swW===7)P.swW=8;}}catch(e){}try{if(!localStorage.getItem("hobcad.open.custom")){localStorage.setItem("hobcad.open.custom","1");if(!P.name&&P.coreMat==="Poplar / Beech (junksupply.com)"){P.coreMat="Poplar";const s1=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s1&&typeof s1==="object"){s1.coreMat="Poplar";localStorage.setItem("hobcad.design",JSON.stringify(s1));}}}}catch(e){}P.exView="Board 3D";P.facView="Board";P.camber=Math.min(10,Math.max(-5,P.camber));normType();normBuild();
 (e=>e.textContent=(CUSTOMER?"v":OPEN?"beta ":"factory ")+e.textContent)(document.querySelector(".build"));   // the label: "v1.42" in the customer edition, "factory 1.42" in the factory edition
 
 /* ───────── Geometry (pure, mm, x=0 at centre of running length, nose at −x) ───────── */
@@ -2322,7 +2348,7 @@ function draw(){tcPre(P);insFix(P);moFix(P);
     for(let gy=Math.ceil(planTop/step)*step;gy<yb;gy+=step)if(gy&&gy>planTop+20/s0)s+=`<text x="${vx+4/s0}" y="${gy-3/s0}" font-size="${fs}">${-gy}</text>`;
   }
   const sc=($("view").clientWidth||900)/vw,hr=6.5/sc,hit=20/sc,on=drag?drag.id:"";
-  const H=(id,x,y,sq,k=1)=>`<g class="h${on===id?" on":""}" data-h="${id}"><circle cx="${x}" cy="${y}" r="${hit}" fill="transparent"/>`+
+  const H=(id,x,y,sq,k=1)=>brandLockH(id)?"":`<g class="h${on===id?" on":""}" data-h="${id}"><circle cx="${x}" cy="${y}" r="${hit}" fill="transparent"/>`+
     (sq?`<rect x="${x-hr*.85}" y="${y-hr*.85}" width="${hr*1.7}" height="${hr*1.7}"`:`<circle cx="${x}" cy="${y}" r="${hr*k}"`)+
     ` fill="${on===id?"var(--fg)":"var(--accent)"}" stroke="var(--bg)" stroke-width="1.5" ${NS}/></g>`;
   s+=WSDRAW[WS]({g,h,x0,x1,vx,vw,pad,planTop,vh,profY,maxHW,atLimit,H,grid:GRID,M:MO,C:CA,KIT});
@@ -2791,7 +2817,7 @@ function buildPalette(){
       b.addEventListener("click",e=>{if(!e.detail)go();});});
     return r;
   };
-  SECTIONS[WS].forEach((sec,i)=>{
+  brandList(WS).forEach((sec,i)=>{
     if(brandOffSec(WS,sec))return;
     const d=document.createElement("details");const fk=WS+"/"+sec.t;d.open=fk in SECFOLD?SECFOLD[fk]:!sec.shut;d.addEventListener("toggle",()=>{SECFOLD[fk]=d.open;});d.id="sec_"+i;if(sec.roomy)d.className="roomy";if(sec.grp)d.dataset.grp=sec.grp;
     d.innerHTML=`<summary>${sec.t}</summary>`;const box=document.createElement("div");box.className="rows";
@@ -2819,7 +2845,7 @@ function buildPalette(){
 function groups(){document.querySelectorAll("[data-grp]").forEach(r=>{const f=VIS[r.dataset.grp];r.hidden=f?!f():false;});
   const pb=$("priceBox");if(pb){const pr=priceOf(P);pb.innerHTML=pr.lines.map(l=>`<div><span>${l[0]}</span><span>${money(l[1])}</span></div>`).join("")+`<div><span>Shipping</span><span>Included</span></div><div class="tot"><span>Total</span><span>${money(pr.total)}</span></div>`;}}
 function sync(){for(const k in P){const n=$("n_"+k),r=$("r_"+k);if(n)n.value=P[k];if(r)r.value=P[k];}}
-function setWS(ws){if(ws==="export"&&WS!=="export"){P.exView="Board 3D";P.facView="Board";}WS=ws;document.querySelectorAll(".tab").forEach(t=>{const o=t.dataset.ws===ws;t.classList.toggle("on",o);if(o)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current");});
+function setWS(ws){ws=brandWs(ws);if(ws==="export"&&WS!=="export"){P.exView="Board 3D";P.facView="Board";}WS=ws;document.querySelectorAll(".tab").forEach(t=>{const o=t.dataset.ws===ws;t.classList.toggle("on",o);if(o)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current");});
   Z={k:1,x:0,y:0};$("note").textContent="";buildPalette();draw();}
 document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>setWS(t.dataset.ws)));
 
@@ -3379,7 +3405,8 @@ $("bsave").addEventListener("click",()=>{const n=$("bname").value.trim(),note=$(
 
 /* ───────── Shaping by hand ───────── */
 const snap=(v,a,b,s=1)=>+Math.min(b,Math.max(a,Math.round(v/s)*s)).toFixed(2);
-function apply(id,x,y){
+function apply(id,x,y){const bk=brandKeep();try{apply0(id,x,y);}finally{brandBack(bk);}}
+function apply0(id,x,y){
   const h=P.rl/2,zOf=yy=>(view.profY-yy)/ZX,tOf=yy=>Math.min(10,(view.profY-yy)/ZC),fc=P.setback-P.stance/2,rc=P.setback+P.stance/2;
   switch(id){
     case"nt":P.nl=snap(-h-x,60,400);break;
