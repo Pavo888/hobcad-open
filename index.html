@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.45</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.46</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -907,6 +907,9 @@ function OPENSIZES(E,L,W,B){
 }
 
 const SECFOLD={};   // 2.40: which palette sections the user has opened or closed, by page and title, while the page is open
+
+// 2.46: the build name as shown. The Open edition has one build; what it is called follows the Export ticks and the sidewalls.
+function OBNAME(b){if(b!==BUILDS[2])return ONAMES[BUILDS.indexOf(b)]||b;return P.exBagM?"Vacuum bag mould":P.sidewall==="ABS"?"Cassette":"Cassette plate";}
 </script>
 <script>
 "use strict";
@@ -1067,7 +1070,7 @@ const OPENNOTE="Not a guide, build at your own risk.",HOMENOTE=OPEN?OPENNOTE:HOM
 const HOME=OPEN,FAC=!CUSTOMER,FACON=FAC,RIBF=false,PRESSF=FAC&&!OPEN,pressP=p=>({...p,moType:MOTYPE[1],ex_cas:0}),rib3=()=>isHP(P)?RIBF&&P.facView==="Mould 3D":P.exView==="Mould 3D";   // beta 1.41: the home builds (MDF rib mould, home press, vacuum bag kit, old cassette, ABS sidewalls) are switched off, not deleted. HOME=true brings them back. FAC = the factory edition: every core, hickory, and the shared cassette plate
 let WHOLE=1;try{if(localStorage.getItem("hobcad.whole")==="0")WHOLE=0;}catch(e){}   // customer edition: the Core page shows the whole core blank unless its tick box is cleared (kept per browser, not per board)
 const BANDITCORE=CUSTOMER?"Birch / Paulownia / Poplar":"Poplar";   // customer edition: both Bandits come with the dearer core
-const BUILDS=["HØB Custom","Home build press","Home build vacuum bag"],isHP=p=>p.build===BUILDS[0],ONAMES=["Vacuum table","Press mould","Vacuum bag"],BNAME=b=>OPEN?(ONAMES[BUILDS.indexOf(b)]||b):b;   // open edition: the same three builds under plain names
+const BUILDS=["HØB Custom","Home build press","Home build vacuum bag"],isHP=p=>p.build===BUILDS[0],ONAMES=["Vacuum table","Press mould","Vacuum bag"],BNAME=b=>OBNAME(b);   // open edition: the same three builds under plain names
 const ALU={rho:2.7,E:69000,yield:276,ymin:240,cte:23},PLATE_T=[3,2.5,2],plateR=t=>t*ALU.E/(2*ALU.ymin),plateT=p=>{if(SHARED(p))return PL.T;const k=Math.min(p.tipr,p.tailr);return PLATE_T.find(t=>k>=plateR(t))||2;};   // the plate is the thickest of 3, 2.5 or 2 mm that still springs back flat from the tightest kick: surface stress t·E/2R kept at or under the guaranteed minimum yield of 6061-T6 (240 MPa; typical is 276)                           // 6061-T6 handbook figures: g/cm3, MPa, MPa, µm/m/K
 const EXVIEWS=[["Board 3D","Board in 3D"],["Kit","Parts list"],["Steps","Assembly steps"],["Parts","Cut parts"],["Cassette","Cassette"],["Mould","Mould plans"],["Mould 3D","Mould in 3D"]];
 function normBuild(){                                                   // older saved boards carry the old build names; the mould type follows the build method
@@ -3034,7 +3037,7 @@ const ORDER={host:"",shop:"",upload:""};
 const orderLive=()=>!OPEN&&!!(ORDER.shop&&ORDER.upload&&location.hostname===ORDER.host);
 async function orderPack(no){const F=packageFiles();
   for(const side of["Top","Base"])if(P.ex_top&&printable(side)){try{F.push([fileStem()+"-"+side.toLowerCase()+"-print.pdf",await printPdf(side)]);}catch(e){}}
-  const d={app:"HØBcad",build:44,created:new Date().toISOString(),board:P.name||"unnamed",price:priceOf(P),mould:banditShape(P)?"stock mould, already made":stockMould(P)?"stock shape, mould not charged":P.hasMould?"customer has a mould":"new mould",originals:{top:custArt("Top")&&ART.Top.orig?ART.Top.oname||"top":null,base:custArt("Base")&&ART.Base.orig?ART.Base.oname||"base":null},graphics:{top:custArt("Top")?"custom":isStd(ART.Top)?"HØB top, "+(ART.Top.std===6?"red":"orange"):"black",base:isStd(ART.Base)?(ART.Base.name||"HØB base"):ART.Base?"custom":"none",baseNote:"base print PDF is mirrored for printing on the back; the base original is as drawn"},design:(({qty,baseFin,...d})=>d)(P)};if(no)d.order=no;if(OPEN){delete d.price;delete d.mould;d.design.build=BNAME(P.build);}   // open edition: nothing is ordered, so the file is just the design
+  const d={app:"HØBcad",build:44,created:new Date().toISOString(),board:P.name||"unnamed",price:priceOf(P),mould:banditShape(P)?"stock mould, already made":stockMould(P)?"stock shape, mould not charged":P.hasMould?"customer has a mould":"new mould",originals:{top:custArt("Top")&&ART.Top.orig?ART.Top.oname||"top":null,base:custArt("Base")&&ART.Base.orig?ART.Base.oname||"base":null},graphics:{top:custArt("Top")?"custom":isStd(ART.Top)?"HØB top, "+(ART.Top.std===6?"red":"orange"):"black",base:isStd(ART.Base)?(ART.Base.name||"HØB base"):ART.Base?"custom":"none",baseNote:"base print PDF is mirrored for printing on the back; the base original is as drawn"},design:(({qty,baseFin,...d})=>d)(P)};if(no)d.order=no;if(OPEN){delete d.price;delete d.mould;d.design.build=ONAMES[BUILDS.indexOf(P.build)]||P.build;}   // open edition: nothing is ordered, so the file is just the design
   F.push([fileStem()+(OPEN?"-design.json":"-order.json"),JSON.stringify(d,null,2)]);return zip(F);}
 ACTIONS.buy=()=>{if(!orderLive()){$("note").textContent="Total "+money(priceOf(P).total)+". Payment isn’t connected yet."+(CUSTOMER?"":" For now, download the build pack.");return;}
   try{localStorage.setItem("hobcad.design",JSON.stringify(P));localStorage.setItem("hobcad.order",String(Date.now()));}catch(e){}
