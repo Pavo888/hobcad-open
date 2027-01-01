@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.46</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.48</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -295,7 +295,7 @@ function brandOrder(){
   setTimeout(()=>{location.href=link(n);const m="Your email to "+brandName()+" is ready in your mail program. Attach "+file+" if you can.";document.getElementById("note").textContent=m;saveToast(m);},600);
 }
 /* A factory's own stock boards replace the built-in ones in the shapes menu. Their graphics load like any artwork. */
-function brandLoad(i){const b=BRAND.boards[i];if(!b)return;loadDesign(b.design,"");ART.Top=b.top?{...b.top}:null;ART.Base=b.base?{...b.base}:null;artKeep();buildPalette();draw();}
+function brandLoad(i){const b=BRAND.boards[i];if(!b)return;loadDesign(b.design,"");ART.Top=b.top?{...b.top}:null;ART.Base=b.base?{...b.base}:null;artKeep();buildPalette();draw();if(typeof stockMark==="function")stockMark(null,b.name||"");}
 function brandOnce(){                                   // a branded copy with its own boards opens a new visitor on the first of them, once
   if(!BRAND.boards.length)return false;
   let seen=1;try{const k="hobcad.brand."+BRAND.id;seen=localStorage.getItem(k);localStorage.setItem(k,"1");}catch(e){seen=0;}
@@ -1130,6 +1130,25 @@ const SECFOLD={};   // 2.40: which palette sections the user has opened or close
 
 // 2.46: the build name as shown. The Open edition has one build; what it is called follows the Export ticks and the sidewalls.
 function OBNAME(b){if(b!==BUILDS[2])return ONAMES[BUILDS.indexOf(b)]||b;return P.exBagM?"Vacuum bag mould":P.sidewall==="ABS"?"Cassette":"Cassette plate";}
+
+// 2.48 (Pav): the parts list title names the board. A typed name wins; an untouched stock shape shows its name from the Stock shapes menu
+// ("160 Twin"); once a Design, Core or Layup setting differs from what the stock shape loaded with, it is "unnamed board".
+// stockMark remembers what the shape looked like when it was picked (kept with the browser, so a reload still knows it).
+let STOCKAS=null;const STOCKFRESH=(()=>{try{return localStorage.getItem("hobcad.design")===null;}catch(e){return false;}})();
+try{STOCKAS=JSON.parse(localStorage.getItem("hobcad.open.stockas")||"null");}catch(e){}
+function stockKeys(){const K=[];for(const w of ["design","core","layup"])for(const s of SECTIONS[w]||[])for(const it of s.items||[]){const k=Array.isArray(it)?it[0]:(it.sel||it.chk||[])[0];if(typeof k==="string"&&k in DEF&&k!=="name"&&!K.includes(k))K.push(k);}return K;}
+function stockSnap(){const o={};for(const k of stockKeys())o[k]=P[k];return o;}
+function stockMark(key,title){const t=title||(STOCK.find(s=>s[0]===key)||[])[1];STOCKAS=t?{t,s:stockSnap()}:null;
+  try{localStorage.setItem("hobcad.open.stockas",JSON.stringify(STOCKAS));}catch(e){}
+  if(typeof WS==="string"&&WS==="export")draw();}
+function boardTitle(){if(P.name)return P.name;
+  if(STOCKAS&&STOCKAS.s&&Object.keys(STOCKAS.s).every(k=>STOCKAS.s[k]===P[k]||(typeof P[k]==="number"&&Math.abs(STOCKAS.s[k]-P[k])<1e-6)))return STOCKAS.t;
+  return "unnamed board";}
+// A new visitor opens on the first stock shape without picking it from the menu: mark it once the page has started.
+if(STOCKFRESH){let n=0;const go=()=>{let ok=false;try{ok=typeof P==="object"&&typeof STOCK==="object"&&typeof SHAPEKEYS==="object"&&typeof view==="object";}catch(e){}
+  if(!ok){if(++n<100)setTimeout(go,50);return;}
+  if(STOCKAS||P.name||(typeof BRAND==="object"&&BRAND.boards.length))return;
+  const d=STOCK.find(s=>SHAPEKEYS.every(k=>PRESETS[s[0]][k]===P[k]));if(d)stockMark(d[0]);};setTimeout(go,0);}
 <~HOB~/script>
 <~HOB~script>
 "use strict";
@@ -2249,7 +2268,7 @@ function kitText(g){
 }
 function drawKit(C){
   const{rows}=C.KIT,X=[-900,-735,-405,-350,62,232,480];let s="",y=0;
-  s+=`<text x="-900" y="0" font-size="26" style="fill:var(--fg)">${isHP(P)||!P.exBagM?"Parts list":"Flat-pack kit"}: ${esc(P.name||"unnamed board")}, ${esc(BNAME(P.build).toLowerCase())}</text>`;y=44;
+  s+=`<text x="-900" y="0" font-size="26" style="fill:var(--fg)">${isHP(P)||!P.exBagM?"Parts list":"Flat-pack kit"}: ${esc(boardTitle())}</text>`;y=44;
   ["Mark","Part","Qty","Material","Thickness","Size, mm","Drawing / source"].forEach((t,i)=>s+=`<text x="${X[i]}" y="${y}" font-size="16">${t}</text>`);
   s+=`<line x1="-900" y1="${y+9}" x2="900" y2="${y+9}" stroke="var(--muted)" ${NS}/>`;y+=10;
   for(const r of rows){if(r.sec){y+=34;s+=`<text x="-900" y="${y}" font-size="17" style="fill:var(--accent)">${esc(r.sec.toUpperCase())}</text>`;continue;}
@@ -3397,7 +3416,7 @@ async function loadArt(name){                                            // a sa
   let a=null;try{a=await artGet("board:"+name);}catch(e){}
   ART.Top=topIn(a&&a.Top);ART.Base=artIn(a&&a.Base);artKeep();buildPalette();draw();}
 $("preset").addEventListener("change",e=>{const v=e.target.value;e.target.value="";
-  if(v.startsWith("stock:brand"))brandLoad(+v.slice(11));else if(v.startsWith("stock:")){loadDesign(PRESETS[v.slice(6)],"");stdLook(v.slice(6));artKeep();buildPalette();draw();}else if(v.startsWith("mine:")){loadDesign(savedBoards()[v.slice(5)],v.slice(5));loadArt(v.slice(5));}});
+  if(v.startsWith("stock:brand"))brandLoad(+v.slice(11));else if(v.startsWith("stock:")){loadDesign(PRESETS[v.slice(6)],"");stdLook(v.slice(6));artKeep();buildPalette();draw();stockMark(v.slice(6));}else if(v.startsWith("mine:")){loadDesign(savedBoards()[v.slice(5)],v.slice(5));loadArt(v.slice(5));}});
 $("bname").addEventListener("input",e=>{P.name=e.target.value;try{localStorage.setItem("hobcad.design",JSON.stringify(P));}catch(_){}});
 $("bsave").addEventListener("click",()=>{const n=$("bname").value.trim(),note=$("note");
   if(!n){note.textContent="Give the board a name first, then Save.";$("bname").focus();return;}
