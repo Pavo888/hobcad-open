@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.38</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.40</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -376,7 +376,7 @@ function tcInner(g,fine){const c=g.te&&g.te.cut;if(!c||c.kind==="Square")return 
    The CAM page's controls work on the MC object instead of the board (PP, PD below; make.py points the palette builder at them). */
 const MCCTL=["Other / DXF only","GRBL / Shapeoko","Mach3 / Mach4","LinuxCNC","Centroid","Fanuc / Haas"];
 const MCBEDOLD={"600 × 400":[600,400],"800 × 800":[800,800],"1220 × 610 (4 × 2 ft)":[1220,610],"1220 × 1220 (4 × 4 ft)":[1220,1220]};   // 2.33: beds too short for a snowboard left the list; a saved one becomes Custom with its size
-const MCBEDS=[["1981 × 610 (78 × 24 in)",1981,610],["2134 × 610 (84 × 24 in)",2134,610],["2440 × 1220 (8 × 4 ft)",2440,1220],["2500 × 1300",2500,1300],["3000 × 1500",3000,1500],["3050 × 1525 (10 × 5 ft)",3050,1525],["Custom"]];
+const MCBEDS=[["1981 × 610 (78 × 24 in)",1981,610],["2134 × 610 (84 × 24 in)",2134,610],["2500 × 1300",2500,1300],["3000 × 1500",3000,1500],["3050 × 1525 (10 × 5 ft)",3050,1525],["Custom"]];
 /* 2.25 (Pav, 2026-12-31, "lets do that"): the insert choices on the Core page. "Hex base" and "Round flange" keep their saved names (the shared table is untouched);
    the second one reads "Hex nut, round base". "Custom" has its own shape, hole, base width and depth. The base thickness (P.insPD) is a Core setting for every type,
    so the core drawing, the spec sheet, the cut preview and the G-code use one number. A hex or round base gets a ROUND pocket, base width + 1 mm; a cone has no clearance. */
@@ -395,19 +395,20 @@ function insOf(p){
   return{label:INSLAB[k],hole:I.hole,pocket:I.pocket,pd:p.insPD>=.5&&p.insPD<=3?p.insPD:INSPD[k],shape:k==="Hex base"?"Hex":"Round",pk:k==="Hex base"&&p.insPocket==="Hex"?"hex":"round",base:18};}
 const STPWS=k=>WS==="design"||WS==="core"||WS==="cam"||WS==="graphics"||k==="moT"||k==="moSL"||k==="moSW";   // 2.35: which sliders carry step arrows
 // 2.38: the mould sheet's size. A preset, or Custom with its own Length and Width (an offcut)
-const moSh=p=>p.moSheet==="Custom"?[Math.max(+p.moSL||0,+p.moSW||0)||2440,Math.min(+p.moSL||1e9,+p.moSW||1e9)<1e9?Math.min(+p.moSL,+p.moSW):1220]:(SHEETS[p.moSheet]||[2440,1220]),moShTxt=p=>p.moSheet==="Custom"?moSh(p).join(" × "):p.moSheet;
+const moSh=p=>p.moSheet==="Custom"?[Math.max(+p.moSL||0,+p.moSW||0)||2400,Math.min(+p.moSL||1e9,+p.moSW||1e9)<1e9?Math.min(+p.moSL,+p.moSW):1200]:(SHEETS[p.moSheet]||[2400,1200]),moShTxt=p=>p.moSheet==="Custom"?moSh(p).join(" × "):p.moSheet;
 let MOOV=[null,false];const moOver=()=>{const k=JSON.stringify(P);if(MOOV[0]!==k){let o=false;try{o=!!mould(P,geometry(P)).nest.over;}catch(e){}MOOV=[k,o];}return MOOV[1];};
-function moFix(p){if(!(p.moT>=9&&p.moT<=30))p.moT=18;if(!(p.moSL>=300&&p.moSL<=3600))p.moSL=2440;if(!(p.moSW>=200&&p.moSW<=1600))p.moSW=1220;
+function moFix(p){if(!(p.moT>=9&&p.moT<=30))p.moT=18;if(!(p.moSL>=300&&p.moSL<=3600))p.moSL=2400;if(!(p.moSW>=200&&p.moSW<=1600))p.moSW=1200;
+  if(p.moSheet==="2440 × 1220"){if(p.name){p.moSheet="Custom";p.moSL=2440;p.moSW=1220;}else{p.moSheet="2400 × 1200";if(p.moSL===2440&&p.moSW===1220){p.moSL=2400;p.moSW=1200;}}}   // 2.40 (Pav): the 2440 x 1220 preset is gone. A named board keeps its sheet as Custom 2440 x 1220; the unnamed working design moves to 2400 x 1200
   // 2.37: once per browser, an unnamed design remembered from before 2.35 leaves the old mould cutter default (6) for the new one (12); named boards keep theirs
   try{if(!localStorage.getItem("hobcad.open.mo12")){localStorage.setItem("hobcad.open.mo12","1");if(!p.name&&+p.moBit===6){p.moBit=12;const s1=JSON.parse(localStorage.getItem("hobcad.design")||"null");if(s1&&typeof s1==="object"&&!s1.name&&+s1.moBit===6){s1.moBit=12;localStorage.setItem("hobcad.design",JSON.stringify(s1));}}}}catch(e){}}   // 2.35: the mould sheet thickness is a slider, 9 to 30 mm
 function insFix(p){if(!(p.insPD>=.5&&p.insPD<=3))p.insPD=INSPD[p.insType]||1;if(!(p.insHole>=5&&p.insHole<=14))p.insHole=11.5;if(!(p.insBase>=8&&p.insBase<=30))p.insBase=18;if(!(p.insCD>=.5&&p.insCD<=6))p.insCD=1;}
 function insPick(v){if(INSPD[v])P.insPD=INSPD[v];}                         // choosing a listed type sets its base thickness; the slider can then change it
 const insConeSpec=(p,I)=>`Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), cone countersink ${f2(I.pocket)} mm across at the face x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE), a ${insSink(I).ang} degree countersink bit`;
 const insKey=()=>[P.insType,P.insPD,P.insShape,P.insHole,P.insBase,P.insCD,P.insPocket].join("/");
-const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:"2440 × 1220 (8 × 4 ft)",mcBX:2440,mcBY:1220,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1,jobs:{},jD:6,jF:1500,jZ:3,jS:18000};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
+const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:"2500 × 1300",mcBX:2500,mcBY:1300,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1,jobs:{},jD:6,jF:1500,jZ:3,jS:18000};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
 const MC={...MCDEF};
 try{const s=JSON.parse(localStorage.getItem("hobcad.machine")||"null");if(s&&typeof s==="object")for(const k in MCDEF)if(typeof s[k]===typeof MCDEF[k])MC[k]=s[k];}catch(e){}
-if(!MCCTL.includes(MC.mcCtl))MC.mcCtl=MCDEF.mcCtl;if(MC.mcUnit!=="in")MC.mcUnit="mm";if(MC.mcZero!=="Centre")MC.mcZero="Corner";if(MCBEDOLD[MC.mcBed]){[MC.mcBX,MC.mcBY]=MCBEDOLD[MC.mcBed];MC.mcBed="Custom";}if(!MCBEDS.some(b=>b[0]===MC.mcBed))MC.mcBed=MCDEF.mcBed;
+if(!MCCTL.includes(MC.mcCtl))MC.mcCtl=MCDEF.mcCtl;if(MC.mcUnit!=="in")MC.mcUnit="mm";if(MC.mcZero!=="Centre")MC.mcZero="Corner";if(MCBEDOLD[MC.mcBed]){[MC.mcBX,MC.mcBY]=MCBEDOLD[MC.mcBed];MC.mcBed="Custom";}if(!MCBEDS.some(b=>b[0]===MC.mcBed)){MC.mcBed=MCDEF.mcBed;MC.mcBX=MCDEF.mcBX;MC.mcBY=MCDEF.mcBY;}   // 2.40 (Pav): the 2440 x 1220 bed left the list; a remembered one moves to the default, 2500 x 1300
 for(const k of["mcBX","mcBY"])if(!(MC[k]>=100&&MC[k]<=6000))MC[k]=MCDEF[k];
 for(const[k,a,b]of[["mcDw",1,50],["mcDa",1,13],["mcFw",100,6000],["mcFa",100,6000],["mcZw",.1,20],["mcZa",.1,12],["mcOA",0,30],["mcSw",3000,30000],["mcSa",3000,30000],["mcKO",.1,10],["mcKF",100,6000],["mcKZ",.1,3],["mcPD",.5,3]])if(!(MC[k]>=a&&MC[k]<=b))MC[k]=MCDEF[k];
 MC.mcLoc=MC.mcLoc?1:0;if(MC.mcTool!=="Router cutter")MC.mcTool="Drag knife";
@@ -886,6 +887,22 @@ function gcSaveAll(){const F=gcAllFiles();if(F)save(fileStem()+"-gcode-all-jobs.
 function gcBox(){const el=document.createElement("div");el.id="gcBox";
   el.innerHTML=`<button type="button" class="pbtn go" id="gcBtn">Download G-code</button><button type="button" class="pbtn" id="gcAll">Download all jobs (zip)</button><div class="ptxt" id="gcInfo" style="white-space:pre-line"></div><div class="ptxt" id="gcWarnTxt" style="color:var(--warn)">In beta. Air cut first.</div>`;
   el.querySelector("#gcBtn").addEventListener("click",gcSave);el.querySelector("#gcAll").addEventListener("click",gcSaveAll);return el;}
+
+/* 2.39 (Open only): two more step edges and three more bases, added to the shared tables when the page starts. Edge: w = width seen on the base (= base cut inset),
+   h = height of the steel, base = the base it is made for. Base: name, thickness, narrowest width the sheet is sure to be (its width tolerance, low end). */
+const BASEPREF={"4001 sintered, black, 1.4 mm":"Step 1.4","Sintered, clear, 1.4 mm":"Step 1.4","4001 sintered, black, 1.8 mm":"Step 1.8 Wide"};
+function OPENSIZES(E,L,W,B){
+  const add={"Step 1.2":["Step 1.4",{w:2.2,h:2,base:1.4,label:"1.4 mm base",m:"2.2 mm wide (1.4 mm base)"}],"Step 1.8":["Step 1.8 Wide",{w:2.5,h:2.5,base:1.8,label:"1.8 mm base",m:"2.5 mm wide (1.8 mm base)"}]};
+  const old=Object.entries(E);for(const[k]of old)delete E[k];
+  for(const[k,v]of old){E[k]=v;if(add[k])E[add[k][0]]=add[k][1];}
+  const i=L.findIndex(b=>b[1]>1.4);
+  L.splice(i<0?L.length:i,0,["4001 sintered, black, 1.4 mm",1.4,[325]],["Sintered, clear, 1.4 mm",1.4,[337]]);
+  L.push(["4001 sintered, black, 1.8 mm",1.8,[325]]);
+  for(const k of Object.keys(B))delete B[k];for(const k of Object.keys(W))delete W[k];
+  for(const b of L){B[b[0]]=b[1];W[b[0]]=b[2];}B.Custom=0;
+}
+
+const SECFOLD={};   // 2.40: which palette sections the user has opened or closed, by page and title, while the page is open
 </script>
 <script>
 "use strict";
@@ -936,8 +953,9 @@ const BASEW=Object.fromEntries(BASEL.map(b=>[b[0],b[2]]));
 const baseSheetW=(p,cut)=>{const w=BASEW[p.baseMat];return w?w.find(v=>v>=cut+5)||0:0;};
 const baseStock=(p,cut)=>{const w=baseSheetW(p,cut);return w?`, from a ${w} mm wide sheet`:BASEW[p.baseMat]?`, wider than this base is sold (${BASEW[p.baseMat].slice(-1)[0]} mm)`:"";};
 /* Choosing a base brings the edge made for that thickness (the nearest of 0.9, 1.2, 1.5, 1.8), unless the edge in use already suits it or is Custom. Choosing an edge never changes the base. An edge suits a base within EDGETOL mm. */
-const EDGETOL=.15,baseEdge=v=>{const t=BASES[v],E=STEPEDGE[P.edgeType];if(!t||!E||Math.abs(E.base-t)<=EDGETOL)return;let best="Step 1.2";for(const k of["Step 1.2","Step 0.9","Step 1.5","Step 1.8"])if(Math.abs(STEPEDGE[k].base-t)<Math.abs(STEPEDGE[best].base-t)-1e-9)best=k;P.edgeType=best;setTimeout(()=>{normBuild();buildPalette();draw();},0);};
+const EDGETOL=.15,baseEdge=v=>{const t=BASES[v],E=STEPEDGE[P.edgeType];if(E&&BASEPREF[v]){if(P.edgeType!==BASEPREF[v]){P.edgeType=BASEPREF[v];setTimeout(()=>{normBuild();buildPalette();draw();},0);}return;}if(!t||!E||Math.abs(E.base-t)<=EDGETOL)return;let best="Step 1.2";for(const k of["Step 1.2","Step 0.9","Step 1.4","Step 1.5","Step 1.8"])if(Math.abs(STEPEDGE[k].base-t)<Math.abs(STEPEDGE[best].base-t)-1e-9)best=k;P.edgeType=best;setTimeout(()=>{normBuild();buildPalette();draw();},0);};
 const BASES=Object.fromEntries([...BASEL.map(b=>[b[0],b[1]]),["Custom",0]]),baseTh=p=>BASES[p.baseMat]||p.baseT;   // thickness comes with the material; only Custom lets you set it
+OPENSIZES(STEPEDGE,BASEL,BASEW,BASES);
 /* Top sheets by their real names. t = thickness, w = the widths it is sold in, sub = takes sublimation, fin = finish. */
 const TOPS={"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)":{t:.4,w:[340,350],sub:1,fin:"matte"},"ICP 8210 clear polyamide, 0.4 mm (sublimation, gloss)":{t:.4,w:[340,350],sub:1,fin:"gloss"},
   "ICP 8210 clear polyamide, 0.5 mm (sublimation, matte)":{t:.5,w:[330,350,360],sub:1,fin:"matte"},"ICP 8210 clear polyamide, 0.5 mm (sublimation, gloss)":{t:.5,w:[330,350,360],sub:1,fin:"gloss"},"ICP 8210 clear polyamide, 0.5 mm (sublimation, brushed)":{t:.5,w:[330,350,360],sub:1,fin:"brushed"},
@@ -1033,7 +1051,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   hook("zin",()=>zoom(1/1.25));hook("zout",()=>zoom(1.25));hook("zfit",()=>{V3.dist=V3.last&&V3.last.M?V3.last.M.L*1.35:2700;});
 });
 const baseOpts=()=>CUSTOMER?Object.keys(BASES).slice(0,2):Object.keys(BASES);   // customer edition: the clear printing base or the black one only
-const SHEETS={"2400 × 1200":[2400,1200],"2440 × 1220":[2440,1220],"2500 × 1250":[2500,1250],"3050 × 1220":[3050,1220],"Custom":[2440,1220]};
+const SHEETS={"2400 × 1200":[2400,1200],"2500 × 1250":[2500,1250],"3050 × 1220":[3050,1220],"Custom":[2400,1200]};
 const HOMENOTE0="This shows how the kit fits together. It is not a guide to building a snowboard. Follow your resin maker’s instructions. You build at your own risk.";
 const MOTYPE=["Vacuum bag","Press, top and bottom"];
 /* Build methods. HØB Custom is the factory route: the page shows the order and nothing else. The two home builds add the cut parts, the cassette and the MDF rib mould. */
@@ -1075,7 +1093,7 @@ const DEF={
   /* graphics */ gSide:"Top",tS:100,tX:0,tY:0,tR:0,bS:100,bX:0,bY:0,bR:0,bleed:5,
   /* export */ build:"Home build vacuum bag",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,exBagM:0,ex_cas:1,fmtT:"DXF",lock:0,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
-  /* mould */ facView:"Board",exView:"Board 3D",moType:"Vacuum bag",moT:18,moSheet:"2440 × 1220",moSL:2440,moSW:1220,moN:8,moS:200,moH:80,moM:60,moSkin:5,moClr:.15,moBit:12,moP:.9,prSet:0,psdDpi:150,
+  /* mould */ facView:"Board",exView:"Board 3D",moType:"Vacuum bag",moT:18,moSheet:"2400 × 1200",moSL:2400,moSW:1200,moN:8,moS:200,moH:80,moM:60,moSkin:5,moClr:.15,moBit:12,moP:.9,prSet:0,psdDpi:150,
   /* HØBpress mould */ fpT:17,fpC:.4};
 const PRESETS={
   t160:{...DEF,nl:180,rl:1250,tl:180,nw:300,tw:300,type:"radial",r:9800,bias:0,stance:560,setback:0,nfull:55,nblunt:60,tfull:55,tblunt:60,camber:4,cset:0,crn:50,crt:50,tipr:520,tailr:520,coreMat:"Poplar"},
@@ -1123,7 +1141,7 @@ const SECTIONS={
   {t:"G-code",roomy:1,items:[["jS","Spindle, rpm",3000,30000,500,"mcRout"],{gc:1}]}],
  export:[
   {t:"View",grp:"homeb",roomy:1,items:[{sel:["exView","Show",()=>P.exBagM?EXVIEWS:EXVIEWS.filter(v=>!/^(Mould|Steps)/.test(v[0])),"home"]},{sel:["facView","Show",[["Board","Board in 3D"],["Kit","Parts list"],["Parts","Cut parts"],["Plate","Cassette plate"]],"hp"]}]},
-  {t:"Parts",grp:"homeb",items:[{chk:["ex_out","Finished outline"]},{chk:["ex_base","Base, edge subtracted"]},{chk:["ex_core","Core, wood and inserts"]},{chk:["ex_sw","Sidewall channel or ABS strip"]},
+  {t:"Parts",grp:"homeb",shut:1,items:[{chk:["ex_out","Finished outline"]},{chk:["ex_base","Base, edge subtracted"]},{chk:["ex_core","Core, wood and inserts"]},{chk:["ex_sw","Sidewall channel or ABS strip"]},
     {chk:["ex_top","Print files for artwork (PDF)"]},{chk:["ex_cprof","Core thickness profile (CSV)"]},{chk:["ex_camber","Camber profile (CSV)"]},{chk:["ex_spec","Spec sheet"]},{chk:["ex_cas","Cassette plate and top plate"]},{chk:["exBagM","Vacuum bag mould","home"]}]},
   {t:"Download",grp:"homeb",roomy:1,items:[{sel:["fmt","Drawing format",["DXF","SVG"],"home"]},{sel:["fmtT","Drawing format",["DXF"],"hp"]},{btn:["pkg","Download cut package (zip)","go"]},{btn:["savefile","Save design file (json)"]},{txt:"One zip with the kit parts list and assembly steps, a drawing per part, full size in millimetres, the profiles, a spec sheet, and a print PDF for each side that has artwork."},{txt:HOMENOTE}]},
   {t:"Cassette",grp:"oldcas",items:[["casM","End margin",30,150,5],["casS","Side margin",20,60,1],["casPin","Pin Ø",4,10,1],["casPos","Pin position %",25,75,5],["casStud","Edge pin gap",100,300,5],["casClr","Pin clearance",0,1,.1],["casTop","Top sheet",1,2,.5],
@@ -2575,7 +2593,7 @@ function buildPalette(){
     return r;
   };
   SECTIONS[WS].forEach((sec,i)=>{
-    const d=document.createElement("details");d.open=true;d.id="sec_"+i;if(sec.roomy)d.className="roomy";if(sec.grp)d.dataset.grp=sec.grp;
+    const d=document.createElement("details");const fk=WS+"/"+sec.t;d.open=fk in SECFOLD?SECFOLD[fk]:!sec.shut;d.addEventListener("toggle",()=>{SECFOLD[fk]=d.open;});d.id="sec_"+i;if(sec.roomy)d.className="roomy";if(sec.grp)d.dataset.grp=sec.grp;
     d.innerHTML=`<summary>${sec.t}</summary>`;const box=document.createElement("div");box.className="rows";
     for(const it of sec.items){
       let el;
