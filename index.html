@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.62</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.63</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -484,7 +484,7 @@ function mcDrawView(C){
    +`<text x="${bx+6*k}" y="${by-7*k}" font-size="${fs}" fill="var(--muted)">Bed ${mcLen(X)} × ${mcLen(Y)}${mcIn()?" in":" mm"}</text>`;
   if(q){for(const e of q.ents){const ref=/REF|CENTRELINE/.test(e.layer),at=`fill="none" stroke="${ref?"var(--muted)":col}" stroke-width="${ref?1:1.4}" ${NS}`;
       if(e.pts)s+=`<path ${at} d="${e.pts.map((v,i)=>(i?"L":"M")+v[0].toFixed(2)+" "+v[1].toFixed(2)).join("")}Z"/>`;
-      else if(e.c)s+=`<circle ${at} cx="${e.c[0].toFixed(2)}" cy="${e.c[1].toFixed(2)}" r="${e.c[2]}"/>`;
+      else if(e.c)s+=`<circle ${at} cx="${e.c[0].toFixed(2)}" cy="${spCamY(q,e).toFixed(2)}" r="${e.c[2]}"/>`;
       else if(e.line)s+=`<line ${at} x1="${e.line[0]}" y1="${e.line[1]}" x2="${e.line[2]}" y2="${e.line[3]}"/>`;}
     s+=`<text x="${bx+6*k}" y="${by+Y+18*k}" font-size="${fs}" style="fill:${col}">${esc(q.name)} ${mcLen(q.w)} × ${mcLen(q.h)}${mcIn()?" in":" mm"}${q.ok?"":", does not fit"}</text>`;}
   s+=`<path d="M${-14*k} 0H${14*k}M0 ${-14*k}V${14*k}" stroke="var(--accent)" stroke-width="2" ${NS}/><circle cx="0" cy="0" r="${5*k}" fill="none" stroke="var(--accent)" stroke-width="2" ${NS}/><text x="${9*k}" y="${-9*k}" font-size="${fs}" style="fill:var(--accent)">zero</text>`;
@@ -1198,6 +1198,9 @@ function spClipH(g,H){return g.split?H("cf",-g.h+(+P.clipF||0),0)+H("cr",g.h-(+P
 function tcPointY(g){let mx=-1e9,my=0;for(const q of g.outline){if(q[1]<=0)continue;if(q[0]>mx+.01){mx=q[0];my=q[1];}else if(q[0]>mx-.01&&q[1]>my)my=q[1];}return [mx,my];}
 function tcWidthH(g,H2){const q=tcPointY(g);return H2("tq",q[0],q[1]);}
 function tcWidthDrag(y){const g=geometry(P),c=g.te&&g.te.cut,y0=tcPointY(g)[1];let off=c&&c.W?c.W-2*y0:0;if(!(off>-15&&off<15))off=0;P.tcw=snap(2*Math.abs(y)+off,80,LIMITS.maxWidth,1);const c2=geometry(P).te.cut;if(c2&&c2.W&&P.tcw>c2.W+.05)P.tcw=Math.floor(c2.W);}
+
+/* 2.63 (Pav): in the CAM preview of a job cut bottom face up, the clip insert rings are drawn mirrored about the centreline like the cuts, so rings and cuts agree. Display only. */
+function spCamY(q,e){if(!/^CLIP_INSERT/.test(e.layer)||!/^(face|holes|sink)$/.test(q.job||""))return e.c[1];const c=q.ents.filter(o=>o.layer==="CLIP_INSERT_HOLE");if(!c.length)return e.c[1];return 2*c.reduce((a,o)=>a+o.c[1],0)/c.length-e.c[1];}
 </script>
 <script>
 "use strict";
