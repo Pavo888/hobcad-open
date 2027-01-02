@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.70</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.71</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1221,9 +1221,9 @@ function camBlankAuto(q){const b=camPartBox(q);if(!b)return null;const mg=camMgs
 function camBlank(q){const A=camBlankAuto(q);if(!A)return null;const c=MC.jobs[camBlankKey(q)],b=A.b,mg=A.mg;   // 2.66 (Pav): his own sheet or offcut size, typed in on the CAM page
   if(c&&c.L>0&&c.W>0&&(c.L!==A.L||c.W!==A.W)){A.own=1;A.L=c.L;A.W=c.W;}
   if(A.nest){A.x0=A.sx;A.y0=A.sy-A.W;A.fit=b.x>=A.x0-.01&&b.x+b.w<=A.x0+A.L+.01&&b.y>=A.y0-.01&&b.y+b.h<=A.sy+.01;A.pos=!mcCen();return A;}
-  A.x0=A.core&&!(mg[0]>0)?Math.floor(b.x+b.w/2-A.L/2):b.x-mg[0];   // 2.69 (Pav): Margin along also moves the core: its nose end starts that far from the stop (0 = in the middle, as before); across it stays in the middle, which is what lands it the same after turning over   // a core blank is only just bigger than the core, so the core sits in the middle of it both ways: that also lands it the same after the blank is turned over
+  A.x0=A.core?Math.floor(b.x+b.w/2-A.L/2):A.L-(b.w+2*mg[0])<1?b.x-mg[0]:b.x+b.w/2-A.L/2;A.gx=b.x-A.x0;   // 2.71 (Pav): a part also sits in the middle of a longer sheet along its length, the spare shared between the two ends; the margin along is the least material left at each end
   A.y0=b.y+b.h/2-A.W/2;   // 2.70 (Pav): every part sits in the middle of its sheet across, the spare width shared equally        // any other part sits the margin in from the corner
-  A.fit=A.core?b.w+mg[0]<=A.L+.01&&b.h+2*mg[1]<=A.W+.01:b.w+mg[0]<=A.L+.01&&b.h+2*mg[1]<=A.W+.01;
+  A.fit=A.core?b.w+2*mg[0]<=A.L+.01&&b.h+2*mg[1]<=A.W+.01:b.w+2*mg[0]<=A.L+.01&&b.h+2*mg[1]<=A.W+.01;
   A.pos=!mcCen();
   return A;}
 const camShift=q=>{const B=!mcCen()&&!(typeof window!=="undefined"&&window.CAMRAW)&&q&&camBlank(q);return B?[-B.x0,-(B.y0+B.W)]:[0,0];};   // what is added to drawing x and y so the sheet's corner is the zero
@@ -1236,7 +1236,7 @@ function camBlankTxt(q){const B=camBlank(q);if(!B)return"";const n=v=>mcIn()?(v/
     :`\n${q.name==="base"?P.baseMat+". ":""}Sheet ${n(B.L)} × ${n(B.W)}${u}${B.pos?", corner at zero":""}.${bad}`;}
 function camBlankHead(q,sh,fm,len){const B=camBlank(q);if(!B)return[];const cen=mcCen(),w=B.core?"BLANK":"SHEET";
   const bad=B.fit?[]:[`WARNING: THE PART DOES NOT FIT THIS ${w}.`];
-  const at=cen?"":` PUSH IT INTO THE CORNER STOP${sh?"":" AT X0 Y0"}. IT LIES TO X${fm(B.L+sh)} Y${fm(B.W+sh)}.`+(B.core?` ${B.mg[0]>0?`THE CORE STARTS ${len(B.mg[0])} IN FROM THE STOP ALONG X AND SITS IN THE MIDDLE OF THE BLANK ALONG Y, SO THE BLANK MUST BE THIS WIDE`:"THE CORE SITS IN THE MIDDLE OF THE BLANK BOTH WAYS, SO THE BLANK MUST BE THIS SIZE"} WITH STRAIGHT, SQUARE EDGES. PUSH IT INTO THE SAME CORNER FOR EVERY JOB, ALSO AFTER TURNING IT OVER.`:B.nest?` THE PARTS LIE ON IT AS DRAWN.`:` THE PART STARTS ${B.mg[0]?len(B.mg[0])+" IN FROM":"AT"} THE STOP ALONG X${B.W-B.b.h>.05?` AND SITS IN THE MIDDLE OF THE SHEET ALONG Y, ${len((B.W-B.b.h)/2)} IN FROM EACH EDGE`:""}.`);
+  const at=cen?"":` PUSH IT INTO THE CORNER STOP${sh?"":" AT X0 Y0"}. IT LIES TO X${fm(B.L+sh)} Y${fm(B.W+sh)}.`+(B.core?` THE CORE SITS IN THE MIDDLE OF THE BLANK BOTH WAYS, ${len(B.gx)} IN FROM THE STOP ALONG X, SO THE BLANK MUST BE THIS SIZE WITH STRAIGHT, SQUARE EDGES. PUSH IT INTO THE SAME CORNER FOR EVERY JOB, ALSO AFTER TURNING IT OVER.`:B.nest?` THE PARTS LIE ON IT AS DRAWN.`:` THE PART STARTS ${B.gx>.05?len(B.gx)+" IN FROM":"AT"} THE STOP ALONG X${B.W-B.b.h>.05?` AND SITS IN THE MIDDLE OF THE SHEET ALONG Y, ${len((B.W-B.b.h)/2)} IN FROM EACH EDGE`:""}.`);
   return[(B.core?`CORE BLANK ${len(B.L)} LONG X ${len(B.W)} WIDE.`:(q.name==="base"?`BASE: ${String(P.baseMat).toUpperCase()}. `:"")+`SHEET ${len(B.L)} X ${len(B.W)}.`)+at,...bad];}
 
 /* 2.67 (Pav): the home-build cutting DXFs use the same zero as the G-code: the corner of each drawing's own sheet, the part one shared margin in. Not with Centre zero, not SVG, not the HØB Custom pack. */
