@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.63</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.64</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -615,7 +615,7 @@ function insOf(p){
     return{label:"Custom, "+(cone?"cone countersink "+f2(Math.max(w,hole))+" mm":sh.toLowerCase()+" base "+f2(w)+" mm"),hole,pocket:cone?Math.max(w,hole):Math.max(w+1,hole),pd:+p.insCD||1,shape:sh,pk:cone?"cone":sh==="Hex"&&p.insPocket==="Hex"?"hex":"round",base:cone?Math.max(w,hole):w};}
   const k=INSERT[p.insType]?p.insType:"Round flange",I=INSERT[k];
   return{label:INSLAB[k],hole:I.hole,pocket:I.pocket,pd:p.insPD>=.5&&p.insPD<=3?p.insPD:INSPD[k],shape:k==="Hex base"?"Hex":"Round",pk:k==="Hex base"&&p.insPocket==="Hex"?"hex":"round",base:18};}
-const STPWS=k=>WS==="design"||WS==="core"||WS==="cam"||WS==="graphics"||k==="moT"||k==="moSL"||k==="moSW";   // 2.35: which sliders carry step arrows
+const STPWS=k=>WS==="design"||WS==="core"||WS==="cam"||WS==="graphics"||/^mo[A-Z]/.test(k)||k==="secX";   // 2.35: which sliders carry step arrows
 // 2.38: the mould sheet's size. A preset, or Custom with its own Length and Width (an offcut)
 const moSh=p=>p.moSheet==="Custom"?[Math.max(+p.moSL||0,+p.moSW||0)||2400,Math.min(+p.moSL||1e9,+p.moSW||1e9)<1e9?Math.min(+p.moSL,+p.moSW):1200]:(SHEETS[p.moSheet]||[2400,1200]),moShTxt=p=>p.moSheet==="Custom"?moSh(p).join(" × "):p.moSheet;
 let MOOV=[null,false];const moOver=()=>{const k=JSON.stringify(P);if(MOOV[0]!==k){let o=false;try{o=!!mould(P,geometry(P)).nest.over;}catch(e){}MOOV=[k,o];}return MOOV[1];};
