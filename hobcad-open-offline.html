@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.65</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.67</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -631,12 +631,12 @@ function insFix(p){if(!(p.insPD>=.5&&p.insPD<=3))p.insPD=INSPD[p.insType]||1;if(
 function insPick(v){if(INSPD[v])P.insPD=INSPD[v];}                         // choosing a listed type sets its base thickness; the slider can then change it
 const insConeSpec=(p,I)=>`Insert type: M6 stainless, ${I.label.toLowerCase()}, ${f2(insHt(p))} mm tall. Routing, measure your inserts first: through hole ${f2(I.hole)} mm (INSERT_HOLE), cone countersink ${f2(I.pocket)} mm across at the face x ${f2(I.pd)} mm deep in the base side of the core (INSERT_POCKET_BASE_SIDE), a ${insSink(I).ang} degree countersink bit`;
 const insKey=()=>[P.insType,P.insPD,P.insShape,P.insHole,P.insBase,P.insCD,P.insPocket].join("/");
-const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:"2500 × 1300",mcBX:2500,mcBY:1300,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1,jobs:{},jD:6,jF:1500,jZ:3,jS:18000};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
+const MCDEF={mcCtl:MCCTL[0],mcUnit:"mm",mcZero:"Corner",mcBed:"2500 × 1300",mcBX:2500,mcBY:1300,mcDw:6,mcFw:1500,mcZw:3,mcDa:3,mcFa:500,mcZa:.3,mcOA:0,mcLoc:1,mcSw:18000,mcSa:12000,mcTool:"Drag knife",mcKO:.5,mcKF:1200,mcKZ:1.3,mcPD:1,mcMx:0,mcMy:0,jobs:{},jD:6,jF:1500,jZ:3,jS:18000};   // 2.19: cutter, feed and depth per pass, one set for wood and plastic (w) and one for aluminium (a)
 const MC={...MCDEF};
 try{const s=JSON.parse(localStorage.getItem("hobcad.machine")||"null");if(s&&typeof s==="object")for(const k in MCDEF)if(typeof s[k]===typeof MCDEF[k])MC[k]=s[k];}catch(e){}
 if(!MCCTL.includes(MC.mcCtl))MC.mcCtl=MCDEF.mcCtl;if(MC.mcUnit!=="in")MC.mcUnit="mm";if(MC.mcZero!=="Centre")MC.mcZero="Corner";if(MCBEDOLD[MC.mcBed]){[MC.mcBX,MC.mcBY]=MCBEDOLD[MC.mcBed];MC.mcBed="Custom";}if(!MCBEDS.some(b=>b[0]===MC.mcBed)){MC.mcBed=MCDEF.mcBed;MC.mcBX=MCDEF.mcBX;MC.mcBY=MCDEF.mcBY;}   // 2.40 (Pav): the 2440 x 1220 bed left the list; a remembered one moves to the default, 2500 x 1300
 for(const k of["mcBX","mcBY"])if(!(MC[k]>=100&&MC[k]<=6000))MC[k]=MCDEF[k];
-for(const[k,a,b]of[["mcDw",1,50],["mcDa",1,13],["mcFw",100,6000],["mcFa",100,6000],["mcZw",.1,20],["mcZa",.1,12],["mcOA",0,30],["mcSw",3000,30000],["mcSa",3000,30000],["mcKO",.1,10],["mcKF",100,6000],["mcKZ",.1,3],["mcPD",.5,3]])if(!(MC[k]>=a&&MC[k]<=b))MC[k]=MCDEF[k];
+for(const[k,a,b]of[["mcDw",1,50],["mcDa",1,13],["mcFw",100,6000],["mcFa",100,6000],["mcZw",.1,20],["mcZa",.1,12],["mcOA",0,30],["mcSw",3000,30000],["mcSa",3000,30000],["mcKO",.1,10],["mcKF",100,6000],["mcKZ",.1,3],["mcPD",.5,3],["mcMx",0,100],["mcMy",0,100]])if(!(MC[k]>=a&&MC[k]<=b))MC[k]=MCDEF[k];
 MC.mcLoc=MC.mcLoc?1:0;if(MC.mcTool!=="Router cutter")MC.mcTool="Drag knife";
 const PP=()=>WS==="cam"?MC:P,PD=()=>WS==="cam"?MCDEF:DEF;                 // the palette builder reads and writes through these, so the CAM page's controls work on MC and every other page on the board
 function mcKeep(){const b=MCBEDS.find(q=>q[0]===MC.mcBed);if(b&&b[1]){MC.mcBX=b[1];MC.mcBY=b[2];}   // Custom starts from the last bed picked
@@ -650,7 +650,7 @@ if(!MC.jobs||typeof MC.jobs!=="object"||Array.isArray(MC.jobs)||MC.jobs===MCDEF.
 const JLIM={D:[1,50],F:[100,6000],Z:[.1,20],S:[3000,30000]},CJOBS={chan:"Sidewall channel",face:"Face bottom",holes:"Insert holes and pockets",sink:"Countersinks",top:"Core top"},CJFILE={chan:"Sidewall channel",face:"Core bottom face",holes:"Core bottom holes",sink:"Core bottom countersinks",top:"Core top"};
 const mcQ=()=>MCLAST.find(q=>q.name===MC.mcShow);
 for(const k of Object.keys(MC.jobs)){const m=/^core \d+ (.+)$/.exec(k),kind=m&&Object.keys(CJOBS).find(c=>CJOBS[c].toLowerCase()===m[1]);if(kind){if(!MC.jobs["core "+kind])MC.jobs["core "+kind]=MC.jobs[k];delete MC.jobs[k];}}   // settings saved by 2.26 and 2.27 under numbered names
-function jobSync(){for(const k of["jD","jF","jZ","jS"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}const st=document.getElementById("s_jT");if(st)st.value=MC.jT;}   // the sliders show the settings of the job in hand
+function jobSync(){for(const k of["jD","jF","jZ","jS","mcSL","mcSW"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}const st=document.getElementById("s_jT");if(st)st.value=MC.jT;}   // the sliders show the settings of the job in hand
 /* 2.31 (Pav): each job has a default tool that suits it, named by type. D mm, F mm/min, Z mm per pass, S rpm, t = the type, which is a recommendation only: every tool but the knife and the
    countersink bit is cut as a flat-ended cutter of its width. The core top is a flat end mill, not a ball nose: the core's thickness changes only along the board and the lines run along the board,
    so a flat end leaves a true surface where a ball nose would leave ridges between the lines. */
@@ -702,13 +702,15 @@ function mcDrawView(C){
   const[X,Y]=mcBedSize(),c=mcCen(),bx=c?-X/2:0,by=c?-Y/2:-Y,q=MCLAST.find(q=>q.name===MC.mcShow),k=C.vw/(document.getElementById("view").clientWidth||900),fs=13*k,col=q&&!q.ok?"var(--warn)":"var(--fg)";
   let s=`<rect x="${bx}" y="${by}" width="${X}" height="${Y}" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.5" ${NS}/>`
    +`<text x="${bx+6*k}" y="${by-7*k}" font-size="${fs}" fill="var(--muted)">Bed ${mcLen(X)} × ${mcLen(Y)}${mcIn()?" in":" mm"}</text>`;
-  if(q){for(const e of q.ents){const ref=/REF|CENTRELINE/.test(e.layer),at=`fill="none" stroke="${ref?"var(--muted)":col}" stroke-width="${ref?1:1.4}" ${NS}`;
+  const SF=camShift(q);
+  if(q){s+=`<g transform="translate(${SF[0].toFixed(2)} ${SF[1].toFixed(2)})">`;for(const e of q.ents){const ref=/REF|CENTRELINE/.test(e.layer),at=`fill="none" stroke="${ref?"var(--muted)":col}" stroke-width="${ref?1:1.4}" ${NS}`;
       if(e.pts)s+=`<path ${at} d="${e.pts.map((v,i)=>(i?"L":"M")+v[0].toFixed(2)+" "+v[1].toFixed(2)).join("")}Z"/>`;
       else if(e.c)s+=`<circle ${at} cx="${e.c[0].toFixed(2)}" cy="${spCamY(q,e).toFixed(2)}" r="${e.c[2]}"/>`;
       else if(e.line)s+=`<line ${at} x1="${e.line[0]}" y1="${e.line[1]}" x2="${e.line[2]}" y2="${e.line[3]}"/>`;}
-    s+=`<text x="${bx+6*k}" y="${by+Y+18*k}" font-size="${fs}" style="fill:${col}">${esc(q.name)} ${mcLen(q.w)} × ${mcLen(q.h)}${mcIn()?" in":" mm"}${q.ok?"":", does not fit"}</text>`;}
+    {const B=camBlank(q);if(B)s+=`<rect x="${B.x0}" y="${B.y0.toFixed(2)}" width="${B.L}" height="${B.W}" fill="none" stroke="${B.fit?"var(--muted)":"#c0392b"}" stroke-width="1" stroke-dasharray="6 5" ${NS}/>`;}
+    s+=`</g><text x="${bx+6*k}" y="${by+Y+18*k}" font-size="${fs}" style="fill:${col}">${esc(q.name)} ${mcLen(q.w)} × ${mcLen(q.h)}${mcIn()?" in":" mm"}${q.ok?"":", does not fit"}</text>`;}
   s+=`<path d="M${-14*k} 0H${14*k}M0 ${-14*k}V${14*k}" stroke="var(--accent)" stroke-width="2" ${NS}/><circle cx="0" cy="0" r="${5*k}" fill="none" stroke="var(--accent)" stroke-width="2" ${NS}/><text x="${9*k}" y="${-9*k}" font-size="${fs}" style="fill:var(--accent)">zero</text>`;
-  s+=cutSvg(q,k);mcFit();cutUI();return s;
+  s+=`<g transform="translate(${SF[0].toFixed(2)} ${SF[1].toFixed(2)})">`+cutSvg(q,k)+`</g>`;mcFit();cutUI();return s;
 }
 const mcLen=v=>mcIn()?(v/25.4).toFixed(1):String(Math.ceil(v-.01));
 function mcFit(){const box=document.getElementById("fitBox");if(!box)return;const all=MCLAST.filter(q=>!q.job||q.jno===1),bad=all.filter(q=>!q.ok);
@@ -718,10 +720,13 @@ const mcStats=()=>{const[X,Y]=mcBedSize();return`<span>Machine <b>${esc(MC.mcCtl
 function mcTab(){const t=document.querySelector('.tab[data-ws="cam"]');if(t&&typeof brandOffSec==="function")t.style.display=SECTIONS.cam.every(sec=>brandOffSec("cam",sec))?"none":"";}   // a branded copy can leave the CAM page out
 /* wording for the spec sheet and the cassette notes; with the machine left as it starts, the old wording stands */
 const mcZeroTxt=()=>mcCen()?"Zero is at the middle of the board's length, on its centreline":`Zero is ${FACM} mm outside the bottom-left corner of the cassette plate, so every coordinate is positive`;
-function mcNote(s){if(mcPlain())return s;const[X,Y]=mcBedSize();
+function mcNote(s){const[X,Y]=mcBedSize();
+  if(camDxfOn())return`All DXF drawings are full size in ${mcIn()?"inches":"millimetres"}, with the board lying horizontal and the nose on the left. Each cutting drawing has zero at the corner of its own sheet. The core sits in the middle of its blank. The finished outline and the other reference drawings keep zero ${FACM} mm outside the bottom-left corner of the cassette plate.${mcIn()?" The profile CSVs stay in millimetres.":""}`
+   +(MC.mcCtl===MCCTL[0]?"":`\r\nMachine: ${MC.mcCtl}, bed ${X} x ${Y} mm.`);
+  if(mcPlain())return s;
   return`All DXF drawings are full size in ${mcIn()?"inches":"millimetres"}, with the board lying horizontal and the nose on the left. ${mcZeroTxt()}. The board and cassette drawings all share that zero, so the parts overlay and the pin holes line up. Each mould sheet and skin${mcCen()?", and the top plate, has zero at its own middle":" has zero at its own bottom-left corner"}.${mcIn()?" SVG drawings and the profile CSVs stay in millimetres.":""}`
    +(MC.mcCtl===MCCTL[0]?"":`\r\nMachine: ${MC.mcCtl}, bed ${X} x ${Y} mm.`);}
-const mcDraw=s=>mcPlain()?s:`DRAWINGS (full size, ${mcIn()?"inches":"millimetres"}, nose on the left, ${mcCen()?"zero at the middle of the board's length on its centreline":`zero ${FACM} mm outside the bottom-left corner of the plate`}, same zero as the board drawings)`;
+const mcDraw=s=>camDxfOn()?`DRAWINGS (full size, ${mcIn()?"inches":"millimetres"}, nose on the left, zero at the corner of each sheet)`:mcPlain()?s:`DRAWINGS (full size, ${mcIn()?"inches":"millimetres"}, nose on the left, ${mcCen()?"zero at the middle of the board's length on its centreline":`zero ${FACM} mm outside the bottom-left corner of the plate`}, same zero as the board drawings)`;
 
 /* 2.19 (Pav, 2026-12-30, "go"): cut preview on the CAM page. For the drawing shown, the path the centre of the cutter would take is worked out from the drawing's cut layers, and can be
    played through: the cutter moves, the cut so far fills in, with a time estimate and a count of moves. NO machine code is written and nothing here is downloadable. It is a calculated
@@ -971,7 +976,7 @@ function cutShow(){
     const pc=document.getElementById("ckc");if(pc){pc.setAttribute("d",part);pc.setAttribute("stroke-width",od);}
     if(info){const o=J.ops[m.op],dn=CUTT>0&&CUTT<1;
       info.textContent=(J.job&&J.core?(/^(face|holes|sink)$/.test(J.job.k)?"Bottom face up. ":"Top face up. "):"")+`${J.mat[0].toUpperCase()+J.mat.slice(1)} ${f1(J.T)} mm. About ${cutClock(J.time)}, ${J.moves.length.toLocaleString("en")} moves.`   // 2.28 (Pav): two short lines, nothing else
-        +(J.job&&J.job.k==="chan"&&J.ops.length?`\nLeaves ${f2(J.T-Math.max(...J.ops.map(o=>o.dep)))} mm of wood.`:"");}}   // 2.29 (Pav): no "Preview only" line (it is a beta); the channel job says how much wood stays under the channel
+        +(J.job&&J.job.k==="chan"&&J.ops.length?`\nLeaves ${f2(J.T-Math.max(...J.ops.map(o=>o.dep)))} mm of wood.`:"")+camBlankTxt(mcQ());}}   // 2.29 (Pav): no "Preview only" line (it is a beta); the channel job says how much wood stays under the channel
   else if(info)info.textContent=J.none||(J.small||J.tight?"":"Nothing to cut in this drawing.");
   gcShow();
   if(wrn)wrn.textContent=[J.small?(J.core&&J.cnt&&J.cnt.pinS===J.small?`${J.small} pin hole${J.small>1?"s are":" is"} too small for this cutter: drill ${J.small>1?"them":"it"}.`:`${J.small} hole${J.small>1?"s are":" is"} smaller than the cutter: drill ${J.small>1?"them":"it"}.`):"",J.tight?`${J.tight} cut${J.tight>1?"s are":" is"} too narrow for the cutter.`:"",J.job&&J.job.k==="holes"&&J.cnt&&J.cnt.hexS?`The hex pockets need a cutter of ${INSREL} mm or less: they are not cut.`:"",J.miss?"The cutter does not reach into every corner.":"",J.core&&J.job&&J.job.k==="top"&&J.core.left>.2&&J.moves.length?`This wide flat cutter leaves the core up to ${f1(J.core.left)} mm too thick on its tapers.`:"",!J.knife&&J.moves.length&&J.ops.some(o=>o.np&&Math.min(J.Z,o.dep)>(o.D||J.D)+1e-9)?`Depth per pass is more than the cutter is wide: a heavy cut. Check the cutter's flute length.`:"",J.wide?"The outline cut is bigger than the core blank.":"",/^mould sheet/.test(q.name)&&moOver()?"Some ribs do not fit this sheet size and are left out.":"",J.knife&&J.knife.z<J.T-.001?`The blade depth is less than the ${f1(J.T)} mm sheet: it will not cut through.`:""].filter(Boolean).join("\n");
@@ -1030,7 +1035,8 @@ const gcSlug=s=>gcPlain(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|
 /* The G-code for one drawing: {files:[[name,text]…], info:[…per file]} or {err}. */
 function gcFiles(q){
   const d=GCD[MC.mcCtl];if(!d)return{err:"No G-code for “"+MCCTL[0]+"”. Choose your controller in Machine."};
-  const J=cutJob(q);if(!J||J.none||!J.moves.length)return{err:J&&J.none||(J&&J.tight?"The cutter is too wide for this cut.":q.job?"Nothing to cut in this job.":"Nothing to cut in this drawing.")};
+  let J=cutJob(q);if(!J||J.none||!J.moves.length)return{err:J&&J.none||(J&&J.tight?"The cutter is too wide for this cut.":q.job?"Nothing to cut in this job.":"Nothing to cut in this drawing.")};
+  const SF=camShift(q),SFB=!mcCen()&&!(typeof window!=="undefined"&&window.CAMRAW)&&!!camBlank(q);if(SFB)J={...J,moves:J.moves.map((m,i)=>{const o=!i&&!m.x0&&!m.y0;const cx=v=>SFB&&v<0&&v>-1?0:v,cy=v=>SFB&&v>0&&v<1?0:v;return{...m,x0:o?0:cx(m.x0+SF[0]),x1:cx(m.x1+SF[0]),y0:o?0:cy(m.y0+SF[1]),y1:cy(m.y1+SF[1])};})};   // 2.67: the moves go with the sheet into the corner
   const IN=mcIn(),u=IN?1/25.4:1,dp=IN?4:3,[BX,BY]=mcBedSize(),cen=mcCen(),S=Math.round(J.S),F=J.F,TOL=.001;
   const fm=v=>{const s=(v*u).toFixed(dp);return/^-0\.0+$/.test(s)?s.slice(1):s;},ff=v=>(v*u).toFixed(IN?2:1),len=v=>IN?(v/25.4).toFixed(3)+" IN":f1(v)+" MM";
   const x0=cen?-BX/2:0,x1=cen?BX/2:BX,y0=cen?-BY/2:0,y1=cen?BY/2:BY;
@@ -1057,7 +1063,7 @@ function gcFiles(q){
     if(bad)return{err:"No G-code: "+bad+(G.length>1?" ("+g.n+")":"")+"."};
     const H=[`HOBCAD BETA ${gcVer()} G-CODE FOR ${MC.mcCtl}`,GCWARN,
       `BOARD ${P.name||"UNNAMED"}. DRAWING ${q.job?"core":q.name}.`+(J.job?` JOB ${J.job.no} OF ${J.job.of}, ${J.job.n}.`:""),
-      `SHEET = ${J.mat}, ${len(J.T)} THICK.`,
+      `SHEET = ${J.mat}, ${len(J.T)} THICK.`,...camBlankHead(q,sh,fm,len),
       ...(J.knife?[`TOOL = DRAG KNIFE, BLADE OFFSET ${IN?(J.knife.d/25.4).toFixed(4)+" IN":f2(J.knife.d)+" MM"}. FIT IT BEFORE YOU START. NO TOOL CHANGE AND NO TOOL LENGTH OFFSET IN THIS FILE.`,
         `NO SPINDLE. THIS FILE NEVER STARTS IT. KEEP THE SPINDLE OFF AND FREE TO TURN, OR USE A KNIFE THAT SWIVELS IN ITS OWN HOLDER.`,
         `FEED ${ff(F)}, PLUNGE ${ff(F/3)} ${IN?"IN":"MM"}/MIN. ONE PASS, BLADE DEPTH ${IN?(J.knife.z/25.4).toFixed(4)+" IN":f2(J.knife.z)+" MM"}. CUT ON A CUTTING MAT.`,
@@ -1067,7 +1073,7 @@ function gcFiles(q){
       `SPINDLE ${S} RPM, THEN A ${GCWARM} S PAUSE TO RUN UP.`,
       `FEED ${ff(F)}, PLUNGE ${ff(F/3)} ${IN?"IN":"MM"}/MIN. DEPTH PER PASS ${len(J.Z)}.`]),
       `UNITS = ${IN?"INCH, G20":"MM, G21"}. ABSOLUTE. STRAIGHT MOVES ONLY.`,
-      sh?`X0 Y0 = ${len(sh)} LEFT OF AND ${len(sh)} BELOW THE ZERO OF THE DXF DRAWING, WHICH IS THE CORNER OF THE SHEET. THAT KEEPS EVERY MOVE ON THE PLUS SIDE OF ZERO.`:`X0 Y0 = THE ZERO OF THE DXF DRAWING. ZERO SETTING = ${MC.mcZero}.`,
+      SFB?(sh?`X0 Y0 = ${len(sh)} LEFT OF AND ${len(sh)} BELOW THE CORNER OF THE SHEET, BECAUSE THE CUTTER RUNS PAST THE SHEET'S EDGE. THAT KEEPS EVERY MOVE ON THE PLUS SIDE OF ZERO.`:`X0 Y0 = THE CORNER OF THE SHEET, AS IN THE DXF DRAWING FROM THE CUT PACKAGE.`):sh?`X0 Y0 = ${len(sh)} LEFT OF AND ${len(sh)} BELOW THE ZERO OF THE DXF DRAWING, WHICH IS THE CORNER OF THE SHEET. THAT KEEPS EVERY MOVE ON THE PLUS SIDE OF ZERO.`:`X0 Y0 = THE ZERO OF THE DXF DRAWING. ZERO SETTING = ${MC.mcZero}.`,
       `Z0 = THE TOP FACE OF THE SHEET AS IT LIES. DEEPEST CUT Z${fm(zmin)}. SAFE HEIGHT Z${fm(GCSAFE)}.`,
       `TRAVEL X ${fm(bx0)} TO ${fm(bx1)}, Y ${fm(by0)} TO ${fm(by1)}. BED ${fm(BX)} BY ${fm(BY)}.`,
       `ABOUT ${cutClock(t)}, ${n} MOVES. THE TIME DOES NOT COUNT SPEEDING UP AND SLOWING DOWN.`,
@@ -1076,7 +1082,7 @@ function gcFiles(q){
     if(J.tight)H.push(`${J.tight} CUT${J.tight>1?"S":""} TOO NARROW FOR THE CUTTER ${J.tight>1?"ARE":"IS"} NOT IN THIS G-CODE.`);
     if(J.miss)H.push(`THE CUTTER DOES NOT REACH INTO EVERY CORNER.`);
     if(J.wide)H.push(`THE OUTLINE CUT IS BIGGER THAN THE CORE BLANK.`);
-    if(J.core){const C=J.core,yc=fm(-(C.ys[0]+C.ys[C.ys.length-1])/2);
+    if(J.core){const C=J.core,yc=fm(sh-SF[1]-(C.ys[0]+C.ys[C.ys.length-1])/2);
       if(g.f==="chan")H.push(`TOP FACE UP. THE CHANNEL STOPS 1 MM SHORT OF THE BOTTOM FACE.`+(C.strip?` SPLITBOARD: THE CENTRE CHANNEL, ${len(bbox(C.strip).h)} WIDE, IS CUT IN THIS FILE TOO, AFTER THE SIDEWALL CHANNEL.`:``));
       const flip=C.chan?`TURN THE BLANK OVER, BOTTOM FACE UP, NOSE AT THE SAME END, WITH THE CORE CENTRELINE AT Y${yc} AS BEFORE.`:`BOTTOM FACE UP. THE CORE CENTRELINE IS AT Y${yc}.`;
       if(g.f==="face")H.push(`${flip} SET Z0 ON THIS FACE. THIS FILE FACES ${len(C.skim)} OFF IT${C.chan?", WHICH OPENS THE URETHANE":""}.`);
@@ -1421,6 +1427,46 @@ function tcWidthDrag(y){const g=geometry(P),c=g.te&&g.te.cut,y0=tcPointY(g)[1];l
 
 /* 2.63 (Pav): in the CAM preview of a job cut bottom face up, the clip insert rings are drawn mirrored about the centreline like the cuts, so rings and cuts agree. Display only. */
 function spCamY(q,e){if(!/^CLIP_INSERT/.test(e.layer)||!/^(face|holes|sink)$/.test(q.job||""))return e.c[1];const c=q.ents.filter(o=>o.layer==="CLIP_INSERT_HOLE");if(!c.length)return e.c[1];return 2*c.reduce((a,o)=>a+o.c[1],0)/c.length-e.c[1];}
+
+/* 2.66 (Pav): the CAM page and the G-code say what goes on the bed and where. A core blank is centred on the core drawing (its centreline on the drawing's centreline, equal spare at each end,
+   the nose end on a whole mm) and the nose end (low X) goes against a stop, so the blank comes back to the same place after it is turned over. The base is a sheet at least 10 mm bigger all round. */
+function camPartBox(q){if(!q||!q.ents)return null;const pts=q.ents.filter(e=>e.pts&&!/REF|CENTRELINE/.test(e.layer)).flatMap(e=>e.pts);return pts.length?bbox(pts):null;}
+const camBlankKey=q=>"blank "+(q.job?"core":q.name);
+const camMgs=q=>{const f=q&&!q.job&&!cutKn(q)?10:0,g=v=>Math.max(f,+v>=0&&+v<=100?+v:0);return[g(MC.mcMx),g(MC.mcMy)];};   // 2.67 (Pav): margin along and across, 0 to start with; a part cut out with a router keeps 10 mm so the cutter stays on the sheet
+function camBlankAuto(q){const b=camPartBox(q);if(!b)return null;const mg=camMgs(q);   // 2.67 (Pav): every sheet lies in the same corner, at zero, and the part starts one shared margin in from it (drawing y runs down, G-code Y = -y)
+  if(q.job){const k=blankOf(P);if(!k||!k.L||!k.W)return null;return{core:1,b,mg,L:Math.max(k.L,Math.ceil(b.w-.01)),W:Math.max(k.W,Math.ceil(b.h-.01))};}   // with ABS sidewalls the glued-up blank is as long as the drawing, spacers and all
+  const S=q.ents.find(e=>e.layer==="SHEET_REF"&&e.pts);if(S){const sb=bbox(S.pts);return{b,mg,nest:1,sx:sb.x,sy:sb.y+sb.h,L:Math.ceil(sb.w-.01),W:Math.ceil(sb.h-.01)};}   // a mould sheet is drawn as a whole sheet with its parts laid out on it: they stay where they are drawn
+  return{b,mg,L:Math.ceil(b.w+2*mg[0]-.01),W:Math.ceil(b.h+2*mg[1]-.01)};}
+function camBlank(q){const A=camBlankAuto(q);if(!A)return null;const c=MC.jobs[camBlankKey(q)],b=A.b,mg=A.mg;   // 2.66 (Pav): his own sheet or offcut size, typed in on the CAM page
+  if(c&&c.L>0&&c.W>0&&(c.L!==A.L||c.W!==A.W)){A.own=1;A.L=c.L;A.W=c.W;}
+  if(A.nest){A.x0=A.sx;A.y0=A.sy-A.W;A.fit=b.x>=A.x0-.01&&b.x+b.w<=A.x0+A.L+.01&&b.y>=A.y0-.01&&b.y+b.h<=A.sy+.01;A.pos=!mcCen();return A;}
+  A.x0=A.core?Math.floor(b.x+b.w/2-A.L/2):b.x-mg[0];   // a core blank is only just bigger than the core, so the core sits in the middle of it both ways: that also lands it the same after the blank is turned over
+  A.y0=A.core?b.y+b.h/2-A.W/2:b.y+b.h+mg[1]-A.W;        // any other part sits the margin in from the corner
+  A.fit=A.core?b.w<=A.L+.01&&b.h<=A.W+.01:b.w+mg[0]<=A.L+.01&&b.h+mg[1]<=A.W+.01;
+  A.pos=!mcCen();
+  return A;}
+const camShift=q=>{const B=!mcCen()&&!(typeof window!=="undefined"&&window.CAMRAW)&&q&&camBlank(q);return B?[-B.x0,-(B.y0+B.W)]:[0,0];};   // what is added to drawing x and y so the sheet's corner is the zero
+for(const[k,f]of[["mcSL","L"],["mcSW","W"]])Object.defineProperty(MC,k,{get(){const q=mcQ(),B=q&&camBlank(q);return B?B[f]:0;},
+  set(v){const q=mcQ(),A=q&&camBlankAuto(q);if(!A)return;const key=camBlankKey(q),c=MC.jobs[key]&&typeof MC.jobs[key]==="object"?MC.jobs[key]:{L:A.L,W:A.W};c[f]=Math.round(+v)||A[f];
+    if(c.L===A.L&&c.W===A.W)delete MC.jobs[key];else MC.jobs[key]=c;},enumerable:false,configurable:true});
+function camBlankTxt(q){const B=camBlank(q);if(!B)return"";const n=v=>mcIn()?(v/25.4).toFixed(2):String(+v.toFixed(1)),u=mcIn()?" in":" mm";
+  const bad=B.fit?"":" The part does not fit it.";
+  return B.core?`\nBlank ${n(B.L)} × ${n(B.W)}${u}${B.pos?", corner at zero":""}.${bad}`
+    :`\n${q.name==="base"?P.baseMat+". ":""}Sheet ${n(B.L)} × ${n(B.W)}${u}${B.pos?", corner at zero":""}.${bad}`;}
+function camBlankHead(q,sh,fm,len){const B=camBlank(q);if(!B)return[];const cen=mcCen(),w=B.core?"BLANK":"SHEET";
+  const bad=B.fit?[]:[`WARNING: THE PART DOES NOT FIT THIS ${w}.`];
+  const at=cen?"":` PUSH IT INTO THE CORNER STOP${sh?"":" AT X0 Y0"}. IT LIES TO X${fm(B.L+sh)} Y${fm(B.W+sh)}.`+(B.core?` THE CORE SITS IN THE MIDDLE OF THE BLANK BOTH WAYS, SO THE BLANK MUST BE THIS SIZE WITH STRAIGHT, SQUARE EDGES. PUSH IT INTO THE SAME CORNER FOR EVERY JOB, ALSO AFTER TURNING IT OVER.`:B.nest?` THE PARTS LIE ON IT AS DRAWN.`:(B.mg[0]||B.mg[1]?` THE PART STARTS ${len(B.mg[0])} IN FROM THE STOP ALONG X AND ${len(B.mg[1])} ALONG Y.`:` THE PART STARTS AT THE STOP.`));
+  return[(B.core?`CORE BLANK ${len(B.L)} LONG X ${len(B.W)} WIDE.`:(q.name==="base"?`BASE: ${String(P.baseMat).toUpperCase()}. `:"")+`SHEET ${len(B.L)} X ${len(B.W)}.`)+at,...bad];}
+
+/* 2.67 (Pav): the home-build cutting DXFs use the same zero as the G-code: the corner of each drawing's own sheet, the part one shared margin in. Not with Centre zero, not SVG, not the HØB Custom pack. */
+const camDxfOn=()=>!mcCen()&&!isHP(P)&&P.fmt!=="SVG"&&!(typeof window!=="undefined"&&window.CAMRAW);
+function camPack(F){if(FITREC||!camDxfOn())return F;
+  let Q=[];const rec=new Map();try{Q=mcParts();FITREC=rec;packageFiles0();}catch(e){return F;}finally{FITREC=null;}
+  const st=fileStem(),core=Q.find(q=>q.job);
+  return F.map(([n,t])=>{if(typeof t!=="string"||!/\.dxf$/.test(n))return[n,t];const r=rec.get(t);if(!r)return[n,t];
+    const name=(n.startsWith(st+"-")?n.slice(st.length+1):n).replace(/\.dxf$/,"").replace(/-/g," "),q=name==="core"||name==="sidewall channel"?core:Q.find(q=>q.name===name);if(!q)return[n,t];
+    const SF=camShift(q);return SF[0]||SF[1]?[n,dxfDoc(moveEnts(r.ents,[-SF[0],-SF[1]]))]:[n,t];});}
+for(const k of["mcMx","mcMy"]){let v=+MC[k]>=0&&+MC[k]<=100?+MC[k]:0;Object.defineProperty(MC,k,{get:()=>v,set(x){v=+x;queueMicrotask(jobSync);},enumerable:true,configurable:true});}   // the sheet boxes follow the margin
 <~HOB~/script>
 <~HOB~script>
 "use strict";
@@ -1657,7 +1703,7 @@ const SECTIONS={
   {t:"Template and print file",items:[{btn:["gtpl","Download template (PSD)"]},{btn:["gtplpdf","Download template (PDF)"]},{btn:["gpdf","Download print file (PDF)","go","full"]}]}],
  cam:[
   {t:"Machine",roomy:1,items:[{sel:["mcCtl","Controller",MCCTL]},{sel:["mcUnit","Units",[["mm","mm"],["in","inch"]]]},{sel:["mcZero","Zero",["Corner","Centre"]]},{sel:["mcBed","Bed",MCBEDS.map(b=>b[0])]},["mcBX","Bed length",300,4000,10,"mcCus"],["mcBY","Bed width",300,2500,10,"mcCus"]]},
-  {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},{fit:1}]},
+  {t:"Fits the bed",roomy:1,items:[{sel:["mcShow","Drawing",mcNames]},["mcSL","Sheet length",100,4000,1,"mcSheet"],["mcSW","Sheet width",50,2500,1,"mcSheet"],["mcMx","Margin along",0,100,1,"mcSheet"],["mcMy","Margin across",0,100,1,"mcSheet"],{fit:1}]},
   {t:"Cut preview",roomy:1,items:[{sel:["mcTool","Cut with",["Drag knife","Router cutter"],"mcBaseD"]},["mcKO","Blade offset",.1,10,.05,"mcKnife"],["mcKF","Feed, mm/min",100,6000,50,"mcKnife"],["mcKZ","Blade depth",.1,3,.05,"mcKnife"],{txt:"",id:"toolTxt",grp:"mcSinkJ"},{sel:["jT","Tool",[["upcut end mill","Upcut"],["downcut end mill","Downcut"],["compression end mill","Compression"],["single-flute end mill","Single-flute"],["surfacing bit","Surfacing"]],"mcCut"]},["jD","Tool size",1,50,.05,"mcCut"],["jF","Feed, mm/min",100,6000,50,"mcRout"],["jZ","Depth per pass",.1,20,.1,"mcRout"],["mcOA","Outline extra",0,30,1,"mcTrim"],{chk:["mcLoc","Drill pin holes (cassette locating)","mcCoreD"]},{cut:1}]},
   {t:"G-code",roomy:1,items:[["jS","Spindle, rpm",3000,30000,500,"mcRout"],{gc:1}]}],
  export:[
@@ -1678,7 +1724,7 @@ const SECTIONS={
 };
 {const E=SECTIONS.export,mv=g=>{const m=E.splice(E.findIndex(s=>s.grp===g),1)[0];E.splice(E.findIndex(s=>s.t==="Download"),0,m);};mv("oldcas");mv("plsec");}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
-const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcSinkJ:()=>CUTMAT!=="k"&&!!(mcQ()&&mcQ().job==="sink"),mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcSq:()=>P.tailCut==="Square",tpOn:()=>tpOn(P),tbOn:()=>P.tailCut!=="Swallowtail",tfOn:()=>P.tailCut!=="Swallowtail",tcSw:()=>P.tailCut==="Swallowtail",splitOn:()=>!!P.split,splitStop:()=>!!P.split&&P.spEdge==="Stop short",clipIns:()=>!!P.split&&P.clipType!=="Through board",splitOff:()=>!P.split,splitFree:()=>!!P.split&&!spPre(P),never:()=>false,tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror&&!P.split,
+const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcSinkJ:()=>CUTMAT!=="k"&&!!(mcQ()&&mcQ().job==="sink"),mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcSheet:()=>!!(mcQ()&&camBlank(mcQ())),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcSq:()=>P.tailCut==="Square",tpOn:()=>tpOn(P),tbOn:()=>P.tailCut!=="Swallowtail",tfOn:()=>P.tailCut!=="Swallowtail",tcSw:()=>P.tailCut==="Swallowtail",splitOn:()=>!!P.split,splitStop:()=>!!P.split&&P.spEdge==="Stop short",clipIns:()=>!!P.split&&P.clipType!=="Through board",splitOff:()=>!P.split,splitFree:()=>!!P.split&&!spPre(P),never:()=>false,tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror&&!P.split,
   full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide])&&!BRAND.boards.length,rbmail:()=>!!brandMail(),inscustom:()=>!CUSTOMER&&P.insH===0,insStd:()=>!CUSTOMER&&P.insType!=="Custom",insCus:()=>!CUSTOMER&&P.insType==="Custom",moCus:()=>P.moSheet==="Custom",insHexP:()=>!CUSTOMER&&insOf(P).shape==="Hex"};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
@@ -3202,7 +3248,7 @@ function specSheet(g){
    ...(!isHP(P)&&P.ex_cas&&!SHARED(P)?(C=>[`CASSETTE`,`The board is laid up on a flat ${f1(plateT(P))} mm aluminium plate, ${Math.round(C.L)} x ${C.W} mm, that bends to the mould.`,
      C.corner?`The four locating pins go through holes in the outside corners of the square nose and tail spacer pieces (TIP_SPACER and PIN_HOLES in the core drawing, and on the glue-up template). The topsheet is the full printed sheet, punched at each pin. Everything outside the board is trimmed off after pressing.`:`The core carries four urethane ears with pin holes (CORE_EAR and PIN_HOLES in the core drawing, POUR_POCKET in the sidewall channel drawing). The topsheet is the full printed sheet, punched at each pin. Trim the ears off with the flash after pressing.`,``])(cassette(P,g)):[]),
    ...(FAC&&(isHP(P)||SHARED(P)&&P.ex_cas)?(N=>[`CASSETTE`,`The board is laid up on the shared ${PL.T} mm aluminium cassette plate, ${PL.L} x ${PL.W} mm. ${N.on?`It is board ${N.letter} on the plate.`:`It is NOT on the plate record yet (it would be board ${N.letter}): add it in Export before cutting, so the holes are kept.`}`,
-     `12 plain ${PL.d} mm holes (cassette-plate.dxf, layer PIN_HOLES_${N.letter}; ${isHP(P)?"zero at the plate's bottom-left corner":"same zero as the board drawings"}, nose end on the left). Drop-in pins with a ${PL.head} mm head, ${PL.headH} mm high: 4 snug along each side ${PL.out} mm outside the steel edge, 2 at the nose and 2 at the tail ${PL.tipGap} mm clear.`,
+     `12 plain ${PL.d} mm holes (cassette-plate.dxf, layer PIN_HOLES_${N.letter}; ${isHP(P)?"zero at the plate's bottom-left corner":camDxfOn()?"zero at the corner of its sheet":"same zero as the board drawings"}, nose end on the left). Drop-in pins with a ${PL.head} mm head, ${PL.headH} mm high: 4 snug along each side ${PL.out} mm outside the steel edge, 2 at the nose and 2 at the tail ${PL.tipGap} mm clear.`,
      `Four of the side pins carry a ${PL.post} mm post, ${PL.postH} mm high, that holds the core: POST_HOLES in the core drawing, drilled straight through the urethane ${PL.out} mm outside the outline. The steel edge is glued to the base before lay-up. The top sheet has no holes.`,``])(plateNow(P,g)):[]),
    `NOTES`,isHP(P)?`All drawings are DXF, full size in millimetres, with the board lying horizontal and the nose on the left. Zero is ${FACM} mm outside the bottom-left corner of the finished board (nose tip at X ${FACM}, lowest point of the outline at Y ${FACM}), so every coordinate is positive. Every drawing shares that zero, so the parts overlay.`:mcNote(`All drawings are full size in millimetres, with the board lying horizontal and the nose on the left. Zero is ${FACM} mm outside the bottom-left corner of the cassette plate, so every coordinate is positive. The board and cassette drawings all share that zero, so the parts overlay and the pin holes line up. Each mould sheet and skin has zero at its own bottom-left corner.`),
    `The profile CSVs measure x from the nose tip.`,`In the finished outline drawing the insert circles mark centres at 6 mm diameter. The core drawing carries the routing sizes.`,`Base print files (PDF, SVG, PSD) are mirrored across the board, ready to print on the back of a clear base.`,
@@ -3214,7 +3260,8 @@ const FACM=20,facZero=g=>{const b=bbox(g.outline);return[b.x-FACM,b.y+b.h+FACM];
 const moveEnts=(ents,[ox,oy])=>ents.map(e=>e.pts?{...e,pts:e.pts.map(([x,y])=>[x-ox,y-oy])}:e.c?{...e,c:[e.c[0]-ox,e.c[1]-oy,e.c[2]]}:e.line?{...e,line:[e.line[0]-ox,e.line[1]-oy,e.line[2]-ox,e.line[3]-oy]}:{...e,text:[e.text[0]-ox,e.text[1]-oy,e.text[2],e.text[3]]});
 /* Home build drawings: the same idea, but zero sits 20 mm outside the cassette plate (the biggest part), ticked or not, so the board parts and the cassette always share one zero. SVG counts down from the top-left instead. */
 const homeZero=(g,svg)=>{const pt=parts(P,g),b=bbox([...g.outline,...cassette(P,g).plate,...topCut(g,pt,true),...pt.sp.flatMap(q=>q.rect)]);if(!svg&&mcCen()){const c=bbox(g.outline);return[c.x+c.w/2,0];}return[b.x-FACM,svg?b.y-FACM:b.y+b.h+FACM];};
-function packageFiles(){
+function packageFiles(){return camPack(packageFiles0());}
+function packageFiles0(){
   const g=geometry(P),pt=parts(P,g),cp=coreProfile(P,g),hp=isHP(P),fm=hp||P.fmt!=="SVG"?"dxf":"svg",st=fileStem(),F=[],zero=hp?facZero(g):homeZero(g,fm==="svg"),all=[];
   const doc=e=>{e=moveEnts(e,zero);all.push(...e);return fm==="svg"?svgDoc(e):dxfDoc(e);},on=k=>P[k],x0=pt.tipN;
   const holes=g.holes.map(q=>({layer:"INSERTS",c:[q[0],q[1],3]})),ref={layer:"FINISHED_OUTLINE_REF",pts:g.outline},cl={layer:"CENTRELINE",line:[pt.tipN,0,pt.tipT,0]};
