@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.72</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.73</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -487,7 +487,7 @@ function mcDrawView(C){
       if(e.pts)s+=`<path ${at} d="${e.pts.map((v,i)=>(i?"L":"M")+v[0].toFixed(2)+" "+v[1].toFixed(2)).join("")}Z"/>`;
       else if(e.c)s+=`<circle ${at} cx="${e.c[0].toFixed(2)}" cy="${spCamY(q,e).toFixed(2)}" r="${e.c[2]}"/>`;
       else if(e.line)s+=`<line ${at} x1="${e.line[0]}" y1="${e.line[1]}" x2="${e.line[2]}" y2="${e.line[3]}"/>`;}
-    {const B=camBlank(q);if(B)s+=`<rect x="${B.x0}" y="${B.y0.toFixed(2)}" width="${B.L}" height="${B.W}" fill="none" stroke="${B.fit?"var(--muted)":"#c0392b"}" stroke-width="1" stroke-dasharray="6 5" ${NS}/>`;}
+    {const B=camBlank(q);if(B&&(B.mx||B.my))s+=`<rect x="${B.x0+B.mx}" y="${(B.y0+B.my).toFixed(2)}" width="${B.ML}" height="${B.MW}" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 5" ${NS}/>`;if(B)s+=`<rect x="${B.x0}" y="${B.y0.toFixed(2)}" width="${B.L}" height="${B.W}" fill="none" stroke="${B.fit?"var(--muted)":"#c0392b"}" stroke-width="1" stroke-dasharray="6 5" ${NS}/>`;}
     s+=`</g><text x="${bx+6*k}" y="${by+Y+18*k}" font-size="${fs}" style="fill:${col}">${esc(q.name)} ${mcLen((!q.job&&camPartBox(q)||q).w)} × ${mcLen((!q.job&&camPartBox(q)||q).h)}${mcIn()?" in":" mm"}${q.ok?"":", does not fit"}</text>`;}
   s+=`<path d="M${-14*k} 0H${14*k}M0 ${-14*k}V${14*k}" stroke="var(--accent)" stroke-width="2" ${NS}/><circle cx="0" cy="0" r="${5*k}" fill="none" stroke="var(--accent)" stroke-width="2" ${NS}/><text x="${9*k}" y="${-9*k}" font-size="${fs}" style="fill:var(--accent)">zero</text>`;
   s+=`<g transform="translate(${SF[0].toFixed(2)} ${SF[1].toFixed(2)})">`+cutSvg(q,k)+`</g>`;mcFit();cutUI();return s;
@@ -1218,26 +1218,29 @@ function camBlankAuto(q,z){const b=camPartBox(q);if(!b)return null;const mg=camM
   const S=q.ents.find(e=>e.layer==="SHEET_REF"&&e.pts);if(S){const sb=bbox(S.pts);return{b,mg,nest:1,sx:sb.x,sy:sb.y+sb.h,L:Math.ceil(sb.w-.01),W:Math.ceil(sb.h-.01)};}   // a mould sheet is drawn as a whole sheet with its parts laid out on it: they stay where they are drawn
   if(q.name==="base"){const w=baseSheetW(P,b.h);if(w)return{b,mg,stock:w,L:Math.ceil(b.w+2*mg[0]-.01),W:Math.max(w,Math.ceil(b.h+2*mg[1]-.01))};}   // 2.68 (Pav): the base comes off a roll of a set width, so that width is the sheet
   return{b,mg,L:Math.ceil(b.w+2*mg[0]-.01),W:Math.ceil(b.h+2*mg[1]-.01)};}
-function camBlank(q){const A=camBlankAuto(q);if(!A)return null;const c=MC.jobs[camBlankKey(q)],b=A.b,mg=A.mg;   // 2.66 (Pav): his own sheet or offcut size, typed in on the CAM page
-  if(c&&typeof c==="object"){const Z=camBlankAuto(q,1)||A;for(const f of["L","W"])if(c[f]>0&&c[f]!==A[f]&&c[f]!==Z[f]){A.own=1;A[f]=c[f];}}   // 2.72 (Pav): length and width are typed separately; one that was not typed still grows with the margins
-  if(A.nest){A.x0=A.sx;A.y0=A.sy-A.W;A.fit=b.x>=A.x0-.01&&b.x+b.w<=A.x0+A.L+.01&&b.y>=A.y0-.01&&b.y+b.h<=A.sy+.01;A.pos=!mcCen();return A;}
-  A.x0=A.core?Math.floor(b.x+b.w/2-A.L/2):A.L-(b.w+2*mg[0])<1?b.x-mg[0]:b.x+b.w/2-A.L/2;A.gx=b.x-A.x0;   // 2.71 (Pav): a part also sits in the middle of a longer sheet along its length, the spare shared between the two ends; the margin along is the least material left at each end
-  A.y0=b.y+b.h/2-A.W/2;   // 2.70 (Pav): every part sits in the middle of its sheet across, the spare width shared equally        // any other part sits the margin in from the corner
-  A.fit=A.core?b.w+2*mg[0]<=A.L+.01&&b.h+2*mg[1]<=A.W+.01:b.w+2*mg[0]<=A.L+.01&&b.h+2*mg[1]<=A.W+.01;
+function camBlank(q){const A=camBlankAuto(q,1);if(!A)return null;const c=MC.jobs[camBlankKey(q)],b=A.b,O=camBlankAuto(q)||A;   // 2.73 (Pav): the sheet is the material itself (worked out, or typed in on the CAM page); a margin is extra space all round it, like a cutting board, and the part sits in the middle of the material
+  const r=v=>+v>=0&&+v<=100?+v:0,mx=A.nest?0:r(MC.mcMx),my=A.nest?0:r(MC.mcMy);
+  if(c&&typeof c==="object")for(const f of["L","W"])if(c[f]>0&&c[f]!==A[f]&&c[f]!==O[f]){A.own=1;A[f]=c[f];}   // length and width are typed separately
+  A.ML=A.L;A.MW=A.W;A.mx=mx;A.my=my;
+  if(A.nest){A.x0=A.sx;A.y0=A.sy-A.W;A.gx=0;A.fit=b.x>=A.x0-.01&&b.x+b.w<=A.x0+A.L+.01&&b.y>=A.y0-.01&&b.y+b.h<=A.sy+.01;A.pos=!mcCen();return A;}
+  const m0=A.core?Math.floor(b.x+b.w/2-A.ML/2):Math.abs(A.ML-(b.w+2*A.mg[0]))<1?b.x-A.mg[0]:b.x+b.w/2-A.ML/2;   // where the material starts: the part in the middle of it
+  A.fit=b.w<=A.ML+.01&&b.h<=A.MW+.01;
+  A.L=A.ML+2*mx;A.W=A.MW+2*my;A.x0=m0-mx;A.y0=b.y+b.h/2-A.W/2;A.gx=b.x-A.x0;A.mg=[mx,my];
   A.pos=!mcCen();
   return A;}
 const camShift=q=>{const B=!mcCen()&&!(typeof window!=="undefined"&&window.CAMRAW)&&q&&camBlank(q);return B?[-B.x0,-(B.y0+B.W)]:[0,0];};   // what is added to drawing x and y so the sheet's corner is the zero
-for(const[k,f]of[["mcSL","L"],["mcSW","W"]])Object.defineProperty(MC,k,{get(){const q=mcQ(),B=q&&camBlank(q);return B?B[f]:0;},
+for(const[k,f]of[["mcSL","L"],["mcSW","W"]])Object.defineProperty(MC,k,{get(){const q=mcQ(),B=q&&camBlank(q);return B?B["M"+f]:0;},
   set(v){const q=mcQ(),A=q&&camBlankAuto(q);if(!A)return;const key=camBlankKey(q),c=MC.jobs[key]&&typeof MC.jobs[key]==="object"?MC.jobs[key]:{},Z=camBlankAuto(q,1)||A,n=Math.round(+v)||0;for(const g of["L","W"])if(c[g]===A[g]||c[g]===Z[g])delete c[g];if(n>0&&n!==A[f]&&n!==Z[f])c[f]=n;else delete c[f];
     if(!(c.L>0)&&!(c.W>0))delete MC.jobs[key];else MC.jobs[key]=c;},enumerable:false,configurable:true});
 function camBlankTxt(q){const B=camBlank(q);if(!B)return"";const n=v=>mcIn()?(v/25.4).toFixed(2):String(+v.toFixed(1)),u=mcIn()?" in":" mm";
   const bad=B.fit?"":" The part does not fit it.";
-  return B.core?`\nBlank ${n(B.L)} × ${n(B.W)}${u}${B.pos?", corner at zero":""}. Turn it over along its length.${bad}`
-    :`\n${q.name==="base"?P.baseMat+". ":""}Sheet ${n(B.L)} × ${n(B.W)}${u}${B.pos?", corner at zero":""}.${bad}`;}
+  const mgT=B.mx||B.my?`, margin ${n(B.mx)} / ${n(B.my)}`:"";
+  return B.core?`\nBlank ${n(B.ML)} × ${n(B.MW)}${u}${mgT}${B.pos?", corner at zero":""}. Turn it over along its length.${bad}`
+    :`\n${q.name==="base"?P.baseMat+". ":""}Sheet ${n(B.ML)} × ${n(B.MW)}${u}${mgT}${B.pos?", corner at zero":""}.${bad}`;}
 function camBlankHead(q,sh,fm,len){const B=camBlank(q);if(!B)return[];const cen=mcCen(),w=B.core?"BLANK":"SHEET";
   const bad=B.fit?[]:[`WARNING: THE PART DOES NOT FIT THIS ${w}.`];
-  const at=cen?"":` PUSH IT INTO THE CORNER STOP${sh?"":" AT X0 Y0"}. IT LIES TO X${fm(B.L+sh)} Y${fm(B.W+sh)}.`+(B.core?` THE CORE SITS IN THE MIDDLE OF THE BLANK BOTH WAYS, ${len(B.gx)} IN FROM THE STOP ALONG X, SO THE BLANK MUST BE THIS SIZE WITH STRAIGHT, SQUARE EDGES. PUSH IT INTO THE SAME CORNER FOR EVERY JOB, ALSO AFTER TURNING IT OVER.`:B.nest?` THE PARTS LIE ON IT AS DRAWN.`:` THE PART STARTS ${B.gx>.05?len(B.gx)+" IN FROM":"AT"} THE STOP ALONG X${B.W-B.b.h>.05?` AND SITS IN THE MIDDLE OF THE SHEET ALONG Y, ${len((B.W-B.b.h)/2)} IN FROM EACH EDGE`:""}.`);
-  return[(B.core?`CORE BLANK ${len(B.L)} LONG X ${len(B.W)} WIDE.`:(q.name==="base"?`BASE: ${String(P.baseMat).toUpperCase()}. `:"")+`SHEET ${len(B.L)} X ${len(B.W)}.`)+at,...bad];}
+  const at=cen?"":` ${B.mx||B.my?`IT LIES ON A BOARD OR SPARE MATERIAL ${len(B.mx)} BIGGER AT EACH END AND ${len(B.my)} AT EACH SIDE. PUSH THAT`:"PUSH IT"} INTO THE CORNER STOP${sh?"":" AT X0 Y0"}. IT LIES TO X${fm(B.L+sh)} Y${fm(B.W+sh)}.`+(B.core?` THE CORE SITS IN THE MIDDLE OF THE BLANK BOTH WAYS, ${len(B.gx)} IN FROM THE STOP ALONG X, SO THE BLANK MUST BE THIS SIZE WITH STRAIGHT, SQUARE EDGES. PUSH IT INTO THE SAME CORNER FOR EVERY JOB, ALSO AFTER TURNING IT OVER.`:B.nest?` THE PARTS LIE ON IT AS DRAWN.`:` THE PART STARTS ${B.gx>.05?len(B.gx)+" IN FROM":"AT"} THE STOP ALONG X${B.W-B.b.h>.05?` AND SITS IN THE MIDDLE OF THE SHEET ALONG Y, ${len((B.W-B.b.h)/2)} IN FROM EACH EDGE`:""}.`);
+  return[(B.core?`CORE BLANK ${len(B.ML)} LONG X ${len(B.MW)} WIDE.`:(q.name==="base"?`BASE: ${String(P.baseMat).toUpperCase()}. `:"")+`SHEET ${len(B.ML)} X ${len(B.MW)}.`)+at,...bad];}
 
 /* 2.67 (Pav): the home-build cutting DXFs use the same zero as the G-code: the corner of each drawing's own sheet, the part one shared margin in. Not with Centre zero, not SVG, not the HØB Custom pack. */
 const camDxfOn=()=>!mcCen()&&!isHP(P)&&P.fmt!=="SVG"&&!(typeof window!=="undefined"&&window.CAMRAW);
@@ -1251,7 +1254,7 @@ for(const k of["mcMx","mcMy"]){let v=+MC[k]>=0&&+MC[k]<=100?+MC[k]:0;Object.defi
 
 /* 2.68 (Pav): the Cut parts view on Export draws each part on the same sheet as CAM: same size, margins and typed size, the part in the same place on it */
 function camRow(name,b){try{const Q=mcParts(),q=name==="Base"?Q.find(q=>q.name==="base"):Q.find(q=>q.job),B=q&&camBlank(q);if(!B)return null;
-    const ox=B.b.x+B.b.w/2-(B.x0+B.L/2),oy=B.b.y+B.b.h/2-(B.y0+B.W/2);return{L:B.L,W:B.W,x:b.x+b.w/2-ox-B.L/2,y:b.y+b.h/2-oy-B.W/2,fit:B.fit};}catch(e){return null;}}
+    const ox=B.b.x+B.b.w/2-(B.x0+B.L/2),oy=B.b.y+B.b.h/2-(B.y0+B.W/2);return{L:B.ML,W:B.MW,x:b.x+b.w/2-ox-B.ML/2,y:b.y+b.h/2-oy-B.MW/2,fit:B.fit};}catch(e){return null;}}
 function camTyped(p){try{const t=p===P&&p.sidewall!=="ABS"&&!window.CAMRAW&&MC.jobs&&MC.jobs["blank core"];return t&&(t.L>0||t.W>0)?t:null;}catch(e){return null;}}
 </script>
 <script>
