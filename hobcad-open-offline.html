@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.75</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.76</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -703,7 +703,8 @@ function mcDrawView(C){
   let s=`<rect x="${bx}" y="${by}" width="${X}" height="${Y}" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.5" ${NS}/>`
    +`<text x="${bx+6*k}" y="${by-7*k}" font-size="${fs}" fill="var(--muted)">Bed ${mcLen(X)} × ${mcLen(Y)}${mcIn()?" in":" mm"}</text>`;
   const SF=camShift(q);
-  if(q){s+=`<g transform="translate(${SF[0].toFixed(2)} ${SF[1].toFixed(2)})">`;for(const e of q.ents){const ref=/REF|CENTRELINE/.test(e.layer),at=`fill="none" stroke="${ref?"var(--muted)":col}" stroke-width="${ref?1:1.4}" ${NS}`;
+  if(q){s+=`<g transform="translate(${SF[0].toFixed(2)} ${SF[1].toFixed(2)})">`;for(const e of q.ents){if(/STRINGERS/.test(e.layer))continue;   // 2.76 (Pav): the hardwood stringers are part of the glued blank, not a cut, so CAM does not draw them
+      const ref=/REF|CENTRELINE/.test(e.layer),at=`fill="none" stroke="${ref?"var(--muted)":col}" stroke-width="${ref?1:1.4}" ${NS}`;
       if(e.pts)s+=`<path ${at} d="${e.pts.map((v,i)=>(i?"L":"M")+v[0].toFixed(2)+" "+v[1].toFixed(2)).join("")}Z"/>`;
       else if(e.c)s+=`<circle ${at} cx="${e.c[0].toFixed(2)}" cy="${spCamY(q,e).toFixed(2)}" r="${e.c[2]}"/>`;
       else if(e.line)s+=`<line ${at} x1="${e.line[0]}" y1="${e.line[1]}" x2="${e.line[2]}" y2="${e.line[3]}"/>`;}
