@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.48</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.62</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -287,7 +287,7 @@ function tailCut(p,h,te,endF,hw){
   if(!tcOn(p))return te;
   const tip=h+p.tl,y0=te.y0,kind=tcKind(p),R0=p.tcr==null||!isFinite(+p.tcr)?TCMIN:Math.max(p.tcWrap?TCWRAP:0,+p.tcr),D=Math.max(10,Math.min(p.tl,+p.tcd||60));
   const sl=(hw(h)-hw(h-.5))/.5,cv=Math.max(0,(hw(h)-2*hw(h-20)+hw(h-40))/400),ysc=u=>y0+sl*u+cv*u*u/2,nf=1.5+2.5*Math.max(0,Math.min(100,p.tfull))/100;   // the sidecut carried on past the contact point: a swallowtail can flare out along it
-  const flare=(X,Wd)=>{const L=X-h,k=Math.max(0,ysc(L)-Wd/2),c=[[h,y0]];for(let i=1;i<=28;i++){const t=i/28;c.push([h+L*t,ysc(L*t)-k*Math.pow(t,nf),i===28?1:0]);}c.forEach(q=>{if(!q[2])q.length=2;});return c;};
+  const flare=(X,Wd)=>{const L=X-h,k=ysc(L)-Wd/2,c=[[h,y0]];for(let i=1;i<=28;i++){const t=i/28;c.push([h+L*t,ysc(L*t)-k*Math.pow(t,nf),i===28?1:0]);}c.forEach(q=>{if(!q[2])q.length=2;});return c;};
   const yAt=(c,X)=>{for(let i=1;i<c.length;i++)if(c[i][0]>=X){const a=c[i-1],b=c[i];return a[1]+(b[1]-a[1])*(X-a[0])/((b[0]-a[0])||1);}return 0;};
   const curve=L=>[[h,y0],...endF(L).pts];
   const upTo=(c,X)=>[...c.filter(q=>q[0]<X-.5),[X,yAt(c,X),1]];                                     // the tail curve as far as station X, ending in a marked corner
@@ -307,7 +307,7 @@ function tailCut(p,h,te,endF,hw){
       else{to=Math.max(0,Math.min(NO*ko,Lo-tk-.5));ti=Math.max(0,Math.min(NI*ki,tr,Li-tk-.5));}
       Ro=to/ko;Ri=ti/ki;uo=Ro;ui=Ri;
       K=[...c.slice(0,j),[xi,W/2,1],...(kink?[[xm,ym,3]]:[]),...(vee?[[xr,0,2]]:[[xr,yr,2],[xr,0]])];}
-    else if(kind==="Swallowtail"){W=Math.max(80,Math.min(LIMITS.maxWidth,2*ysc(xT-h),+p.tcw||120));K=[...flare(xT,W),[Math.min(xR,xT-5),0,1]];}
+    else if(kind==="Swallowtail"){W=Math.max(80,Math.min(LIMITS.maxWidth,+p.tcw||120));K=[...flare(xT,W),...(+p.tcPt>0?[[xT,Math.max(20,W/2-p.tcPt),1]]:[]),[Math.min(xR,xT-5),0,1]];}
     else{W=Math.max(2*R0+10,Math.min(1.8*y0,+p.tcw||120));const c=upTo(wide(xT,W),xT);W=2*c[c.length-1][1];K=[...c,[xT,0]];}
     let F=[...K,...K.slice(0,-1).reverse().map(q=>[q[0],-q[1],q[2]])];start=tip;
     for(let g=0;g<8;g++){const i=F.findIndex(q=>q[2]);if(i<0)break;
@@ -357,7 +357,9 @@ function tcSync(p,g){if(!tcOn(p))return;const fix=(k,v)=>{if(p[k]!==v){p[k]=v;fo
   if(p.tcd>p.tl)fix("tcd",p.tl);if(p.tcEdge>p.tl)fix("tcEdge",p.tl);
   const c=g&&g.te&&g.te.cut;
   if(c&&c.kind==="Notch"){for(const[k,v]of[["tcro",c.Ro],["tcri",c.Ri]]){if(p[k]>v+.05)fix(k,Math.floor(v));else{const f=k==="tcro"?TCWRAP:TCWRAPI;if(p.tcWrap&&p[k]<f&&v>=f)fix(k,f);}}TCPREV=[p.tcro,p.tcri];}
-  else if(p.tcWrap&&p.tcr<TCWRAP)fix("tcr",TCWRAP);}
+  else if(p.tcWrap&&p.tcr<TCWRAP)fix("tcr",TCWRAP);
+  /* 2.62: a Swallowtail cannot be wider across the points than the sidecut carried to the tail end, nor narrower than 80: the slider stops there too, like the handle. */
+  if(c&&c.kind==="Swallowtail"){if(p.tcw>c.W+.05)fix("tcw",Math.floor(c.W));else if(p.tcw<80)fix("tcw",80);}}
 function tcWarn(p,g,w){const c=g.te&&g.te.cut;if(!c)return;
   if(c.R<c.want-.05)w.push(`The tail cut has room for ${f1(c.R)} mm corners only, not ${c.want} mm. Make the cut wider or shallower for a bigger radius.`);
   if(p.tcWrap&&c.R<=20)w.push(`Steel edge bent to ${f1(c.R)} mm round the tail cut. As a guide, edge bends to about 20 to 30 mm cold and 8 to 12 mm softened with a torch. These are calculated, not tested: try a bend on scrap edge first.`);}
@@ -508,7 +510,7 @@ const mcDraw=s=>mcPlain()?s:`DRAWINGS (full size, ${mcIn()?"inches":"millimetres
    or opened out in rings; the urethane channel is cleared in rings between its two walls; the plate notches are taken out of the plate outline first. Reference layers, labels and the
    finished outline drawing are not cut. Order: holes, inside cuts, channel, outlines last. Each cut goes down in passes of the set depth to the thickness of the sheet.
    2.20: the core drawing is cut in its passes instead (cutCore, cutProf, steps in cutJob): sidewall channel, the pour (off the machine), then bottom faced flat, top thickness profile in layers, holes. */
-const CUTSAFE=5,CUTRAPID=5000,CUTSKIP=/REF|CENTRELINE|LABELS|EDGE_END|^OUTLINE$|^INSERTS$|CORE_EAR|TIP_SPACER|STRINGERS|POUR_POCKET/;
+const CUTSAFE=5,CUTRAPID=5000,CUTSKIP=/REF|CENTRELINE|LABELS|EDGE_END|^OUTLINE$|^INSERTS$|CORE_EAR|TIP_SPACER|STRINGERS|POUR_POCKET|DRILL_AFTER|^CENTRE_|^CLIP_INSERTS$/;
 const cutAlu=q=>!!q&&q.ents.some(e=>/^(PLATE|PLATE_CUT|TOP_PLATE_CUT|TOP_SHEET_CUT)$/.test(e.layer));
 let CUTMAT="w",CUTBASE=0;                                                          // which set of cutter settings the sliders show: follows the drawing
 /* 2.23 (Pav, 2026-12-31): the base is cut with a drag knife, not a router cutter. On the base drawing a Tool menu picks Drag knife (the start) or Router cutter.
@@ -643,7 +645,8 @@ function cutCore(cw,R,T){
   const skim=Math.max(0,Math.min(1,T-tmax)),top=T-skim,a=bbox(ur?pt.chanOut:pt.wood),n=Math.max(1,Math.ceil(a.h/(1.6*R))),ys=[],xs=[],ds=[],fys=[],nf=Math.max(1,Math.ceil(a.h/(1.6*R)));let left=0;   // 2.26: the facing pass has its own cutter
   for(let i=0;i<=n;i++)ys.push(a.y+cy+a.h*i/n);for(let i=0;i<=nf;i++)fys.push(a.y+cy+a.h*i/nf);
   for(let x=a.x;;x+=5){const xx=Math.min(x,a.x+a.w);xs.push(xx+dx);let tm=cp.t(xx);const m=Math.max(1,Math.ceil(R/2.5));for(let j=-m;j<=m;j++)tm=Math.max(tm,cp.t(xx+R*j/m));ds.push(Math.max(0,top-tm));left=Math.max(left,tm-cp.t(xx));if(xx>=a.x+a.w)break;}   // 2.26: the whole width of the cutter is looked at, every 2.5 mm, so a wide cutter cannot dip below the profile
-  return{cy:a.y+cy+a.h/2,chan:ur?[{pts:sh(pt.woodFull)},{pts:sh(pt.chanOut)}]:null,skim,top,tmax,tmin,left,xs,ds,ys,fys,x0:a.x+dx,x1:a.x+a.w+dx};
+  const pad=pt.split&&pt.split.pad,padMemo=new Map(),padDs=pad?y=>{const yd=y-cy;if(Math.abs(yd)>pad.R[0].y1+R+pad.T/pad.s)return null;let d=padMemo.get(y);if(!d){d=xs.map((x,j)=>Math.max(0,top-Math.max(top-ds[j],spPadAt(pad,x-dx,yd,R))));if(d.every((v,j)=>v===ds[j]))d=0;padMemo.set(y,d);}return d||null;}:null;
+  return{padDs,cy:a.y+cy+a.h/2,chan:ur?[{pts:sh(pt.woodFull)},{pts:sh(pt.chanOut)}]:null,strip:ur&&pt.split&&!pt.split.pre?sh(pt.split.stripFull):null,skim,top,tmax,tmin,left,xs,ds,ys,fys,x0:a.x+dx,x1:a.x+a.w+dx};
 }
 /* the top profile in layers of the set depth: each layer covers only the stretches where wood is still left above the profile, so the deeper layers work on the nose and tail alone */
 function cutProf(C,Z){
@@ -652,7 +655,8 @@ function cutProf(C,Z){
     for(let i=0;i<N;){if(!(C.ds[i]>lo)){i++;continue;}let e=i;while(e+1<N&&C.ds[e+1]>lo)e++;
       const ln=[];for(let j=Math.max(0,i-1);j<=Math.min(N-1,e+1);j++)ln.push([C.xs[j],-Math.min(C.ds[j],lv)]);
       const sl=ln.length>3?cutSimp(ln):ln,path=[],pz=[];
-      C.ys.forEach((y,yi)=>{for(const q of yi%2?sl.slice().reverse():sl){path.push([q[0],y]);pz.push(q[1]);}});
+      C.ys.forEach((y,yi)=>{const pd=C.padDs&&C.padDs(y);let s2=sl;if(pd){const l2=[];for(let j=Math.max(0,i-1);j<=Math.min(N-1,e+1);j++)l2.push([C.xs[j],-Math.min(pd[j],lv)]);s2=l2.length>3?cutSimp(l2):l2;}   // 2.55: rows that cross a clip pad follow the pad
+        for(const q of yi%2?s2.slice().reverse():s2){path.push([q[0],y]);pz.push(q[1]);}});
       if(path.length>1)ops.push({kind:"profile",path,pz,lay:[k,n],dep:lv,at:path[0]});i=e+1;}}
   return ops;
 }
@@ -663,7 +667,7 @@ function cutGeom(q,R,T){
   if(cutKn(q)){const d=+MC.mcKO,z=+MC.mcKZ;for(const e of q.ents.filter(e=>e.layer==="BASE_CUT"&&e.pts)){const k=cutKnife(e.pts,d);if(k&&k.path){J.seq.push({kind:"knife",path:k.path,dep:z,at:k.path[0],open:true,src:e.pts});J.knife=J.knife||{d,z,dir:k.dir,over:k.over,at:k.at};}}return J;}
   let use=q.ents.filter(e=>!CUTSKIP.test(e.layer)&&!(e.layer==="CORE_WOOD"&&P.sidewall!=="ABS")&&(e.pts||e.c));
   const cw0=q.ents.find(e=>e.layer==="CORE_WOOD"&&e.pts);if(cw0&&!MC.mcLoc)use=use.filter(e=>!/^(POST_HOLES|PIN_HOLES)$/.test(e.layer));   // 2.21: a builder with their own template leaves the locating holes out
-  const cw=q.ents.find(e=>e.layer==="CORE_WOOD"&&e.pts),core=cw&&!q.ents.some(e=>/^CHANNEL_|^SIDEWALL_|^BASE_CUT$/.test(e.layer))?cutCore(cw,R,T):null;   // 2.20: the core drawing is cut in its passes
+  const cw=spCw(q),core=cw&&!q.ents.some(e=>/^CHANNEL_|^SIDEWALL_|^BASE_CUT$/.test(e.layer))?cutCore(cw,R,T):null;   // 2.20: the core drawing is cut in its passes
   const notch=use.filter(e=>e.pts&&e.layer==="LOCATING_NOTCH_CUT"),chan=core&&core.chan?core.chan:use.filter(e=>e.pts&&/^CHANNEL_/.test(e.layer));
   let polys=use.filter(e=>e.pts&&!notch.includes(e)&&!chan.includes(e)&&!/POCKET/.test(e.layer)).map(e=>({layer:e.layer,pts:cutClean(e.pts)})).filter(e=>e.pts.length>2);
   if(core&&core.chan)polys.push({layer:"CORE_TRIM",pts:cutClean(core.chan[1].pts),extra:+MC.mcOA||0});   // 2.21: the poured core is cut out of the blank along the channel's outer wall, cutter outside it: all the urethane stays on the core
@@ -674,8 +678,8 @@ function cutGeom(q,R,T){
   J.cnt={ins:0,pin:0,pinS:0,insS:0,hex:0,hexS:0,sink:0,sinkS:0};const INS=insOf(P);
   const RH=R;                                      // 2.26: a core's holes pass has its own cutter
   for(const e of use.filter(e=>e.c)){const pinL=/^(POST_HOLES|PIN_HOLES)/.test(e.layer);if(pinL)J.cnt.pin++;else if(e.layer==="INSERT_HOLE")J.cnt.ins++;if(RH>e.c[2]+.01&&!/POCKET/.test(e.layer)){if(pinL)J.cnt.pinS++;else J.cnt.insS++;}
-    const[x,y,r]=e.c,TH=core?core.top:T,pk=/POCKET/.test(e.layer),dep=pk?Math.min(TH,INS.pd):TH;   // 2.25: the pocket depth is the insert's base thickness, set on the Core page
-    if(pk&&INS.pk==="cone"){                                                  // 2.27: a cone countersink is its own job: a countersink bit plunged at each hole, its tip going down the through hole
+    const[x,y,r]=e.c,TH=core?core.top:T,pk=/POCKET/.test(e.layer),clipP=/^CLIP_INSERT_POCKET/.test(e.layer),dep=clipP?Math.min(TH,SPV.m5.bt):pk?Math.min(TH,INS.pd):TH;   // 2.53: a clip insert pocket is as deep as the M5 insert base   // 2.25: the pocket depth is the insert's base thickness, set on the Core page
+    if(pk&&!clipP&&INS.pk==="cone"){                                                  // 2.27: a cone countersink is its own job: a countersink bit plunged at each hole, its tip going down the through hole
       const rh=INS.hole/2,ym=core?2*core.cy-y:y;if(r-rh<.01)continue;const sk=insSink(INS);J.cnt.sink++;
       if(q.job!=="sink")continue;if(sk.tip>TH+1e-9){J.cnt.sinkS++;continue;}
       holes.push({kind:"hole",path:[[x,ym]],dep:sk.tip,at:[x,ym],src:[x,ym,r],sink:1});
@@ -703,7 +707,11 @@ function cutGeom(q,R,T){
     if(!okWall)J.tight++;
     else{const path=[];let at=closed[0][0];for(const r of closed){const c=cutFrom(r.slice(0,-1),at);path.push(...c);at=c[0];}
       ins.push({kind:"channel",path,dep:Math.max(.5,T-1),at:path[0],src});
-      for(const c of open)ins.push({kind:"channel",path:c,open:Math.hypot(c[0][0]-c[c.length-1][0],c[0][1]-c[c.length-1][1])>.01,dep:Math.max(.5,T-1),at:c[0],src});}}
+      for(const c of open)ins.push({kind:"channel",path:c,open:Math.hypot(c[0][0]-c[c.length-1][0],c[0][1]-c[c.length-1][1])>.01,dep:Math.max(.5,T-1),at:c[0],src});
+      if(core&&core.strip){const b=bbox(core.strip),W=b.h;                      // 2.53: a splitboard's centre channel, cut with the sidewall channel: straight lines along the board, from the nose channel to the tail channel
+        if(W<2*R-.01)J.tight++;else{const n=W-2*R<.05?0:Math.max(1,Math.ceil((W-2*R)/(1.6*R)-1e-6)),path=[];
+          for(let k=0;k<=n;k++){const y=n?b.y+R+(W-2*R)*k/n:b.y+W/2;path.push(k%2?[b.x+b.w,y]:[b.x,y],k%2?[b.x,y]:[b.x+b.w,y]);}
+          ins.push({kind:"channel",path,open:true,dep:Math.max(.5,T-1),at:path[0],src:[core.strip],centre:1});}}}}
   const near=(L,p)=>{const o=[];L=L.slice();while(L.length){let b=0,m=1e18;L.forEach((q,i)=>{const d=(q.at[0]-p[0])**2+(q.at[1]-p[1])**2;if(d<m){m=d;b=i;}});const q=L.splice(b,1)[0];if(q.ring){q.path=cutFrom(q.ring,p);}o.push(q);p=q.path?q.path[0]:q.c;}return o;};
   const pre=core?ins.filter(o=>o.kind==="channel"):[],rest=core?ins.filter(o=>o.kind!=="channel"):ins;if(core){J.core=core;J.pre=pre;J.refs=core.chan?core.chan.map(e=>e.pts):[];}
   let p=[0,0];const seq=[];for(const L of[holes.filter(h=>h.kind==="hole"),rest,outs]){const o=near(L,p);seq.push(...o);if(o.length)p=o[o.length-1].path[0];}
@@ -849,12 +857,13 @@ function gcFiles(q){
     if(J.miss)H.push(`THE CUTTER DOES NOT REACH INTO EVERY CORNER.`);
     if(J.wide)H.push(`THE OUTLINE CUT IS BIGGER THAN THE CORE BLANK.`);
     if(J.core){const C=J.core,yc=fm(-(C.ys[0]+C.ys[C.ys.length-1])/2);
-      if(g.f==="chan")H.push(`TOP FACE UP. THE CHANNEL STOPS 1 MM SHORT OF THE BOTTOM FACE.`);
+      if(g.f==="chan")H.push(`TOP FACE UP. THE CHANNEL STOPS 1 MM SHORT OF THE BOTTOM FACE.`+(C.strip?` SPLITBOARD: THE CENTRE CHANNEL, ${len(bbox(C.strip).h)} WIDE, IS CUT IN THIS FILE TOO, AFTER THE SIDEWALL CHANNEL.`:``));
       const flip=C.chan?`TURN THE BLANK OVER, BOTTOM FACE UP, NOSE AT THE SAME END, WITH THE CORE CENTRELINE AT Y${yc} AS BEFORE.`:`BOTTOM FACE UP. THE CORE CENTRELINE IS AT Y${yc}.`;
       if(g.f==="face")H.push(`${flip} SET Z0 ON THIS FACE. THIS FILE FACES ${len(C.skim)} OFF IT${C.chan?", WHICH OPENS THE URETHANE":""}.`);
       if(g.f==="holes"){const I=insOf(P);
         H.push(C.skim>.01?`BOTTOM FACE UP, SAME SET-UP AS THE FACE BOTTOM JOB. SET Z0 AGAIN, ON THE FACED SURFACE.`:`${flip} SET Z0 ON THIS FACE.`);
-        H.push(`INSERT HOLES ${len(I.hole)} THROUGH`+(I.pk==="cone"?`. THE CONE COUNTERSINKS ARE THE NEXT JOB, WITH A COUNTERSINK BIT`:I.pk==="hex"?(J.cnt&&J.cnt.hexS?`. THE HEX POCKETS ARE NOT IN THIS FILE: THEY NEED A CUTTER OF ${len(INSREL)} OR LESS`:`, WITH A HEX POCKET ${len(I.pocket)} ACROSS CORNERS AND ${len(I.pd)} DEEP FOR THE INSERT BASE, POINTS ALONG THE BOARD, A ROUND RELIEF ${len(INSREL)} ACROSS AT EACH CORNER`):`, WITH A ROUND POCKET ${len(I.pocket)} ACROSS AND ${len(I.pd)} DEEP FOR THE INSERT BASE`)+`, ${I.label}. MEASURE YOUR INSERTS FIRST.`+(J.cnt&&J.cnt.pin-J.cnt.pinS>0?` THE CASSETTE PIN HOLES ARE IN THIS FILE TOO.`:``)+` HOLE POSITIONS ARE MIRRORED ABOUT THE CENTRELINE, FOR THE TURNED-OVER BLANK.`);}
+        H.push(`INSERT HOLES ${len(I.hole)} THROUGH`+(I.pk==="cone"?`. THE CONE COUNTERSINKS ARE THE NEXT JOB, WITH A COUNTERSINK BIT`:I.pk==="hex"?(J.cnt&&J.cnt.hexS?`. THE HEX POCKETS ARE NOT IN THIS FILE: THEY NEED A CUTTER OF ${len(INSREL)} OR LESS`:`, WITH A HEX POCKET ${len(I.pocket)} ACROSS CORNERS AND ${len(I.pd)} DEEP FOR THE INSERT BASE, POINTS ALONG THE BOARD, A ROUND RELIEF ${len(INSREL)} ACROSS AT EACH CORNER`):`, WITH A ROUND POCKET ${len(I.pocket)} ACROSS AND ${len(I.pd)} DEEP FOR THE INSERT BASE`)+`, ${I.label}. MEASURE YOUR INSERTS FIRST.`+(J.cnt&&J.cnt.pin-J.cnt.pinS>0?` THE CASSETTE PIN HOLES ARE IN THIS FILE TOO.`:``)+` HOLE POSITIONS ARE MIRRORED ABOUT THE CENTRELINE, FOR THE TURNED-OVER BLANK.`);
+        const nc=q.ents.filter(e=>e.layer==="CLIP_INSERT_HOLE").length;if(nc)H.push(`SPLITBOARD CLIP INSERTS: ${nc} HOLES ${len(SPV.m5.hole)} THROUGH, WITH A ROUND POCKET ${len(SPV.m5.base+1)} ACROSS AND ${len(SPV.m5.bt)} DEEP FOR THE M5 INSERT BASE. MEASURE YOUR CLIPS AND INSERTS FIRST.`);}
       if(g.f==="sink"){const I=insOf(P);
         H.push(`BOTTOM FACE UP, SAME SET-UP AS THE INSERT HOLES JOB. SET Z0 ON THIS FACE WITH THE BIT'S TIP.`);
         H.push(`CONE COUNTERSINKS ${len(I.pocket)} ACROSS AT THE FACE AND ${len(I.pd)} DEEP ON ${len(I.hole)} HOLES: THE BIT IS PLUNGED AT EACH INSERT HOLE UNTIL ITS TIP IS ${len(J.sink.tip)} DEEP. THE BIT'S ANGLE AND POINTED TIP ARE ASSUMED: WITH ANOTHER BIT THE WIDTH WILL DIFFER. TRY ONE HOLE IN SCRAP FIRST.`);}
@@ -922,13 +931,273 @@ function stockMark(key,title){const t=title||(STOCK.find(s=>s[0]===key)||[])[1];
   try{localStorage.setItem("hobcad.open.stockas",JSON.stringify(STOCKAS));}catch(e){}
   if(typeof WS==="string"&&WS==="export")draw();}
 function boardTitle(){if(P.name)return P.name;
-  if(STOCKAS&&STOCKAS.s&&Object.keys(STOCKAS.s).every(k=>STOCKAS.s[k]===P[k]||(typeof P[k]==="number"&&Math.abs(STOCKAS.s[k]-P[k])<1e-6)))return STOCKAS.t;
+  if(STOCKAS&&STOCKAS.s&&Object.keys(STOCKAS.s).every(k=>STOCKAS.s[k]===P[k]||(typeof P[k]==="number"&&Math.abs(STOCKAS.s[k]-P[k])<1e-6)))return String(STOCKAS.t).replace(/ Freeride Split$/," Freeride");
   return "unnamed board";}
 // A new visitor opens on the first stock shape without picking it from the menu: mark it once the page has started.
 if(STOCKFRESH){let n=0;const go=()=>{let ok=false;try{ok=typeof P==="object"&&typeof STOCK==="object"&&typeof SHAPEKEYS==="object"&&typeof view==="object";}catch(e){}
   if(!ok){if(++n<100)setTimeout(go,50);return;}
   if(STOCKAS||P.name||(typeof BRAND==="object"&&BRAND.boards.length))return;
   const d=STOCK.find(s=>SHAPEKEYS.every(k=>PRESETS[s[0]][k]===P[k]));if(d)stockMark(d[0]);};setTimeout(go,0);}
+/* ---- 2.49 (Pav, 2027-01-02, Open only): splitboard. Design > Splitboard tick box. The board is pressed whole, wider by the saw cut, with a centre sidewall strip, and sawn down the
+   centre line afterwards. Each base half is edged on both sides. Binding inserts follow the standard splitboard pattern (two rows of six a foot, 3.375 in apart, 1 in pitch); the touring
+   bracket and heel rest sit at fixed offsets from the stance centre (Pav), scaled off the pattern drawing: those offsets are NOT dimensioned on it. With the tick off nothing here runs.
+   Not in this build: CAM jobs for the centre channel and the two base halves, and the positions of the M5 clip inserts. */
+const SPV={row:42.8625,pitch:25.4,bx:-73,back:28.575,by:64.5,pair:36.5125,heel:[187.96,214.96],m5:{n:8,base:14.7,bt:1,h:3.25,hole:9.5}};
+function geometry(p){const g=geometry0(p);return p.split?spGeo(p,g):g;}
+function parts(p,g){const pt=parts0(p,g);if(p.split&&g.split)spParts(p,g,pt);pt.tp=tpOf(p,g);return pt;}
+/* 2.58 (Pav): aluminium tail protector, offered with the Square tail cut. A strip of aluminium, cut to the tail outline, laminated into the tail end in the core layer
+   (above the base and the steel edge). Everything in the core layer is cut off square at the line tpD from the tail end and the aluminium goes in its place.
+   The outline, base and core-cutting shapes do not change: the line is a reference in the core drawing and the piece has its own drawing. 2 mm is a guess. */
+const TPV={T:2};
+const tpOn=p=>p.tailCut==="Square"&&p.tailPro==="Aluminium";
+function tpOf(p,g){if(!tpOn(p))return null;const xe=Math.max(...g.outline.map(q=>q[0])),D=p.tpD,xj=xe-D,full=clipX(g.outline,xj,1e9),K=p.split&&g.split?g.split.K:0;
+  return{xe,xj,D,T:TPV.T,W:Math.round(bbox(full).h),polys:(K?[spClipY(full,K,1e9),spClipY(full,-1e9,-K)]:[full]).filter(q=>q.length>2)};}
+const tpRefE=pt=>pt.tp?pt.tp.polys.map(q=>({layer:"TAIL_PROTECTOR_REF",pts:q})):[];
+const tpSvg=(p,g)=>{const t=tpOf(p,g);return t?t.polys.map(q=>`<path d="${path(q)}Z" fill="#b9bec5" fill-opacity=".9" stroke="#8b9097" stroke-width="1" ${NS}/>`).join(""):"";};
+function tpSpec(p,g){const t=tpOf(p,g);if(!t)return[];const n=t.polys.length,abs=p.sidewall==="ABS";
+  return[`Tail protector: aluminium 6060 T6, about ${f1(t.T)} mm thick, ${Math.round(t.D)} mm deep and ${t.W} mm wide${n>1?", in two pieces, one for each half":""}, cut to the tail outline (tail-protector drawing). It is laminated into the tail end in the core layer, above the base and the steel edge, in place of a tail spacer. The core and its sidewall are cut off square ${Math.round(t.D)} mm from the tail end${abs?", and the ABS tail spacer is cut away to the same shape,":""} to make room (TAIL_PROTECTOR_REF in the core and outline drawings). The core is ${f1(p.ctt)} mm thick at the tail. Sand or etch the aluminium just before gluing. The steel edge follows the Tail cut settings as before. Thickness and depth are a starting point, not tested figures.`];}
+function tpKit(p,pt,add){const t=pt.tp;if(t)add("","Tail protector",t.polys.length,"Aluminium 6060 T6",f1(t.T),`${t.W} × ${Math.round(t.D)}`,"tail-protector");}
+function spGeo(p,g){const K=p.spKerf/2,o0=g.outline,n=o0.length,o=[],hw0=g.hw;
+  for(let i=0;i<n;i++){const q=o0[i];if(q[1]>0)o.push([q[0],q[1]+K]);else if(q[1]<0)o.push([q[0],q[1]-K]);
+    else{const a=o0[(i+n-1)%n],b=o0[(i+1)%n],s=a[1]>0?1:a[1]<0?-1:b[1]>0?-1:1;o.push([q[0],s*K],[q[0],-s*K]);}}
+  if(o0.tc){o.tc=o0.tc;o.tcx=o0.tcx;}
+  const H=[];for(const c of[g.fc,g.rc])for(let i=0;i<6;i++)for(const s of[-1,1])H.push([c+(i-2.5)*SPV.pitch,s*(SPV.row+K)]);
+  const c=p.setback,xf=c+SPV.bx,T=[];                                   // stance centre; the single bracket insert is toward the nose of it
+  for(const s of[-1,1]){const y=s*(SPV.by+K);T.push([xf,y],[xf+SPV.back,s*(SPV.by-SPV.pair+K)],[xf+SPV.back,s*(SPV.by+SPV.pair+K)],[xf+SPV.heel[0],y],[xf+SPV.heel[1],y]);}
+  return{...g,outline:o,hw:x=>hw0(x)+K,side:g.side.map(q=>[q[0],q[1]+K]),maxWn:g.maxWn+2*K,maxWt:g.maxWt+2*K,maxWs:g.maxWs+2*K,holes:[...H,...T],split:{K,S:Math.max(spPre(p)||p.spStrip,p.spKerf+2),pre:!!spPre(p),puck:H,tour:T,xf,clip:spClips(p,g,K),pad:spPad(p,g,K)}};
+}
+function spClipY(pts,ymin,ymax){
+  const cut=(a0,keep,yc)=>{const o=[];for(let i=0;i<a0.length;i++){const a=a0[i],b=a0[(i+1)%a0.length],ia=keep(a),ib=keep(b);
+    if(ia)o.push(a);if(ia!==ib){const t=(yc-a[1])/(b[1]-a[1]);o.push([a[0]+t*(b[0]-a[0]),yc]);}}return o;};
+  return cut(cut(pts,q=>q[1]>=ymin,ymin),q=>q[1]<=ymax,ymax);
+}
+function spParts(p,g,pt){const{K,S,pre}=g.split,e=K+p.edgeW,two=(q,d)=>[spClipY(q,d,1e9),spClipY(q,-1e9,-d)];
+  pt.split={K,S,pre,clip:g.split.clip,pad:g.split.pad,base:[1,-1].map(s=>spStop(p)?spBaseHalf(pt.base,s,K,e,spStopD(p)):spClipY(pt.base,s>0?e:-1e9,s>0?1e9:-e)),wood:two(pt.wood,S/2),woodFull:two(pt.woodFull,S/2),strip:spClipY(pt.wood,-S/2,S/2),stripFull:spClipY(pt.woodFull,-S/2,S/2)};
+  pt.split.inner=pt.split.base.reduce((a,h)=>a+Math.max(0,bbox(h).w-(spStop(p)?2*spStopD(p):0)),0);
+  pt.split.joins=spStop(p)?[]:[1,-1].flatMap(s=>{const h=pt.split.base[s>0?0:1].filter(q=>Math.abs(q[1]-s*e)<1e-6).map(q=>q[0]);return h.length?[Math.min(...h),Math.max(...h)].map(x=>[x,s*K,x,s*e]):[];});
+  const cuts=spStop(p)?[1,-1].flatMap(s=>{const h=pt.split.base[s>0?0:1];return(p.tailCut==="Swallowtail"||p.tailCut==="Notch"?[1]:[1,0]).map(nose=>spPlateOf(p,h,s,K,nose));}).filter(q=>q.length>2):[];   // a Swallowtail or Notch cuts the tail away at the split, so only the nose gets plates
+  pt.split.plateCuts=cuts;pt.split.plates=cuts.map(q=>spPlateFull(q,g.outline,q[0][1]>0?1:-1,K,p.edgeW,SPV.tongue));
+  if(cuts.length){pt.split.base0=pt.split.base;pt.split.base=pt.split.base.map((h,i)=>cuts.filter(q=>(q[0][1]>0)===(i===0)).reduce((a,q)=>spCutOut(a,q),h));}}
+/* 2.59 (Pav, photos of the plate on his carving board): the plate is let into the base, flush, and takes the place of the steel edge round the tip. The outside steel edge stops
+   against a shoulder in the plate, and the plate carries on a little way inside the edge as a tongue, so the edge end sits in a notch. spPlateFull takes the base cut-out shape
+   and pushes its outside run out to the board outline, except for the last SPV.tongue mm, which stays inside the edge. Tongue length is a guess. */
+SPV.tongue=10;
+function spPlateFull(pl,o,s,K,ew,Lt){const n=pl.length,m=o.length,
+  near=q=>{let d=1e9,r=q;for(let i=0;i<m;i++){const a=o[i],b=o[(i+1)%m],vx=b[0]-a[0],vy=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*vx+(q[1]-a[1])*vy)/((vx*vx+vy*vy)||1))),x=a[0]+t*vx,y=a[1]+t*vy,e=Math.hypot(q[0]-x,q[1]-y);if(e<d){d=e;r=[x,y];}}return d<=ew+.3?r:null;},
+  P=pl.map(q=>{const r=near(q);return r&&Math.abs(Math.abs(q[1])-K)<.05?[r[0],q[1]]:r;});
+  if(!P.some(v=>v)||P.every(v=>v))return pl;
+  let st=0;while(!(P[st]&&!P[(st+n-1)%n]))st++;const run=[];for(let k=0;k<n&&P[(st+k)%n];k++)run.push((st+k)%n);
+  const far=Math.abs(pl[run[0]][1])>Math.abs(pl[run[run.length-1]][1])?run:run.slice().reverse(),ton=new Set();   // from the end away from the cut
+  for(let k=0,L=0;k<far.length;k++){if(k)L+=Math.hypot(pl[far[k]][0]-pl[far[k-1]][0],pl[far[k]][1]-pl[far[k-1]][1]);if(L>Lt)break;ton.add(far[k]);}
+  if(ton.size>=run.length)return pl;
+  const out=[];for(let i=0;i<n;i++){if(!P[i]||ton.has(i)){out.push(pl[i]);continue;}if(ton.has((i+n-1)%n))out.push(pl[i]);out.push(P[i]);if(ton.has((i+1)%n))out.push(pl[i]);}
+  return out;}
+/* 2.59 (Pav): the base is CUT OUT for each plate and the plate sits in the cut-out, flush (same thickness as the base). spCutOut takes a plate that lies on the boundary of a base half
+   and returns the half without it: the run of the half's boundary the plate covers is replaced by the plate's inside line. */
+function spCutOut(h,pl){const n=pl.length,m=h.length,
+  dS=(q,a,b)=>{const vx=b[0]-a[0],vy=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*vx+(q[1]-a[1])*vy)/((vx*vx+vy*vy)||1)));return Math.hypot(q[0]-a[0]-t*vx,q[1]-a[1]-t*vy);},
+  dB=(q,P)=>{let d=1e9;for(let i=0;i<P.length;i++)d=Math.min(d,dS(q,P[i],P[(i+1)%P.length]));return d;},
+  inner=pl.map((a,i)=>{const b=pl[(i+1)%n];return dB([(a[0]+b[0])/2,(a[1]+b[1])/2],h)>.3;});
+  if(!inner.some(v=>v)||inner.every(v=>v))return h;
+  let st=0;while(!(inner[st]&&!inner[(st+n-1)%n]))st++;
+  const path=[pl[st]];for(let k=0;k<n&&inner[(st+k)%n];k++)path.push(pl[(st+k+1)%n]);
+  const ins=q=>{let c=false;for(let i=0,j=n-1;i<n;j=i++){const a=pl[i],b=pl[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
+  const gone=h.map(q=>{let dIn=1e9,dOut=1e9;for(let i=0;i<n;i++){const d=dS(q,pl[i],pl[(i+1)%n]);if(inner[i])dIn=Math.min(dIn,d);else dOut=Math.min(dOut,d);}return dOut<.3||(dIn>.05&&ins(q));});
+  if(!gone.some(v=>v))return h;
+  let f=0;while(!(gone[f]&&!gone[(f+m-1)%m]))f++;                      // first vertex of the run that goes
+  const keep=[];let k=0;for(;k<m&&gone[(f+k)%m];k++);for(;k<m;k++){if(gone[(f+k)%m])return h;keep.push(h[(f+k)%m]);}   // more than one run: leave the half alone
+  const last=keep[keep.length-1],first=keep[0],A=path[0],B=path[path.length-1],dd=(u,v)=>Math.hypot(u[0]-v[0],u[1]-v[1]),d0=dd(last,A)+dd(B,first),d1=dd(last,B)+dd(A,first);
+  let o=[...keep,...(d0<=d1?path:path.slice().reverse())];
+  for(let ch=1;ch;){ch=0;for(let i=0;i<o.length&&o.length>3;i++){const a=o[(i+o.length-1)%o.length],b=o[i],c=o[(i+1)%o.length],ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-b[0],vy=c[1]-b[1],lu=Math.hypot(ux,uy),lv=Math.hypot(vx,vy);
+    if(lu<.02||lv<.02||(Math.abs(ux*vy-uy*vx)<.02*Math.max(lu,lv)&&ux*vx+uy*vy<0)){o.splice(i,1);ch=1;break;}}}   // drop doubled points and the spur left where the inside line starts on the half's own corner
+  return o;}
+/* 2.58 (Pav): Tip and tail plates is the menu choice (was Stop short + a tick box) and the plates are adjustable. Width = out from the cut (a big value reaches the
+   outside edge, so the plate covers the whole tip), depth = along the board, shape = straight across, or curved to follow the tip outline at an even depth.
+   A curved plate stops at the contact point. The plates lie on top of the base, under the bottom glass (my assumption); they are reference shapes, not cut by the app. */
+const spStopD=p=>p.spPlD;      // 2.59: the plate takes the place of base and inner edge, so the inner edge stops where the plate starts
+function spPlateOf(p,h,s,K,nose){const b=bbox(h),W=p.spPlW,D=p.spPlD,xe=nose?b.x:b.x+b.w,dir=nose?1:-1;
+  if(p.spPlS!=="Curved"&&p.spPlS!=="Crescent")return spClipX(spClipY(h,s>0?K:-K-W,s>0?K+W:-K),nose?xe:xe-D,nose?xe+D:xe);
+  /* Curved and Crescent walk along the half's own tip boundary, out from the cut, so the plate's outside run sits exactly on the base line.
+     Curved: the inside line is the tip outline moved D along the board. Crescent: the tip outline mirrored, deepest at the cut, meeting the outside edge. */
+  const n=h.length,lim=nose?p.nl:p.tl,out=[],inn=[],e=K+p.edgeW;let i0=-1,bd=1e9;
+  h.forEach((q,i)=>{if(Math.abs(q[1]-s*K)<1e-6&&Math.abs(q[0]-xe)<bd){bd=Math.abs(q[0]-xe);i0=i;}});if(i0<0)return[];
+  let kf=1;while(kf<n&&Math.hypot(h[(i0+kf)%n][0]-h[i0][0],h[(i0+kf)%n][1]-h[i0][1])<1e-6)kf++;   // step over a doubled corner point
+  const ds=Math.abs(h[(i0+kf)%n][1])>K+1e-6?1:n-1,walk=[h[i0]];let prev=h[i0];
+  for(let k=1;k<n;k++){const q=h[(i0+ds*k)%n],ay=Math.abs(q[1]),ap=Math.abs(prev[1]);if(ay<ap-1e-6)break;
+    for(const lv of[e,K+W])if(ap<lv-1e-9&&ay>lv+1e-9){const t=(lv-ap)/(ay-ap);walk.push([prev[0]+t*(q[0]-prev[0]),s*lv]);}
+    if(ay>K+W+1e-9||Math.abs(q[0]-xe)>lim)break;if(ap>e&&p.spPlS==="Curved"&&ay-ap<.5*Math.hypot(q[0]-prev[0],ay-ap))break;walk.push(q);prev=q;}   /* Curved stops at the shoulder, where the edge turns to run along the board and a band moved along the board would thin to nothing */
+  for(const w of walk){const a=Math.abs(w[1]),xi=a<=e+1e-6?xe+dir*D:p.spPlS==="Crescent"?2*xe+dir*D-w[0]:w[0]+dir*D;out.push(w);if(dir*(xi-w[0])<=.05)break;inn.push([xi,w[1]]);}
+  return out.length>1?[...out,...inn.reverse()]:[];}
+/* 2.55 (Pav): the inner steel edge stops SPV.stop mm short of each end of the base, so no edge has to turn the sharp corner at the tip of a half: there the base runs to the cut.
+   Optional stainless plates (tick box) sit in that edge-free corner of each half, under the tip and tail clips. Stop distance, plate size and thickness are guesses. */
+Object.assign(SPV,{stop:45,plateW:35,plateT:.5,padT:3.5,padS:.1,padM:12});
+const spClipX=(pts,a,b)=>spClipY(pts.map(q=>[q[1],q[0]]),a,b).map(q=>[q[1],q[0]]);
+function spBaseHalf(base,s,K,e,D0){const h=spClipY(base,s>0?K:-1e9,s>0?1e9:-K),on=q=>Math.abs(q[1]-s*K)<1e-6,n=h.length,D=D0||SPV.stop;
+  for(let i=0;i<n;i++){const a=h[i],b=h[(i+1)%n];if(!on(a)||!on(b)||Math.abs(b[0]-a[0])<2*D+10)continue;
+    const d=Math.sign(b[0]-a[0]),st=[[a[0]+d*D,s*K],[a[0]+d*D,s*e],[b[0]-d*D,s*e],[b[0]-d*D,s*K]];return[...h.slice(0,i+1),...st,...h.slice(i+1)];}
+  return spClipY(base,s>0?e:-1e9,s>0?1e9:-e);}           // length of the two inner steel edges
+const spCutE=pt=>pt.split?[1,-1].map(s=>({layer:"SPLIT_CUT",line:[pt.tipN,s*pt.split.K,pt.tipT,s*pt.split.K]})):[];
+/* 2.57 (Pav, photos of his own split): the default tip and tail edge is JOINED. The outer edge runs round the tip to the cut; the inner edge is its own straight piece
+   that runs the full length and butts square against the inside of the outer edge. Stop short (2.55) is the other choice. */
+const spStop=p=>p.spEdge==="Stop short";        // the menu shows this choice as "Tip and tail plates"
+const spPlateE=pt=>[...pt.split.plates.map(q=>({layer:"TIP_PLATE_REF",pts:q})),...pt.split.joins.map(l=>({layer:"EDGE_JOIN_REF",line:l}))];
+const spBaseE=pt=>pt.split?[...pt.split.base.map(q=>({layer:"BASE_CUT",pts:q})),...spCutE(pt),...spPlateE(pt)]:[{layer:"BASE_CUT",pts:pt.base}];
+const spCw=q=>{const a=q.ents.filter(e=>e.layer==="CORE_WOOD"&&e.pts);return a.length>1?{layer:"CORE_WOOD",pts:a.flatMap(e=>e.pts)}:a[0];};   // 2.53: the CAM page lines a split core up on both halves together
+const spWoodE=pt=>[...spWoodE1(pt),...tpRefE(pt)];
+const spWoodE1=pt=>pt.split?[...(pt.split.pre?[pt.wood]:pt.split.wood).map(q=>({layer:"CORE_WOOD",pts:q})),{layer:P.sidewall==="ABS"||pt.split.pre?"CENTRE_STRIP":"CENTRE_CHANNEL",pts:pt.split.strip},...spCutE(pt),...spClipCoreE(pt),...spDrillE(pt)]:[{layer:"CORE_WOOD",pts:pt.wood}];
+const spSwE=(pt,layer)=>pt.split&&pt.split.pre?[{layer,pts:pt.woodFull},...spCutE(pt)]:pt.split?[...pt.split.woodFull.map(q=>({layer,pts:q})),...(P.sidewall==="ABS"?[{layer:"CENTRE_STRIP",pts:pt.split.strip}]:[]),...spCutE(pt)]:[{layer,pts:pt.woodFull}];
+const spHard=p=>p.split?(r=>[[r-10,r+10],[-r-10,-r+10]])(SPV.row+p.spKerf/2):[[10,30],[-30,-10]];   // hickory stringers stay under the binding insert rows
+function spInsTxt(p,g){if(!g.split)return `Inserts ${g.holes.length/2} per foot, 40 mm across, front rows at ${p.space<30?20:40} mm`;
+  return `Inserts, splitboard pattern: 12 per foot in two rows ${f2(2*(SPV.row+g.split.K))} mm apart (${f2(SPV.row)} mm each side of the finished cut), 6 per row at ${SPV.pitch} mm. Touring bracket 3 and heel rest 2 on each half. ${g.holes.length} M6 inserts in all`;}
+function spSpec(p,g){return[...tpSpec(p,g),...spSpec1(p,g)];}
+function spSpec1(p,g){if(!g.split)return[];const{K,S}=g.split,pt=parts(p,g),b=bbox(pt.split.base[0]),abs=p.sidewall==="ABS",c=p.setback;
+  return[`Splitboard: pressed as one board, ${f1(2*K)} mm wider than the design, then sawn down the centre line with a ${f1(2*K)} mm cut. The widths above are the finished widths with the two halves joined.`,
+   `Centre strip ${f1(S)} mm wide, ${g.split.pre?"the ABS strip already in the bought blank (CENTRE_STRIP, not cut)":abs?"an ABS strip glued between the two core halves (CENTRE_STRIP)":"routed and poured with the sidewall channel (CENTRE_CHANNEL)"}, leaving ${f1(S/2-K)} mm of sidewall on each half after the cut.`,
+   `Base: two halves, each ${Math.round(b.w)} x ${Math.round(b.h)} mm, with a steel edge on both sides. The inner edges are ${f2(p.edgeW)} mm wide, either side of the cut, ${spStop(p)?`and stop ${spStopD(p)} mm short of each end of the base, where the base runs to the cut, so no edge turns the sharp corner at the tip.`:`each a separate straight piece about ${Math.round(pt.split.inner/2)} mm long. The outer edge runs round the tip and tail to the cut, and the inner edge butts square against the inside of it at each end (EDGE_JOIN_REF in the base and outline drawings, ${pt.split.joins.length} joins). No edge is bent round the corner.`}`,
+   ...(pt.split.plates.length?[(pb=>`Tip and tail plates: ${pt.split.plates.length} stainless steel plates, ${p.spPlS==="Curved"?"an even band following the tip outline":p.spPlS==="Crescent"?"crescent shaped, deepest at the cut and narrowing to the outside edge":"straight"}, each about ${Math.round(pb.w)} mm along the board and ${Math.round(pb.h)} mm across, one on each half at each end, covering the edge-free corner (TIP_PLATE_REF in the base and outline drawings, full size on the clip drill template). The base is cut out to the shape of each plate (the BASE_CUT halves in the base drawing already have the cut-outs) and the plate sits in the cut-out, flush with the base, so it is the same thickness as the base (${f1(baseTh(p))} mm). The plate takes the place of the steel edge round the tip: the inner edge stops where the plate starts, and the outside edge stops against a shoulder in the plate, with the plate carrying on about ${SPV.tongue} mm inside the edge so the edge end sits in a notch. Sand or etch the plates just before gluing. The plates have their own drawing (tip-plates). The tip and tail clip holes are drilled through them. How the plate is fitted and its size are a starting point, not a tested method.`)(bbox(pt.split.plates[0]))]:[]),
+   `Touring bracket, each half: one insert ${-SPV.bx} mm toward the nose from the stance centre and ${SPV.by} mm from the cut, two inserts ${f1(SPV.back)} mm behind it at ${f1(SPV.by-SPV.pair)} and ${f1(SPV.by+SPV.pair)} mm from the cut.`,
+   `Heel rest, each half: two inserts ${f1(SPV.heel[0]+SPV.bx)} and ${f1(SPV.heel[1]+SPV.bx)} mm toward the tail from the stance centre, ${SPV.by} mm from the cut.`,
+   `The bracket and heel rest follow the stance centre (setback ${c} mm). The hole-to-hole sizes are from the standard splitboard hole pattern; where the group sits along and across the board was scaled off that drawing, which does not dimension it. Check against the hardware before cutting.`,
+   ...spClipSpec(p,g)];}
+function spKit(p,g,pt,add){tpKit(p,pt,add);if(!pt.split)return;const abs=p.sidewall==="ABS",b=bbox(pt.split.strip);
+  if(pt.split.pre)add("","Centre strip",1,"ABS strip","",`${f1(pt.split.S)} wide`,"already in the core blank");
+  else add("","Centre strip",1,abs?"ABS sidewall strip":"Urethane, "+p.swCol.toLowerCase(),abs?f1(Math.max(p.ctf,p.ctc,p.ctr)):"",`${f1(pt.split.S)} wide × ${Math.round(b.w)} long`,abs?"core, sidewall":"core, sidewall-channel");
+  if(pt.split.joins.length)add("","Inner edges",2,"Steel edge, straight","",`${Math.round(pt.split.inner/2)} long`,"butt against the outer edge at each end");
+  if(pt.split.plates.length)add("","Tip and tail plates",pt.split.plates.length,"Stainless steel",f1(baseTh(p)),(b=>`${Math.round(b.w)} × ${Math.round(b.h)}`)(bbox(pt.split.plates[0])),"tip-plates");
+  spClipKit(p,pt,add);}
+function spSvg(g,col){return tpSvg(P,g)+spSvg1(g,col)+spPlateDot(g,col);}
+// 2.58 (Pav): the plates show on the board in Design as a dotted outline
+const spPlateDot=(g,col)=>g.split&&spStop(P)?parts(P,g).split.plates.map(q=>`<path d="${path(q)}Z" fill="none" stroke="${col}" stroke-width="1.5" stroke-dasharray="2 5" stroke-linecap="round" ${NS}/>`).join(""):"";
+function spSvg1(g,col){if(!g.split)return"";const b=bbox(g.outline),{K,S}=g.split,x1=b.x,x2=b.x+b.w;
+  return `<rect x="${x1}" y="${-K}" width="${b.w}" height="${2*K}" fill="${col}" fill-opacity=".55"/>`+[-1,1].map(s=>`<line x1="${x1}" y1="${s*S/2}" x2="${x2}" y2="${s*S/2}" stroke="${col}" stroke-width="1" stroke-dasharray="8 6" ${NS}/>`).join("")+spClipSvg(g,col);}
+const spBaseSvg=(pt,cut)=>pt.split?pt.split.base.map(q=>`<path d="${path(q)}Z" ${cut}/>`).join("")+pt.split.joins.map(l=>`<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="#9aa0a6" stroke-width="1" ${NS}/>`).join("")+pt.split.plates.map(q=>`<path d="${path(q)}Z" fill="#9aa0a6" fill-opacity=".8" stroke="#9aa0a6" stroke-width="1" ${NS}/>`).join(""):`<path d="${path(pt.base)}Z" ${cut}/>`;
+const spCoreSvg=(pt,swc,wood)=>(pt.tp&&wood?pt.tp.polys.map(q=>`<path d="${path(q)}Z" fill="#b9bec5" stroke="#8b9097" stroke-width="1" ${NS}/>`).join(""):"")+spCoreSvg1(pt,swc,wood);
+const spCoreSvg1=(pt,swc,wood)=>pt.split?`<path d="${path(wood?pt.split.strip:pt.split.stripFull)}Z" fill="${pt.split.pre?"#17181b":swc}"/>`:"";
+function spWarn(p,g,w){if(!g.split)return;const I=insOf(p),d=(I.pocket||I.base||18)+1,H=g.holes;let clash=false,edge=false;
+  for(let i=0;i<H.length&&!clash;i++)for(let j=i+1;j<H.length;j++)if(Math.hypot(H[i][0]-H[j][0],H[i][1]-H[j][1])<d){clash=true;break;}
+  for(const q of H)if(Math.abs(q[1])+d/2>g.hw(q[0])-p.swW||Math.abs(q[1])-d/2<g.split.S/2)edge=true;
+  if(clash)w.push("Splitboard: the binding inserts run into the touring bracket or heel rest inserts at this stance.");
+  if(edge)w.push("Splitboard: an insert runs into the sidewall or the centre strip. The board is too narrow there, or the centre strip too wide.");
+  if(tcOn(p))w.push("Splitboard with a tail cut: the cut is not adjusted for the saw cut. Check the tail by eye.");
+  spClipWarn(p,g,w);
+}
+/* 2.50: the tick box sits in the top row of the Design page, beside Lock design (Pav). A bought split core blank (strip in WOOD) already has its ABS strip down the middle:
+   it is only offered for a splitboard, and it sets the centre strip to its own width, which is then not routed or poured. */
+const spPre=p=>{const w=WOOD[p.coreMat];return w&&w.strip?w.strip:0;};
+function spFix(p){if(spPre(p)&&!p.split)p.coreMat=DEF.coreMat;}
+function spTop(row){/* 2.52 (Pav): one line. "Open design file" reads "Open design" and "Lock design" reads "Lock" so the three fit the narrow panel. */
+  row.style.flexWrap="nowrap";row.style.gap="8px";const k=row.querySelector("#c_lock");if(k&&k.nextSibling){k.nextSibling.textContent=" Lock";k.parentNode.title="Lock the design";}
+  const ob=row.querySelector("#b_openfile");if(ob){ob.textContent="Open design";ob.style.flex="1 1 0";ob.style.minWidth="0";ob.style.whiteSpace="nowrap";ob.style.padding="3px 4px";}
+  if(typeof BRAND==="object"&&BRAND&&Array.isArray(BRAND.off)&&(BRAND.off.includes("design/split")||BRAND.off.includes("design/#Board")))return;
+  const l=document.createElement("label");l.className="check";l.style.cssText="flex:0 0 auto;margin:0;white-space:nowrap";l.innerHTML='<input type="checkbox" id="c_splitTop"> Splitboard';
+  const c=l.firstChild;c.checked=!!P.split;c.addEventListener("change",()=>{P.split=c.checked?1:0;if(c.checked)P.clipType="Inserts";buildPalette();draw();});row.appendChild(l);}
+/* 2.51 (Pav): Clips. The two mid-board clips (the joiners) are either "Inserts" (M5 inserts laminated into the core; makers call this top mount) or "Through board" (makers: through mount; (drilled through after pressing, no inserts));
+   each has its own position slider, measured in from the contact point. The tip and tail clips always go through the board. Hole spacing is the hook pattern on the standard
+   splitboard hole pattern drawing (two holes 0.75 in apart on each half, 1.00 in between the pairs, rows 1.10 in apart across the cut), which may not match a given clip: a guess until measured.
+   The tip and tail marks (two holes 1.00 in apart across the cut, SPV.tipIn mm in from each end) are reference only: that drawing does not say how far in they sit. */
+Object.assign(SPV,{cA:[-31.75,-12.7],cB:[12.7,31.75],cy:13.97,tipY:12.7,tipIn:20});
+/* 2.55 (Pav): a pad under each mid-board clip that takes inserts: inside a rectangle SPV.padM mm bigger than the clip's four holes the core is kept at least SPV.padT mm thick
+   (the M5 insert is 3.25 tall), and outside it the pad slopes away at SPV.padS (1 mm in 10) until it meets the normal profile. Where the core is already thicker nothing changes. */
+function spPad(p,g,K){if(p.clipType==="Through board"||!p.clipPad)return null;const m=SPV.padM,R=[-g.h+p.clipF,g.h-p.clipR].map(xc=>({x0:xc+SPV.cA[0]-m,x1:xc+SPV.cB[1]+m,y0:-(SPV.cy+K+m),y1:SPV.cy+K+m}));return{R,T:SPV.padT,s:SPV.padS};}
+const spPadAt=(pad,x,y,r)=>pad?Math.max(0,...pad.R.map(q=>pad.T-pad.s*Math.max(0,Math.hypot(Math.max(q.x0-x,0,x-q.x1),Math.max(q.y0-y,0,y-q.y1))-(r||0)))):0;
+const spClipT=(g,cp,q)=>Math.max(cp.t(q[0]),spPadAt(g.split.pad,q[0],q[1]));
+const spTopM=p=>p.clipType!=="Through board";
+function spClips(p,g,K){const mid=[];for(const xc of[-g.h+p.clipF,g.h-p.clipR]){for(const x of SPV.cA)mid.push([xc+x,SPV.cy+K]);for(const x of SPV.cB)mid.push([xc+x,-SPV.cy-K]);}
+  const tip=[];for(const x of[-g.h-p.nl+SPV.tipIn,g.h+p.tl-SPV.tipIn])for(const s of[-1,1])tip.push([x,s*(SPV.tipY+K)]);
+  return{mid,tip,top:spTopM(p)};}
+const spDrillE=pt=>[];   // 2.54 (Pav): holes drilled after pressing are on the paper drill template only, never in a file a machine could cut
+const spDrillE0=pt=>{const c=pt.split.clip;return[...(c.top?[]:c.mid.map(q=>({layer:"CLIP_DRILL_AFTER_PRESSING",c:[q[0],q[1],2.5]}))),...c.tip.map(q=>({layer:"TIP_CLIP_DRILL_AFTER_PRESSING",c:[q[0],q[1],2.4]}))];};
+const spClipCoreE=pt=>{const c=pt.split.clip;return[...(pt.split.pad?pt.split.pad.R.map(q=>({layer:"CLIP_PAD_REF",pts:[[q.x0,q.y0],[q.x1,q.y0],[q.x1,q.y1],[q.x0,q.y1]]})):[]),...(c.top?c.mid.flatMap(q=>[{layer:"CLIP_INSERT_POCKET_BASE_SIDE",c:[q[0],q[1],(SPV.m5.base+1)/2]},{layer:"CLIP_INSERT_HOLE",c:[q[0],q[1],SPV.m5.hole/2]}]):[])];};
+const spOutE=pt=>[...tpRefE(pt),...spOutE1(pt)];
+const spOutE1=pt=>pt.split?[...spCutE(pt),...spPlateE(pt),...(pt.split.clip.top?pt.split.clip.mid.map(q=>({layer:"CLIP_INSERTS",c:[q[0],q[1],3]})):[]),...spDrillE(pt)]:[];
+function spClipSpec(p,g){const c=g.split.clip,cp=coreProfile(p,g),T=c.mid.map(q=>spClipT(g,cp,q)),pd=g.split.pad,rise=pd?Math.max(0,...pd.R.flatMap(q=>[q.x0,(q.x0+q.x1)/2,q.x1].map(x=>pd.T-cp.t(x)))):0,t=Math.min(...T),t2=Math.max(...T);
+  return[c.top?`Clips, mid-board: inserts. ${c.mid.length} x M5 x 0.8 inserts, hex base ${SPV.m5.base} mm across the corners x ${f1(SPV.m5.bt)} mm, ${SPV.m5.h} mm tall, laminated in like the binding inserts and the clip screws into them from the top. The core is drilled right through at ${SPV.m5.hole} mm (CLIP_INSERT_HOLE) with a ${f1(SPV.m5.base+1)} mm round pocket ${f1(SPV.m5.bt)} mm deep on the base side for the hex base (CLIP_INSERT_POCKET_BASE_SIDE). Core at the clips: ${f1(t)} to ${f1(t2)} mm; the insert is ${SPV.m5.h} mm tall${t2>SPV.m5.h+.5?`, so its top sits up to ${f1(t2-SPV.m5.h)} mm below the top of the core: check your clip screws reach`:""}.`
+     :`Clips, mid-board: through board. No inserts: ${c.mid.length} holes are drilled through the finished board, after pressing, from the paper drill template (clip-drill-template.pdf). They are not in the core, base or outline files.`,
+   ...(pd?[rise>.01?`Core pad under each mid-board clip: inside a ${Math.round(pd.R[0].x1-pd.R[0].x0)} x ${Math.round(pd.R[0].y1-pd.R[0].y0)} mm rectangle across the cut (CLIP_PAD_REF in the core drawing) the core is left at least ${f1(pd.T)} mm thick, up to ${f1(rise)} mm above the normal profile, sloping away at 1 mm in 10. The Core top job leaves it standing.`:`Core pad under the clips: not needed here, the core is already ${f1(pd.T)} mm or thicker.`]:[]),
+   `Clip positions: front clip ${p.clipF} mm and rear clip ${p.clipR} mm in from the contact points. On each half two holes ${f2(SPV.cA[1]-SPV.cA[0])} mm apart, ${f2(SPV.cy)} mm from the cut, the two pairs ${f2(SPV.cB[0]-SPV.cA[1])} mm apart along the board. This spacing is the hook pattern of the standard splitboard hole pattern drawing and may not match your clips: measure them first.`,
+   `Tip and tail clips: always through the board, drilled after pressing from the paper drill template (two holes ${f1(2*SPV.tipY)} mm apart across the cut, drawn ${SPV.tipIn} mm in from each end as a guide only). Check every hole against your own clips before drilling.`];}
+function spClipKit(p,pt,add){const c=pt.split.clip;
+  if(c.top)add("","Clip inserts",c.mid.length,`Threaded insert M5 × 0.8, hex base ${SPV.m5.base} mm`,`${SPV.m5.h}`,`${SPV.m5.hole} hole`,"positions in core");
+  add("","Mid-board clips",2,c.top?"Screwed into the clip inserts":"Through the board","","",c.top?"fit after pressing":"clip-drill-template");
+  add("","Tip and tail clips",2,"Through the board","","","clip-drill-template");
+  add("","Clip drill template",1,"Paper, printed at 100 %","","full length or A4 tiles","clip-drill-template");}
+function spClipSvg(g,col){const c=g.split.clip;let s="";
+  if(g.split.pad)for(const q of g.split.pad.R)s+=`<rect x="${q.x0}" y="${q.y0}" width="${q.x1-q.x0}" height="${q.y1-q.y0}" rx="6" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="5 4" ${NS}/>`;
+  for(const[x,y]of c.mid)s+=c.top?`<path d="M${[0,1,2,3,4,5].map(i=>(x+SPV.m5.base/2*Math.cos(i*Math.PI/3)).toFixed(2)+" "+(y+SPV.m5.base/2*Math.sin(i*Math.PI/3)).toFixed(2)).join("L")}Z" fill="none" stroke="${col}" stroke-width="1.2" ${NS}/><circle cx="${x}" cy="${y}" r="2.5" fill="${col}"/>`
+    :`<circle cx="${x}" cy="${y}" r="2.5" fill="none" stroke="${col}" stroke-width="1.4" ${NS}/><path d="M${x-5} ${y}h10M${x} ${y-5}v10" stroke="${col}" stroke-width="1" ${NS}/>`;
+  for(const[x,y]of c.tip)s+=`<circle cx="${x}" cy="${y}" r="2.4" fill="none" stroke="${col}" stroke-width="1.4" ${NS}/><path d="M${x-5} ${y}h10M${x} ${y-5}v10" stroke="${col}" stroke-width="1" ${NS}/>`;
+  return s;}
+function spClipWarn(p,g,w){const c=g.split.clip,I=insOf(p),d=((I.pocket||I.base||18)+SPV.m5.base+2)/2;
+  if(c.mid.some(q=>g.holes.some(h=>Math.hypot(h[0]-q[0],h[1]-q[1])<d)))w.push("Splitboard: a mid-board clip sits on the binding, touring bracket or heel rest inserts. Move the clip.");
+  if(c.mid.some(q=>Math.abs(q[1])+SPV.m5.base/2>g.hw(q[0])-p.swW))w.push("Splitboard: a mid-board clip runs into the outside sidewall. Move it toward the middle of the board.");
+  if(c.top){const cp=coreProfile(p,g),t=Math.min(...c.mid.map(q=>spClipT(g,cp,q)));if(t<SPV.m5.h)w.push(`Splitboard: the core is only ${f1(t)} mm thick under a clip insert, and the insert is ${SPV.m5.h} mm tall. The insert would stand proud of the core. Tick Core pad under clips, move the clip toward the stance or choose Through board.`);}}
+/* 2.54 (Pav): the clip drill template. Through-board clip holes are drilled after pressing, so they are on paper only. It follows the way the clip makers' own sticker templates are used:
+   the two halves drawn joined at full size, a dashed line to lay on the split, nose to the left, a cross and the drill size at every hole. Page 1 is the whole drawing, then A4 landscape tiles with 10 mm of overlap. */
+function spDrillPdf(){
+  const g=geometry(P),K=g.split.K,c=g.split.clip,k=72/25.4,f=v=>v.toFixed(2),M=20,G=0,pn=v=>v.map((q,i)=>`${f(q[0]*k)} ${f(-q[1]*k)} ${i?"l":"m"}`).join(" ")+" h S\n";
+  const esc2=t=>t.replace(/[()\\]/g,"\\$&"),text=(x,y,sz,t)=>`BT /F1 ${f(sz*k)} Tf ${f(x*k)} ${f(-y*k)} Td (${esc2(t)}) Tj ET\n`;
+  const ring=(x,y,r)=>pn([...Array(36)].map((_,i)=>[x+r*Math.cos(i*Math.PI/18),y+r*Math.sin(i*Math.PI/18)]));
+  const ski=s=>spClipY(g.outline,s>0?K:-1e9,s>0?1e9:-K).map(q=>[q[0],q[1]-s*K+s*G]),at=q=>[q[0],q[1]-Math.sign(q[1])*K+Math.sign(q[1])*G];
+  const S=[ski(-1),ski(1)],bb=bbox(S.flat()),X0=bb.x-M,Y0=bb.y-M-14,TW=bb.w+2*M,TH=bb.h+2*M+28;
+  let d="0 G 0 g 0.5 w\n";for(const q of S)d+=pn(q);d+="0.25 w\n";
+  const mark=(q,r,lab)=>{const[x,y]=at(q);d+=ring(x,y,r)+`${f((x-8)*k)} ${f(-y*k)} m ${f((x+8)*k)} ${f(-y*k)} l ${f(x*k)} ${f(-(y-8)*k)} m ${f(x*k)} ${f(-(y+8)*k)} l S\n`+text(x+3,y+(y>0?13:-9.5),2.8,lab);};
+  for(const q of parts(P,g).split.plates){d+="0.6 G 0.8 w "+pn(q.map(at))+"0 G 0.25 w\n";const b=bbox(q.map(at));d+=text(b.x+3,b.y+b.h/2+(b.y<0?-8:10),2.6,"STEEL PLATE");}
+  if(c.top)for(const q of c.mid){const[x,y]=at(q);d+="0.6 G [2 2] 0 d "+ring(x,y,SPV.m5.hole/2)+"[] 0 d 0 G\n";}
+  else c.mid.forEach(q=>mark(q,2.4,"4.8"));
+  c.tip.forEach(q=>mark(q,2.4,"4.8"));
+  d+=`[6 3] 0 d ${f(bb.x*k)} 0 m ${f((bb.x+bb.w)*k)} 0 l S [] 0 d\n`+text(bb.x+70,-32,3.4,`NOSE THIS END.  The dashed line goes on the split between the two halves.`);
+  for(let x=Math.ceil((X0+5)/100)*100;x<X0+TW-5;x+=100)d+=`${f(x*k)} ${f(-(bb.y+bb.h+4)*k)} m ${f(x*k)} ${f(-(bb.y+bb.h+10)*k)} l S\n`+text(x+1,bb.y+bb.h+10,2.6,String(x));
+  d+=text(X0+4,bb.y-M-6,3.6,`HOBcad clip drill template, ${fileStem()}. Print at 100 %. Ticks along the bottom are 100 mm apart: measure them before drilling.`);
+  d+=text(X0+4,bb.y-M-.5,3,`After pressing and sawing: pull the two halves tight together, tape the template on top with the dashed line on the split and the outline on the board, centre punch each cross, check with the clips, then drill.`);
+  d+=text(X0+4,bb.y-M+4.5,3,`Figures are drill sizes in mm (4.8 = 3/16 in)${c.top?". Dashed circles: the clip inserts already in the core, do not drill":""}. Countersink the base side for the screw heads. The hole spacing is not from your clips: check every hole against the clips before drilling.`);
+  const pages=[{w:TW,h:TH,x:X0,y:Y0,label:""}],pw=297,ph=210,mg=10,sx=pw-2*mg-10,sy=ph-2*mg-10,nc=Math.ceil((TW-10)/sx),nr=Math.ceil((TH-10)/sy);
+  for(let r=0;r<nr;r++)for(let cc=0;cc<nc;cc++)pages.push({w:pw,h:ph,x:X0+cc*sx-mg,y:Y0+r*sy-mg,label:`${String.fromCharCode(65+r)}${cc+1}`,tile:1});
+  const enc=new TextEncoder(),chunks=[],offs=[];let len=0;const put=v=>{const u=typeof v==="string"?enc.encode(v):v;chunks.push(u);len+=u.length;};
+  const obj=(n,body,stream)=>{offs[n]=len;put(`${n} 0 obj\n${body}\n`);if(stream){put("stream\n");put(stream);put("\nendstream\n");}put("endobj\n");};
+  put("%PDF-1.4\n");const N=pages.length;
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");obj(2,`<< /Type /Pages /Kids [${pages.map((_,i)=>`${4+2*i} 0 R`).join(" ")}] /Count ${N} >>`);obj(3,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  pages.forEach((pg,i)=>{const W=pg.w*k,H=pg.h*k;
+    let cs=pg.tile?`q ${f(mg*k)} ${f(mg*k)} ${f((pg.w-2*mg)*k)} ${f((pg.h-2*mg)*k)} re W n\n`:"q\n";
+    cs+=`1 0 0 1 ${f(-pg.x*k)} ${f(H+pg.y*k)} cm\n`+d+"Q\n";
+    if(pg.tile)cs+=`0.5 G 0.2 w ${f(mg*k)} ${f(mg*k)} ${f((pg.w-2*mg)*k)} ${f((pg.h-2*mg)*k)} re S 0 g BT /F1 9 Tf ${f((mg+3)*k)} ${f((mg+3)*k)} Td (Tile ${pg.label} of ${String.fromCharCode(64+nr)}${nc}. Rows A to ${String.fromCharCode(64+nr)} from the top, columns 1 to ${nc} from the nose. Overlap 10 mm, trim on the grey border.) Tj ET\n`;
+    const b=enc.encode(cs);obj(4+2*i,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Contents ${5+2*i} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);obj(5+2*i,`<< /Length ${b.length} >>`,b);});
+  const n=3+2*N,xref=len;put(`xref\n0 ${n+1}\n0000000000 65535 f \n`+[...Array(n)].map((_,i)=>String(offs[i+1]).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out=new Uint8Array(len);let o=0;for(const u of chunks){out.set(u,o);o+=u.length;}return out;
+}
+function spDrillSave(){if(!P.split)return;save(fileStem()+"-clip-drill-template.pdf",spDrillPdf());document.getElementById("note").textContent="Saved the clip drill template. Print at 100 %.";}
+
+/* 2.58 (Pav): a drag handle for the Cut depth of a Swallowtail or Notch tail, on the centreline at the bottom of the cut; and a Notch starts 20 mm deep.
+   Cut depth is one setting shared by both shapes, so picking Notch with the depth still at the Swallowtail default (60) sets 20, and picking Swallowtail at 20 sets 60. */
+const tcDeepCut=()=>P.tailCut==="Swallowtail"||P.tailCut==="Notch";
+/* 2.60: the handle sits on the real bottom of the cut (rounded corners and a Swallowtail point width make the cut shallower than the Cut depth figure) and the drag is relative to it. */
+function tcApexX(g){let m=1e9;const o=g.outline;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];if(a[0]<g.h&&b[0]<g.h)continue;if(Math.abs(a[1])<.01)m=Math.min(m,a[0]);if(a[1]*b[1]<0)m=Math.min(m,a[0]+(b[0]-a[0])*a[1]/(a[1]-b[1]));}return m<1e9?m:g.h+P.tl-Math.max(10,Math.min(P.tl,+P.tcd||60));}
+function tcDepthDrag(x){const g=geometry(P);return snap(P.tcd+(tcApexX(g)-x),10,Math.min(400,P.tl),1);}
+const tcDepthH=(g,H)=>tcDeepCut()?H("td",tcApexX(g),0):"";
+function tcPick(v){if(v===P.tailCut)return;if(v==="Notch"&&P.tcd===DEF.tcd)P.tcd=20;else if(v==="Swallowtail"&&P.tcd===20)P.tcd=DEF.tcd;}
+
+/* 2.58 (Pav): with a tail cut the Tail fullness handle sat where the uncut round tail would be, inside the board. It now rides on the real outside edge at the same station
+   (the drag reads only how far along the board the handle is, so it works as before). Tail bluntness does nothing on a Swallowtail, so its slider and handle are hidden there. */
+const tcHy=(g,q)=>{if(!(g.te&&g.te.cut))return q[1];const y=halfAt(g,q[0]);return y>0?y:q[1];};
+
+/* 2.59 (Pav): the spinning 3D board shows a splitboard as one: painted on the two faces. Base: the inner steel edges each side of the cut, the tip and tail plates, and the saw cut
+   as a dark seam. Top: the seam, and the clips (mid-board and tip and tail) as dark blocks with their screws. The board itself is still one solid shape with no real gap. */
+function spFace3D(x,g,side){if(!P.split||!g.split)return;const pt=parts(P,g),sp=pt.split,K=sp.K,b=bbox(g.outline),e=P.edgeW,c=g.split.clip;
+  x.save();x.beginPath();g.outline.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.clip();
+  const poly=q=>{x.beginPath();q.forEach((v,i)=>i?x.lineTo(v[0],v[1]):x.moveTo(v[0],v[1]));x.closePath();};
+  if(side==="Base"){x.fillStyle="#aeb4bc";x.fillRect(b.x,-(K+e),b.w,2*(K+e));
+    for(const q of sp.plates){poly(q);x.fillStyle="#c3c8ce";x.fill();x.lineWidth=.6;x.strokeStyle="#7d838a";x.stroke();}}
+  else{const box=(x0,x1,y0,y1)=>{x.fillStyle="#1d1e21";x.strokeStyle="#4a4d52";x.lineWidth=1;x.beginPath();x.rect(x0,y0,x1-x0,y1-y0);x.fill();x.stroke();},dot=q=>{x.beginPath();x.arc(q[0],q[1],3,0,7);x.fillStyle="#9aa0a6";x.fill();};
+    for(let i=0;i+3<c.mid.length;i+=4){const Q=c.mid.slice(i,i+4),X=Q.map(q=>q[0]),Y=Q.map(q=>q[1]);box(Math.min(...X)-9,Math.max(...X)+9,Math.min(...Y)-8,Math.max(...Y)+8);Q.forEach(dot);}
+    for(let i=0;i+1<c.tip.length;i+=2){const Q=c.tip.slice(i,i+2),X=Q.map(q=>q[0]),Y=Q.map(q=>q[1]);box(Math.min(...X)-9,Math.max(...X)+9,Math.min(...Y)-9,Math.max(...Y)+9);Q.forEach(dot);}}
+  x.fillStyle="#08080a";x.fillRect(b.x,-K,b.w,2*K);if(side==="Top"){x.fillStyle="#5a5e64";x.fillRect(b.x,-K-.7,b.w,.7);x.fillRect(b.x,K,b.w,.7);}x.restore();}
+
+/* 2.60 (Pav): Clips live on Design; the two mid clips can be dragged along the board. */
+function spClipH(g,H){return g.split?H("cf",-g.h+(+P.clipF||0),0)+H("cr",g.h-(+P.clipR||0),0):"";}
+
+/* 2.61 (Pav): on a Swallowtail the fullness handle is replaced by a Cut width handle on each point. The drag is relative to the point, and stops where the tail cannot get wider. */
+function tcPointY(g){let mx=-1e9,my=0;for(const q of g.outline){if(q[1]<=0)continue;if(q[0]>mx+.01){mx=q[0];my=q[1];}else if(q[0]>mx-.01&&q[1]>my)my=q[1];}return [mx,my];}
+function tcWidthH(g,H2){const q=tcPointY(g);return H2("tq",q[0],q[1]);}
+function tcWidthDrag(y){const g=geometry(P),c=g.te&&g.te.cut,y0=tcPointY(g)[1];let off=c&&c.W?c.W-2*y0:0;if(!(off>-15&&off<15))off=0;P.tcw=snap(2*Math.abs(y)+off,80,LIMITS.maxWidth,1);const c2=geometry(P).te.cut;if(c2&&c2.W&&P.tcw>c2.W+.05)P.tcw=Math.floor(c2.W);}
 </script>
 <script>
 "use strict";
@@ -936,8 +1205,8 @@ if(STOCKFRESH){let n=0;const go=()=>{let ok=false;try{ok=typeof P==="object"&&ty
 const URE={Blue:"#0B3CDE",Brown:"#8A4B20",Green:"#009245",Orange:"#F7931D",Purple:"#7A1FE6",Red:"#E10600","Light Flesh":"#F2C6A0","Medium Flesh":"#B07A55","Dark Flesh":"#5A2A0A",Yellow:"#F7EA00",White:"#F4F4F2",Black:"#111111"};
 /* The two core blanks that can be bought: blank size in mm, how each looks (stringer width in mm and strip colours, running the length of the board) and a rough stiffness figure for the flex meter. */
 /* Poplar and the birch core are made to fit the board (fit). sym = laminate colours from the centreline out, mirrored both sides: paulownia, birch under the insert rows, paulownia, then poplar. */
-const WOOD={Poplar:{fit:1,E:10.5,c:["#efe3c9","#e8d8b8","#f1e7d0","#e5d3b0"]},"Birch / Paulownia / Poplar":{fit:1,E:10.5,sym:["#e6e08f","#f3f0ea","#e6e08f"],c:["#e0c492","#d9ba84"]},"Poplar / Paulownia (junksupply.com)":{L:1600,W:310,T:10,w:20,E:7.5,c:["#d3b47c","#e6d6ae","#dabd88","#decb9e"]},"Poplar / Beech (junksupply.com)":{L:1630,W:320,T:9,w:20,E:10.5,c:["#d3b47c","#b48a5c","#dabd88","#a97f52"]},"Poplar (skibaumarkt.de)":{L:1700,W:330,T:9,w:20.625,E:10.5,sym:["#efe3c9"],c:["#e8d8b8","#f1e7d0","#e5d3b0","#efe3c9"]},"Poplar / Beech (skibaumarkt.de)":{L:1700,W:330,T:9,w:20.625,E:10.5,sym:["#e6d6ae","#b48a5c"],c:["#dabd88","#e6d6ae","#d3b47c","#decb9e"]},Custom:{custom:1,E:9,c:["#d3b47c","#c8a66c","#dabd88","#c4a064"]}};
-const coreOpts=p=>Object.keys(WOOD).filter(k=>!WOOD[k].fit);   // HØB Custom offers the two factory cores, home builds the two bought blanks
+const WOOD={Poplar:{fit:1,E:10.5,c:["#efe3c9","#e8d8b8","#f1e7d0","#e5d3b0"]},"Birch / Paulownia / Poplar":{fit:1,E:10.5,sym:["#e6e08f","#f3f0ea","#e6e08f"],c:["#e0c492","#d9ba84"]},"Poplar / Paulownia (junksupply.com)":{L:1600,W:310,T:10,w:20,E:7.5,c:["#d3b47c","#e6d6ae","#dabd88","#decb9e"]},"Poplar / Beech (junksupply.com)":{L:1630,W:320,T:9,w:20,E:10.5,c:["#d3b47c","#b48a5c","#dabd88","#a97f52"]},"Poplar (skibaumarkt.de)":{L:1700,W:330,T:9,w:20.625,E:10.5,sym:["#efe3c9"],c:["#e8d8b8","#f1e7d0","#e5d3b0","#efe3c9"]},"Poplar / Beech (skibaumarkt.de)":{L:1700,W:330,T:9,w:20.625,E:10.5,sym:["#e6d6ae","#b48a5c"],c:["#dabd88","#e6d6ae","#d3b47c","#decb9e"]},"Paulownia / Poplar split, 10.5 mm (junksupply.com)":{L:1700,W:318,T:10.5,w:25,E:7.5,strip:10,c:["#e6d6ae","#d3b47c","#decb9e","#dabd88"]},"Paulownia / Poplar split, 8.5 mm (junksupply.com)":{L:1650,W:336,T:8.5,w:25,E:7.5,strip:10,c:["#e6d6ae","#d3b47c","#decb9e","#dabd88"]},Custom:{custom:1,E:9,c:["#d3b47c","#c8a66c","#dabd88","#c4a064"]}};
+const coreOpts=p=>Object.keys(WOOD).filter(k=>!WOOD[k].fit&&(!WOOD[k].strip||p.split));   // HØB Custom offers the two factory cores, home builds the two bought blanks
 function blankOf(p){const b=WOOD[p.coreMat]||WOOD[DEF.coreMat];if(!b.custom&&!b.fit)return b;      // a custom blank is glued up from the laminates chosen and is as long as the board needs
   const abs=p.sidewall==="ABS",wl=p.nl+p.rl+p.tl-(abs?p.nsp+p.tsp:0),m=(abs?0:p.bit)+10;
   const lw=b.fit?20:p.lamW,ln=b.fit?(k=>k%2?k:k+1)(Math.ceil((Math.max(p.nw,p.tw)+10)/20)):p.lamN;
@@ -1000,7 +1269,7 @@ const insCore=(p,g)=>{const c=coreProfile(p,g);return g.holes.length?Math.min(..
 const insAuto=(p,g)=>{const m=insCore(p,g)+.05;return INSH.filter(v=>v<=m).pop()||INSH[0];};
 const insHt=(p,g)=>p.insH>0?p.insH:p.insH===0?p.insHc:insAuto(p,g||geometry(p));
 const insEnts=g=>{const I=insOf(P);if(I.pk==="hex")return g.holes.flatMap(q=>[{layer:"INSERT_POCKET_BASE_SIDE",pts:insHexPts(q[0],q[1],I.pocket/2)},{layer:"INSERT_HOLE",c:[q[0],q[1],I.hole/2]}]);return g.holes.flatMap(q=>[{layer:"INSERT_POCKET_BASE_SIDE",c:[q[0],q[1],I.pocket/2]},{layer:"INSERT_HOLE",c:[q[0],q[1],I.hole/2]}]);};
-const insSvg=(g,col)=>{const I=insOf(P),hex=I.shape==="Hex",rb=I.base/2;let s="";
+const insSvg=(g,col)=>spSvg(g,col)+insSvg0(g,col),insSvg0=(g,col)=>{const I=insOf(P),hex=I.shape==="Hex",rb=I.base/2;let s="";
   for(const[x,y]of g.holes){s+=hex?`<path d="M${[0,1,2,3,4,5].map(i=>(x+rb*Math.cos(i*Math.PI/3)).toFixed(2)+" "+(y+rb*Math.sin(i*Math.PI/3)).toFixed(2)).join("L")+(I.pk==="hex"?"ZM"+insHexPts(x,y,I.pocket/2).map(p=>p[0].toFixed(2)+" "+p[1].toFixed(2)).join("L"):"")+([""]).join("L")}Z" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`:`<circle cx="${x}" cy="${y}" r="${rb}" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`;
     s+=`<circle cx="${x}" cy="${y}" r="${I.hole/2}" fill="none" stroke="${col}" stroke-width="1.4" vector-effect="non-scaling-stroke"/><circle cx="${x}" cy="${y}" r="1.6" fill="${col}"/>`;}
   return s;};
@@ -1013,7 +1282,7 @@ function lockTop(pal){
   const b=document.createElement("button");b.type="button";b.id="b_openfile";b.className="pbtn";b.textContent="Open design file";b.title="Open a design file (json)";b.style.cssText="flex:1 1 auto;width:auto;margin:0;padding:3px 8px;min-height:0;line-height:1.3";
   b.addEventListener("click",()=>ACTIONS.openfile&&ACTIONS.openfile());row.appendChild(b);
   const l=document.createElement("label");l.className="check";l.style.cssText="flex:0 0 auto;margin:0;white-space:nowrap";l.innerHTML='<input type="checkbox" id="c_lock"> Lock design';
-  const c=l.firstChild;c.checked=!!P.lock;c.addEventListener("change",()=>{P.lock=c.checked?1:0;buildPalette();draw();document.getElementById("note").textContent=P.lock?"Design locked.":"Design unlocked.";});row.appendChild(l);
+  const c=l.firstChild;c.checked=!!P.lock;c.addEventListener("change",()=>{P.lock=c.checked?1:0;buildPalette();draw();document.getElementById("note").textContent=P.lock?"Design locked.":"Design unlocked.";});row.appendChild(l);spTop(row);
   pal.appendChild(row);queueMicrotask(lockApply);
 }
 function lockApply(){
@@ -1108,11 +1377,11 @@ function normBuild(){                                                   // older
   if(!coreOpts(P).includes(P.coreMat)){P.coreMat="Custom";P.lamW=20;const n=Math.ceil((Math.max(P.nw,P.tw)+4+2*P.bit+10)/20);P.lamN=n%2?n:n+1;}
   if(P.casS<20)P.casS=20;if(SHARED(P))P.casTop=2;
 }
-const VALID={facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:[...Object.keys(INSERT),"Custom"],insShape:INSSHAPE,insPocket:["Round","Hex"]};
+const VALID={clipType:["Inserts","Through board"],spEdge:["Joined","Stop short"],tailPro:["None","Aluminium"],spPlS:["Straight","Curved","Crescent"],facView:["Board","Kit","Parts","Plate"],exView:EXVIEWS.map(v=>v[0]),moType:MOTYPE,moSheet:Object.keys(SHEETS),psdDpi:[100,150,200,300],coreMat:Object.keys(WOOD),sidewall:["Urethane","ABS"],baseMat:Object.keys(BASES),baseFin:["Stone grind","Belt grind"],edgeType:[...Object.keys(STEPEDGE),"Custom"],glassB:Object.keys(GLASS),glassT:Object.keys(GLASS),carbonOpt:Object.keys(CARBON),topType:["Matte","Semi-gloss"],topMat:Object.keys(TOPS),insType:[...Object.keys(INSERT),"Custom"],insShape:INSSHAPE,insPocket:["Round","Hex"]};
 const DEF={
   /* design */ nl:186,rl:1250,tl:187,nw:300,tw:300,type:"radial",r:9800,qt:8000,qc:11000,bias:0,ffw:272,cw:261,bfw:272,ffx:-275,bfx:275,rn:8000,rc:9000,rt:10000,
   stance:550,setback:0,follow:1,camW:1,rows:7,space:20,mirror:1,rrows:7,rspace:20,
-  nfull:55,nblunt:60,tfull:55,tblunt:60,tailCut:"Round",tcw:120,tcd:60,tcr:15,tcro:15,tcri:15,tcao:90,tcai:90,tcPri:"o",tcWrap:1,tcEdge:40,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
+  nfull:55,nblunt:60,tfull:55,tblunt:60,tailCut:"Round",tcw:120,tcd:60,tcPt:0,tcr:15,tcro:15,tcri:15,tcao:90,tcai:90,tcPri:"o",tcWrap:1,tcEdge:40,camber:6,cset:0,crn:0,crt:0,tipr:380,tailr:430,name:"",from:"",
   /* core */ coreMat:"Poplar",lamN:17,lamW:20,lamT:0,lamTa:0,hard:0,sidewall:"Urethane",swCol:"Orange",swW:8,blank:1,bit:8,coreShift:0,nsp:0,tsp:0,
   ctn:2,ctf:6.8,ctc:6.8,ctr:6.8,ctt:2,cfe:105,cfx:105,cre:105,crx:105,flatLock:1,
   /* layup */ baseMat:"IS 7500 sintered, clear, 1.2 mm (sublimation)",baseT:1.2,baseFin:"Stone grind",edgeType:"Step 1.2",edgeH:1.8,edgeW:2.15,glassB:"Biax 780 g (23 oz)",glassT:"Biax 780 g (23 oz)",edgeGlass:0,carbonOpt:"None",topType:"Matte",topT:1,topMat:"ICP 8210 clear polyamide, 0.4 mm (sublimation, matte)",insType:"Round flange",insH:-1,insHc:6.5,insPD:0,insShape:"Round",insHole:11.5,insBase:18,insCD:1,insPocket:"Round",secX:-275,
@@ -1120,7 +1389,8 @@ const DEF={
   /* export */ build:"Home build vacuum bag",fmt:"DXF",ex_out:1,ex_base:1,ex_core:1,ex_sw:1,ex_top:1,ex_cprof:1,ex_camber:1,ex_spec:1,ex_mould:1,exBagM:0,ex_cas:1,fmtT:"DXF",lock:0,qty:1,hasMould:0,sameTop:0,sameBase:0,
   /* cassette */ casB:3,casM:40,casS:25,casPin:6,casPos:50,casStud:175,casClr:.3,casTop:1,
   /* mould */ facView:"Board",exView:"Board 3D",moType:"Vacuum bag",moT:18,moSheet:"2400 × 1200",moSL:2400,moSW:1200,moN:8,moS:200,moH:80,moM:60,moSkin:5,moClr:.15,moBit:12,moP:.9,prSet:0,psdDpi:150,
-  /* HØBpress mould */ fpT:17,fpC:.4};
+  /* HØBpress mould */ fpT:17,fpC:.4,
+  /* splitboard */ split:0,spKerf:2,spStrip:16,clipType:"Inserts",clipF:90,clipR:65,spPlate:0,clipPad:1,spEdge:"Joined",tailPro:"None",tpD:40,spPlS:"Straight",spPlW:35,spPlD:45};
 const PRESETS={
   t160:{...DEF,nl:180,rl:1250,tl:180,nw:300,tw:300,type:"radial",r:9800,bias:0,stance:560,setback:0,nfull:55,nblunt:60,tfull:55,tblunt:60,camber:4,cset:0,crn:50,crt:50,tipr:520,tailr:520,coreMat:"Poplar"},
   t155:{...DEF,nl:180,rl:1200,tl:180,nw:296,tw:296,type:"radial",r:8200,bias:0,stance:540,setback:0,nfull:55,nblunt:60,tfull:55,tblunt:60,camber:4,cset:0,crn:40,crt:40,tipr:510,tailr:510,coreMat:"Poplar"},
@@ -1132,15 +1402,16 @@ const PRESETS={
 /* A palette item is a slider row [key,label,min,max,step,group], or {sel}, {chk}, {btn}, {txt}. */
 const SECTIONS={
  design:[
-  {t:"Board",items:[["nl","Nose length",60,400,1],["rl","Running length",800,2100,5],["tl","Tail length",60,400,1],["nw","Nose width",240,340,1],["tw","Tail width",240,340,1]]},
+  {t:"Board",items:[["nl","Nose length",60,400,1],["rl","Running length",800,2100,5],["tl","Tail length",60,400,1],["nw","Nose width",240,340,1],["tw","Tail width",240,340,1],{chk:["split","Splitboard","never"]},["spKerf","Saw cut",1,4,.5,"splitOn"],["spStrip","Centre strip",10,30,1,"splitFree"],{sel:["spEdge","Tip and tail edge",["Joined",["Stop short","Tip and tail plates"]],"splitOn"]},{sel:["spPlS","Plate shape",["Straight","Curved","Crescent"],"splitStop"]},["spPlW","Plate width",20,200,5,"splitStop"],["spPlD","Plate depth",20,150,5,"splitStop"]]},
   {t:"Sidecut",items:[{sel:["type","Type",[["radial","Radial"],["quadratic","Quadratic"],["progressive","Progressive"]]]},
     ["r","Radius",4000,30000,100,"radial"],["qt","Tip and tail",4000,30000,100,"quad"],["qc","Between feet",4000,30000,100,"quad"],["rn","Nose",4000,30000,100,"prog"],["rc","Centre",4000,30000,100,"prog"],["rt","Tail",4000,30000,100,"prog"],["bias","Waist offset",-200,200,1]]},
   {t:"Stance",items:[["stance","Stance width",400,700,5],["setback","Setback",-100,100,5],{chk:["follow","Waist follows stance"]}]},
-  {t:"Nose and tail shape",items:[["nfull","Nose fullness",10,100,1],["nblunt","Nose bluntness",0,100,1],["tfull","Tail fullness",10,100,1],["tblunt","Tail bluntness",0,100,1]]},
-  {t:"Tail cut",items:[{sel:["tailCut","Tail shape",TCUTS]},["tcw","Cut width",10,340,1,"tcOn"],["tcd","Cut depth",10,400,1,"tcDeep"],["tcr","Corner radius",0,80,1,"tcOne"],["tcro","Outside radius",0,150,1,"tcNotch"],["tcri","Inside radius",0,150,1,"tcNotch"],["tcao","Outside angle",15,90,1,"tcNotch"],["tcai","Inside angle",15,90,1,"tcNotch"],{chk:["tcWrap","Steel edge wraps the cut","tcOn"]},["tcEdge","Edge runs past",0,400,5,"tcStop"]]},
+  {t:"Nose and tail shape",items:[["nfull","Nose fullness",10,100,1],["nblunt","Nose bluntness",0,100,1],["tfull","Tail fullness",10,100,1,"tfOn"],["tblunt","Tail bluntness",0,100,1,"tbOn"]]},
+  {t:"Tail cut",items:[{sel:["tailCut","Tail shape",TCUTS]},["tcw","Cut width",10,340,1,"tcOn"],["tcd","Cut depth",10,400,1,"tcDeep"],["tcPt","Point width",0,80,1,"tcSw"],["tcr","Corner radius",0,80,1,"tcOne"],["tcro","Outside radius",0,150,1,"tcNotch"],["tcri","Inside radius",0,150,1,"tcNotch"],["tcao","Outside angle",15,90,1,"tcNotch"],["tcai","Inside angle",15,90,1,"tcNotch"],{chk:["tcWrap","Steel edge wraps the cut","tcOn"]},["tcEdge","Edge runs past",0,400,5,"tcStop"],{sel:["tailPro","Tail protector",["None","Aluminium"],"tcSq"]},["tpD","Depth",20,80,5,"tpOn"]]},
   {t:"Camber",items:[["camber","Camber height",-5,10,1],["cset","Camber shift",-300,300,5],{chk:["camW","Camber follows waist"]},["crn","Nose early rise",0,200,5],["crt","Tail early rise",0,150,5],["tipr","Nose kick",250,5000,10],["tailr","Tail kick",250,5000,10]]}],
  core:[
-  {t:"Inserts",items:[["rows","Insert rows",1,8,1],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]]]},{chk:["mirror","Rear mirrors front"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",INSMENU,"full"]},["insPD","Base thickness",.5,3,.1,"insStd"],{sel:["insShape","Shape",INSSHAPE,"insCus"]},["insHole","Hole",5,14,.1,"insCus"],["insBase","Base width",8,30,.5,"insCus"],["insCD","Depth",.5,6,.1,"insCus"],{sel:["insPocket","Pocket shape",["Round","Hex"],"insHexP"]},{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
+  {t:"Inserts",items:[["rows","Insert rows",1,8,1,"splitOff"],{sel:["space","Row spacing",[[20,"20 mm"],[40,"40 mm"]],"splitOff"]},{chk:["mirror","Rear mirrors front","splitOff"]},["rrows","Rear rows",1,8,1,"rear"],{sel:["rspace","Rear spacing",[[20,"20 mm"],[40,"40 mm"]],"rear"]},{sel:["insType","Insert type",INSMENU,"full"]},["insPD","Base thickness",.5,3,.1,"insStd"],{sel:["insShape","Shape",INSSHAPE,"insCus"]},["insHole","Hole",5,14,.1,"insCus"],["insBase","Base width",8,30,.5,"insCus"],["insCD","Depth",.5,6,.1,"insCus"],{sel:["insPocket","Pocket shape",["Round","Hex"],"insHexP"]},{sel:["insH","Insert height",[[-1,"Same as core depth"],...INSH.map(v=>[v,v.toFixed(1)+" mm"]),[0,"Custom"]],"full"]},["insHc","Custom height",4,12,.1,"inscustom"]]},
+  {t:"Clips",grp:"splitOn",items:[{sel:["clipType","Mid-board clips",["Inserts","Through board"]]},["clipF","Front clip",0,500,5],["clipR","Rear clip",0,500,5],{chk:["clipPad","Core pad under clips","clipIns"]},{btn:["spdrill","Download drill template (PDF)",0]}]},
   {t:"Core",items:[{sel:["sidewall","Sidewalls",[["Urethane","Urethane"],["ABS",OPEN?"ABS":"ABS (home build)"]],"homeb"]},{sel:["swCol","Urethane colour",Object.keys(URE),"ure"]},["swW","Sidewall width",0,30,1,"full"],
     {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],["lamT","Thickness",4,20,.5,"custom"],{chk:["hard","Hardwood stringers","full"]},
     {chk:["blank","Whole core"]},["bit","+ CNC bit Ø",0,60,1,"ureblank"],["coreShift","Core shift",-200,200,5,"blank"],
@@ -1182,7 +1453,7 @@ const SECTIONS={
 };
 {const E=SECTIONS.export,mv=g=>{const m=E.splice(E.findIndex(s=>s.grp===g),1)[0];E.splice(E.findIndex(s=>s.t==="Download"),0,m);};mv("oldcas");mv("plsec");}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
-const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcSinkJ:()=>CUTMAT!=="k"&&!!(mcQ()&&mcQ().job==="sink"),mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror,
+const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcSinkJ:()=>CUTMAT!=="k"&&!!(mcQ()&&mcQ().job==="sink"),mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcSq:()=>P.tailCut==="Square",tpOn:()=>tpOn(P),tbOn:()=>P.tailCut!=="Swallowtail",tfOn:()=>P.tailCut!=="Swallowtail",tcSw:()=>P.tailCut==="Swallowtail",splitOn:()=>!!P.split,splitStop:()=>!!P.split&&P.spEdge==="Stop short",clipIns:()=>!!P.split&&P.clipType!=="Through board",splitOff:()=>!P.split,splitFree:()=>!!P.split&&!spPre(P),never:()=>false,tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror&&!P.split,
   full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide]),inscustom:()=>!CUSTOMER&&P.insH===0,insStd:()=>!CUSTOMER&&P.insType!=="Custom",insCus:()=>!CUSTOMER&&P.insType==="Custom",moCus:()=>P.moSheet==="Custom",insHexP:()=>!CUSTOMER&&insOf(P).shape==="Hex"};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
@@ -1231,7 +1502,7 @@ if(!CUSTOMER)try{if(!localStorage.getItem("hobcad.open.whole")){P.blank=1;localS
 (e=>e.textContent=(CUSTOMER?"v":OPEN?"beta ":"factory ")+e.textContent)(document.querySelector(".build"));   // the label: "v1.42" in the customer edition, "factory 1.42" in the factory edition
 
 /* ───────── Geometry (pure, mm, x=0 at centre of running length, nose at −x) ───────── */
-function geometry(p){
+function geometry0(p){
   const h=p.rl/2, lerp=(a,b,t)=>a+(b-a)*t;
   function inset(x){
     if(p.type==="radial") return Math.sqrt(p.r*p.r-x*x)-Math.sqrt(p.r*p.r-h*h);
@@ -1324,7 +1595,7 @@ function clipX(pts,xmin,xmax){                                          // keeps
 const bbox=pts=>{let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const[x,y]of pts){a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y);}return{x:a,y:c,w:b-a,h:d-c};};
 const topCut=(g,pt,pinned)=>{if(!pinned||!pt.sp.length)return pt.top;const b=bbox(pt.top.concat(...pt.sp.map(q=>q.pins.flatMap(([x,y])=>[[x-12,y-12],[x+12,y+12]]))));return sheetPts({x:b.x,y:b.y,w:b.w,h:b.h});};   // ABS with a cassette: the topsheet stays a full rectangle so it reaches the corner pins
 /* The cut parts. None of the materials are cut to the finished outline itself. */
-function parts(p,g){
+function parts0(p,g){
   const tipN=-g.h-p.nl,tipT=g.h+p.tl;
   const base=offset(g.outline,p.edgeW);                                 // base sits inside the steel edge
   const woodFull=offset(g.outline,p.swW);                               // wood sits inside the sidewall
@@ -1530,7 +1801,7 @@ function cassette0(p,g){
 const PL={L:1900,W:420,T:2,d:4,head:7,headH:1.8,out:3.5,tipGap:1,post:4,postH:4,gap:10,tipY:60,inn:40,edge:8};
 function plateBook(){try{const o=JSON.parse(localStorage.getItem("hobcad.plate")||"null");if(o&&Array.isArray(o.boards))return o;}catch(e){}return{v:1,boards:[]};}
 function plateKeep(b){try{localStorage.setItem("hobcad.plate",JSON.stringify(b));}catch(e){}}
-const plateKey=p=>SHAPEKEYS.map(k=>p[k]).join("|")+"|"+(p.type==="radial"?p.r:p.type==="quadratic"?p.qt+"/"+p.qc:"")+(tcOn(p)?"|"+[p.tailCut,p.tcw,p.tcd,p.tcr,p.tcro,p.tcri,p.tcao,p.tcai].join("/"):"");
+const plateKey=p=>SHAPEKEYS.map(k=>p[k]).join("|")+"|"+(p.type==="radial"?p.r:p.type==="quadratic"?p.qt+"/"+p.qc:"")+(tcOn(p)?"|"+[p.tailCut,p.tcw,p.tcd,p.tcr,p.tcro,p.tcri,p.tcao,p.tcai,...(+p.tcPt>0?[p.tcPt]:[])].join("/"):"");
 const plateLetter=B=>{for(let i=0;;i++){const l=String.fromCharCode(65+i%26)+(i>=26?Math.floor(i/26):"");if(!B.boards.some(b=>b.letter===l))return l;}};
 const plateName=p=>p.name||((STOCK.find(([n])=>shapeIs(p,n))||[])[1])||"HØB "+Math.round(pressedLen(p)/10);
 function plateHoles(p,g,taken0){
@@ -1767,7 +2038,7 @@ let frozen=null,view=null,view0=null,drag=null,pan=null,Z={k:1,x:0,y:0},GRID=1;
 const GR={design:1,core:1,layup:0,graphics:0,export:0};                  // the grid and rulers start on only where you measure; each page remembers its own switch
 try{const o=localStorage.getItem("hobcad.grid");for(const k in GR){const v=localStorage.getItem("hobcad.grid."+k);if(v==="0"||v==="1")GR[k]=+v;else if(o==="0")GR[k]=0;}}catch(e){}
 const NS='vector-effect="non-scaling-stroke"';
-function holesSvg(g,col){let s="";for(const [x,y] of g.holes)s+=`<circle cx="${x}" cy="${y}" r="5.5" fill="none" stroke="${col}" stroke-width="1.4" ${NS}/><circle cx="${x}" cy="${y}" r="1.6" fill="${col}"/>`;return s;}
+function holesSvg(g,col){let s=spSvg(g,col);for(const [x,y] of g.holes)s+=`<circle cx="${x}" cy="${y}" r="5.5" fill="none" stroke="${col}" stroke-width="1.4" ${NS}/><circle cx="${x}" cy="${y}" r="1.6" fill="${col}"/>`;return s;}
 
 function drawDesign(C){
   const{g,h,x0,x1,vx,vw,pad,profY,H}=C;let s="";
@@ -1794,8 +2065,8 @@ function drawDesign(C){
   s+=`<text x="${x1}" y="${profY+46}" text-anchor="end" font-size="24">pressed length ${Math.round(g.pressed)}, material ${Math.round(g.length)}</text>`;
   /* drag handles: round = size and position, square = curve shape. Fullness and bluntness sit on the board edge itself. Every edge handle is drawn on both edges (H2); either one does the same job. Stance and setback sit on the centreline */
   const H2=(id,x,y)=>H(id,x,y)+H(id,x,-y);
-  s+=H2("nf",g.ne.hf[0],g.ne.hf[1])+H2("tf",g.te.hf[0],g.te.hf[1])+H("nt",x0,0)+H("tt",x1,0)+H2("nb",g.ne.hb[0],g.ne.hb[1])+H2("tb",g.te.hb[0],g.te.hb[1]);
-  s+=H2("nc",-h,-P.nw/2)+H2("tc",h,-P.tw/2)+(g.spl?g.spl.N.slice(1,-1).map(q=>H2(q[3],q[0],-q[1]/2)).join(""):H2("ws",g.waistX,-g.waist/2))+H("fs",g.fc,0)+H("rs",g.rc,0)+H("sc",P.setback,0);
+  s+=H2("nf",g.ne.hf[0],g.ne.hf[1])+(P.tailCut==="Swallowtail"?tcWidthH(g,H2):H2("tf",g.te.hf[0],tcHy(g,g.te.hf)))+H("nt",x0,0)+H("tt",x1,0)+H2("nb",g.ne.hb[0],g.ne.hb[1])+(P.tailCut==="Swallowtail"?"":H2("tb",g.te.hb[0],tcHy(g,g.te.hb)));
+  s+=H2("nc",-h,-P.nw/2)+H2("tc",h,-P.tw/2)+(g.spl?g.spl.N.slice(1,-1).map(q=>H2(q[3],q[0],-q[1]/2)).join(""):H2("ws",g.waistX,-g.waist/2))+H("fs",g.fc,0)+H("rs",g.rc,0)+H("sc",P.setback,0)+tcDepthH(g,H)+spClipH(g,H);
   s+=H("nr",g.xa,profY)+H("tr",g.xb,profY)+H("cb",g.cs,py(P.camber))+H("nk",g.X0,py(g.noseH))+H("tk",g.X1,py(g.tailH));
   return s;
 }
@@ -1806,8 +2077,8 @@ function drawCore(C){
   if(P.blank){                                                         // rectangular blank with the routed sidewall channel
     const bl=blankOf(P),bw=bl.W/2,bx=(x0+x1)/2-bl.L/2+P.coreShift;      // the blank as bought, centred on the board
     s+=`<rect x="${bx}" y="${-bw}" width="${bl.L}" height="${bl.W}" fill="url(#wood)" stroke="var(--wood-edge)" ${NS}/>`;
-    if(P.hard)for(const y of[11,-29])s+=`<rect x="${bx}" y="${y}" width="${bl.L}" height="18" fill="url(#hard)"/>`;
-    s+=`<path d="${path(pt.chanOut)}Z ${path(pt.woodFull)}Z" fill-rule="evenodd" fill="${swc}"/>`;
+    if(P.hard)for(const y of spHard(P).map(q=>q[0]+1))s+=`<rect x="${bx}" y="${y}" width="${bl.L}" height="18" fill="url(#hard)"/>`;
+    s+=`<path d="${path(pt.chanOut)}Z ${path(pt.woodFull)}Z" fill-rule="evenodd" fill="${swc}"/>`+spCoreSvg(pt,swc);
     s+=(pt.sp.map(sp=>`<path d="${path(sp.rect)}Z" fill="#3b3e44" fill-opacity=".92" stroke="var(--board-edge)" stroke-dasharray="6 5" ${NS}/><line x1="${sp.xj}" y1="${-sp.H}" x2="${sp.xj}" y2="${sp.H}" stroke="var(--board-edge)" ${NS}/>`+sp.pins.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${P.casPin/2}" fill="var(--accent)"/>`).join("")).join(""));
     s+=`<path d="${board}" fill="none" stroke="var(--bg)" stroke-dasharray="8 6" ${NS}/>`;
     s+=`<text x="${Math.min(x0,bx)}" y="${-Math.max(bw,C.maxHW)-14}" font-size="22">${esc(P.coreMat)} blank ${blankTxt(P)}${WOOD[P.coreMat].custom?`, ${P.lamN} laminates of ${P.lamW}`:""}, ${P.sidewall==="ABS"?`ABS sidewall ${P.swW}`:`channel ${P.swW+P.bit}`} wide${P.sidewall==="ABS"||CUSTOMER?"":`, ${f1(blankOf(P).T-1)} deep`}${pt.sp.length?", spacers "+pt.sp.map(q=>`${q.nose?"nose":"tail"} ${Math.round(q.len)} × ${q.W}`).join(", "):""}</text>`;
@@ -1815,7 +2086,7 @@ function drawCore(C){
     s+=`<path d="${board}" fill="${swc}" stroke="var(--board-edge)" stroke-width="1.2" ${NS}/>`;
     s+=(pt.sp.map(sp=>`<path d="${path(sp.rect)}Z" fill="#3b3e44" fill-opacity=".35" stroke="var(--board-edge)" stroke-dasharray="6 5" ${NS}/><line x1="${sp.xj}" y1="${-sp.H}" x2="${sp.xj}" y2="${sp.H}" stroke="var(--board-edge)" ${NS}/>`+sp.pins.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${P.casPin/2}" fill="var(--accent)"/>`).join("")).join(""));
     for(const sp of[pt.noseSp,pt.tailSp])if(sp)s+=`<path d="${path(sp)}Z" fill="#3b3e44" stroke="var(--board-edge)" ${NS}/>`;
-    s+=`<path d="${path(pt.wood)}Z" fill="url(#wood)" stroke="var(--wood-edge)" ${NS}/>`;
+    s+=`<path d="${path(pt.wood)}Z" fill="url(#wood)" stroke="var(--wood-edge)" ${NS}/>`+spCoreSvg(pt,swc,1);
     if(P.hard)s+=`<clipPath id="wclip"><path d="${path(pt.wood)}Z"/></clipPath><g clip-path="url(#wclip)"><rect x="${x0}" y="10" width="${x1-x0}" height="20" fill="url(#hard)"/><rect x="${x0}" y="-30" width="${x1-x0}" height="20" fill="url(#hard)"/></g>`;   // hardwood stringers run under both insert rows
   }
   s+=`<line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="var(--wood-edge)" stroke-dasharray="14 10" ${NS}/>`+(CUSTOMER?holesSvg:insSvg)(g,"#6b5230");
@@ -1889,10 +2160,10 @@ function drawExport(C){                                                // each p
   const row=(i,name,pts,fill,body)=>{const b=bbox(pts),sw=Math.ceil((b.w+2*M)/10)*10,sh=Math.ceil((b.h+2*M)/10)*10;
     return `<g transform="translate(0 ${i*step})"><text x="${x0}" y="${-sh/2-16}" font-size="24" style="fill:var(--fg)">${name}</text><text x="${x0+230}" y="${-sh/2-16}" font-size="20">part ${Math.round(b.w)} × ${Math.round(b.h)}, sheet ${sw} × ${sh} mm</text>`+
       `<rect x="${b.x+b.w/2-sw/2}" y="${-sh/2}" width="${sw}" height="${sh}" fill="${fill}" stroke="var(--muted)" stroke-dasharray="6 5" ${NS}/>${body}</g>`;};
-  s+=row(0,"Base",pt.base,/black/.test(P.baseMat)?"#141516":"#2a2c31",art("Base",pt.base,"clE0")+`<path d="${path(pt.base)}Z" ${cut}/>`);
+  s+=row(0,"Base",pt.base,/black/.test(P.baseMat)?"#141516":"#2a2c31",art("Base",pt.base,"clE0")+spBaseSvg(pt,cut));
   const ears=C.C&&P.ex_cas?C.C.pins:[];
-  const cb=bbox(g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect))),csw=Math.ceil((cb.w+2*M)/10)*10,hk=P.hard?[10,-30].map(y=>`<rect x="${cb.x+cb.w/2-csw/2}" y="${y}" width="${csw}" height="20" fill="url(#hard)"/>`).join(""):"";   // hickory stringers run the length of the blank under both insert rows
-  s+=row(1,"Core",g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect)),"url(#wood)",hk+`<path d="${path(pt.chanOut)}Z ${path(pt.woodFull)}Z" fill-rule="evenodd" fill="${swc}"/>`+pt.sp.map(sp=>`<path d="${path(sp.rect)}Z" fill="#3b3e44" ${cut}/>`).join("")+ears.map(q=>(abs?"":`<path d="${path(q.pocket)}Z" fill="${swc}"/><path d="${path(q.ear)}Z" fill="none" stroke="var(--board-edge)" stroke-dasharray="4 4" ${NS}/>`)+(q.slot?`<path d="${path(slotPts(q.x,q.y,C.C.pd/2,C.C.slot))}Z" fill="#17181a"/>`:`<circle cx="${q.x}" cy="${q.y}" r="${C.C.pd/2}" fill="#17181a"/>`)).join("")+(FAC?plateNow(P,g).holes.filter(q=>q[2]==="p").map(q=>`<circle cx="${q[0]+(P.tl-P.nl)/2}" cy="${q[1]}" r="2.6" fill="#17181a" stroke="var(--accent)" ${NS}/>`).join(""):"")+(CUSTOMER?holesSvg:insSvg)(g,"#6b5230")+`<path d="${path(g.outline)}Z" ${abs?`fill="none" stroke="var(--fg)" stroke-dasharray="5 6" ${NS}`:cut}/>`+(abs?`<path d="${path(pt.wood)}Z" ${cut}/>`:""));
+  const cb=bbox(g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect))),csw=Math.ceil((cb.w+2*M)/10)*10,hk=P.hard?spHard(P).map(q=>q[0]).map(y=>`<rect x="${cb.x+cb.w/2-csw/2}" y="${y}" width="${csw}" height="20" fill="url(#hard)"/>`).join(""):"";   // hickory stringers run the length of the blank under both insert rows
+  s+=row(1,"Core",g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect)),"url(#wood)",hk+`<path d="${path(pt.chanOut)}Z ${path(pt.woodFull)}Z" fill-rule="evenodd" fill="${swc}"/>`+pt.sp.map(sp=>`<path d="${path(sp.rect)}Z" fill="#3b3e44" ${cut}/>`).join("")+ears.map(q=>(abs?"":`<path d="${path(q.pocket)}Z" fill="${swc}"/><path d="${path(q.ear)}Z" fill="none" stroke="var(--board-edge)" stroke-dasharray="4 4" ${NS}/>`)+(q.slot?`<path d="${path(slotPts(q.x,q.y,C.C.pd/2,C.C.slot))}Z" fill="#17181a"/>`:`<circle cx="${q.x}" cy="${q.y}" r="${C.C.pd/2}" fill="#17181a"/>`)).join("")+(FAC?plateNow(P,g).holes.filter(q=>q[2]==="p").map(q=>`<circle cx="${q[0]+(P.tl-P.nl)/2}" cy="${q[1]}" r="2.6" fill="#17181a" stroke="var(--accent)" ${NS}/>`).join(""):"")+spCoreSvg(pt,swc)+(CUSTOMER?holesSvg:insSvg)(g,"#6b5230")+`<path d="${path(g.outline)}Z" ${abs?`fill="none" stroke="var(--fg)" stroke-dasharray="5 6" ${NS}`:cut}/>`+(abs?`<path d="${path(pt.wood)}Z" ${cut}/>`:""));
   
   return s;
 }
@@ -2007,12 +2278,12 @@ function kit(p,g){
     kitPlate(p,g,sec,add,true);}
   sec("Board");
   const over=(b=>`${Math.round(b.w)+40} × ${Math.round(b.h)+40}`)(bbox(o));
-  add("","Base",1,p.baseMat.replace(/ \(.*\)/,"")+(w=>w?", "+w+" wide sheet":"")(baseSheetW(p,bbox(pt.base).h)),f1(baseTh(p)),dim(pt.base),"base");
-  add("","Steel edge",1,"Snowboard edge, "+(STEPEDGE[p.edgeType]?"step, for a "+STEPEDGE[p.edgeType].label:p.edgeType.toLowerCase()),`${f2(p.edgeH)} × ${f2(p.edgeW)}`,`${f1(per/1000)} m long`,"bent round the base");
+  add("",pt.split?"Base, two halves":"Base",pt.split?2:1,p.baseMat.replace(/ \(.*\)/,"")+(w=>w?", "+w+" wide sheet":"")(baseSheetW(p,bbox(pt.base).h)),f1(baseTh(p)),pt.split?dim(pt.split.base[0])+" each":dim(pt.base),"base");
+  add("","Steel edge",1,"Snowboard edge, "+(STEPEDGE[p.edgeType]?"step, for a "+STEPEDGE[p.edgeType].label:p.edgeType.toLowerCase()),`${f2(p.edgeH)} × ${f2(p.edgeW)}`,`${f1((per+(pt.split?pt.split.inner:0))/1000)} m long`,"bent round the base");
   add("","Core blank",1,p.coreMat+(p.hard?", hardwood stringers":""),`${bl.T}, cut to ${f1(Math.max(p.ctf,p.ctc,p.ctr))}`,`${bl.L} × ${bl.W}`+(bl.custom?`, ${p.lamN} × ${p.lamW} laminates`:""),abs?"core":"core, sidewall-channel");
   if(abs){add("","Sidewall strips",2,"ABS sidewall strip",f1(Math.max(p.ctf,p.ctc,p.ctr)),`${p.swW} wide, ${f1(per/2000)} m long`,"sidewall");}
   else add("","Sidewall urethane",1,"Urethane, "+p.swCol.toLowerCase(),"","poured in the channel","sidewall-channel");
-  add("","Inserts",g.holes.length,"Threaded insert M6, "+insOf(p).label.toLowerCase(),f1(insHt(p,g)),"","positions in core");
+  add("","Inserts",g.holes.length,"Threaded insert M6, "+insOf(p).label.toLowerCase(),f1(insHt(p,g)),"","positions in core");spKit(p,g,pt,add);
   for(const sp of pt.sp)add("",sp.nose?"Nose spacer":"Tail spacer",1,"Tip spacer sheet",f1(sp.nose?p.ctn:p.ctt),`${Math.round(sp.len)} × ${sp.W}, cut square`,"core, glue-up template");
   if(abs)add("","Glue-up template",1,"Paper, printed at 100 %","","full length or A4 tiles","abs-glue-up-template");
   add("","Bottom glass",1,p.glassB+(p.edgeGlass?" + 6 oz edge":""),"",over,"cut 20 oversize");
@@ -2092,7 +2363,7 @@ const WSDRAW={cam:mcDrawView,design:drawDesign,core:drawCore,layup:drawLayup,gra
 
 function loadDesign(...a){for(const k in FLAT0)FLAT0[k]=NaN;return loadDesign0(...a);}
 const FLAT0={cfe:NaN,cfx:NaN,cre:NaN,crx:NaN};
-function draw(){tcPre(P);insFix(P);moFix(P);
+function draw(){tcPre(P);insFix(P);moFix(P);spFix(P);
   GRID=GR[WS]?1:0;$("zgrid").classList.toggle("on",!!GRID);
   let held=fitLength(),hpSw=false;normBuild();
   for(const k of["ctn","ctf","ctc","ctr","ctt"])if(P[k]>10){P[k]=10;held=true;}                    // 10 mm is the thickest core (Open, 2.41)
@@ -2196,7 +2467,7 @@ function draw(){tcPre(P);insFix(P);moFix(P);
   if(MO&&MO.nest.over)w.push("Some ribs are longer or taller than the sheet. Choose a bigger sheet or lower the rib height.");
   if(MO&&MO.sag>.25)w.push(`The skin will sag about ${MO.sag.toFixed(1)} mm between long ribs at this pressure. Add long ribs or use a thicker skin.`);
   if(WS!=="design"&&g.waist-2*P.swW<40)w.push("Sidewalls leave almost no wood at the waist. Reduce the sidewall width.");
-  $("warn").textContent="";for(const m of w){const d=document.createElement("div");d.textContent=m;$("warn").appendChild(d);}
+  spWarn(P,g,w);$("warn").textContent="";for(const m of w){const d=document.createElement("div");d.textContent=m;$("warn").appendChild(d);}
   try{localStorage.setItem("hobcad.design",JSON.stringify(P));}catch(e){}
   histNote();
   show3d(MO,g);showBoard(g);
@@ -2462,7 +2733,7 @@ function show3d(M,g){
   loadThree().then(()=>{if(!V3.last||WS!=="export"||(V3.last.fac?!(FAC&&isHP(P)&&P.facView==="Mould 3D"):!rib3()))return;
     ensure3d(host);const{M:m,g:gg}=V3.last;
     if(V3.last.fac){const key="F"+JSON.stringify([P,plateNow(P,gg).holes]);V3.cv.style.display="";V3.bar.style.display="flex";V3.hint.style.display="";if(key!==V3.key||!V3.scene){V3.key=key;buildStrut3d(V3.last.S,gg);}if(!V3.dist)V3.dist=2700;apply3d();return;}
-    const key=JSON.stringify([P.moType,P.moT,P.moN,P.moS,P.moH,P.moM,P.moSkin,P.moClr,P.moBit,P.nl,P.rl,P.tl,P.nw,P.tw,P.camber,P.cset,P.crn,P.crt,P.tipr,P.tailr,P.type,P.r,P.qt,P.qc,P.rn,P.rc,P.rt,P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.glassB,P.glassT,P.baseMat,P.nfull,P.nblunt,P.tfull,P.tblunt,P.tailCut,P.tcw,P.tcd,P.tcr,P.tcro,P.tcri,P.tcao,P.tcai,P.tcPri,P.bias,P.stance,P.setback,P.cw,P.ffw,P.bfw,P.ffx,P.bfx,P.edgeGlass,P.ex_cas,P.sidewall,plateKey(P),JSON.stringify(plateBook().boards.length),plateT(P),P.casTop,P.casM,P.casS,P.casPin,P.casPos,P.casStud,P.casClr,P.topT]);
+    const key=JSON.stringify([P.moType,P.moT,P.moN,P.moS,P.moH,P.moM,P.moSkin,P.moClr,P.moBit,P.nl,P.rl,P.tl,P.nw,P.tw,P.camber,P.cset,P.crn,P.crt,P.tipr,P.tailr,P.type,P.r,P.qt,P.qc,P.rn,P.rc,P.rt,P.ctn,P.ctf,P.ctc,P.ctr,P.ctt,P.glassB,P.glassT,P.baseMat,P.nfull,P.nblunt,P.tfull,P.tblunt,P.tailCut,P.tcw,P.tcd,P.tcr,P.tcro,P.tcri,P.tcao,P.tcai,P.tcPri,P.tcPt,P.split,P.spKerf,P.spEdge,P.spPlS,P.spPlW,P.spPlD,P.clipType,P.clipF,P.clipR,P.edgeW,P.bias,P.stance,P.setback,P.cw,P.ffw,P.bfw,P.ffx,P.bfx,P.edgeGlass,P.ex_cas,P.sidewall,plateKey(P),JSON.stringify(plateBook().boards.length),plateT(P),P.casTop,P.casM,P.casS,P.casPin,P.casPos,P.casStud,P.casClr,P.topT]);
     V3.cv.style.display="";V3.bar.style.display="flex";V3.hint.style.display="";
     if(key!==V3.key||!V3.scene){V3.key=key;build3d(m,gg);}
     if(!V3.dist)V3.dist=m.L*1.35;
@@ -2500,7 +2771,7 @@ function b3face(g,side,im,x0,L,HW){                                     // one f
   if(b&&im&&!(side==="Base"&&dark)){x.save();x.translate(b.X,b.Y);x.rotate(b.rot*Math.PI/180);try{x.drawImage(im,-b.w/2,-b.hh/2,b.w,b.hh);}catch(e){}x.restore();}
   const out=()=>{x.beginPath();g.outline.forEach(([px,py],i)=>i?x.lineTo(px,py):x.moveTo(px,py));x.closePath();};
   if(side==="Top"){for(const[hx,hy]of g.holes){x.beginPath();x.arc(hx,hy,4.2,0,7);x.fillStyle="#8d9299";x.fill();x.beginPath();x.arc(hx,hy,2.6,0,7);x.fillStyle="#1b1c1e";x.fill();}}
-  else{const EG=tcEdged(P,g);if(EG){x.beginPath();g.outline.forEach((q,i)=>{const j=(i||g.outline.length)-1,a=g.outline[j];if(EG[i]&&EG[j]){x.moveTo(a[0],a[1]);x.lineTo(q[0],q[1]);}});}else out();x.lineWidth=2*P.edgeW;x.strokeStyle="#aeb4bc";x.stroke();}                               // the steel edge shows as a rim round the base
+  else{const EG=tcEdged(P,g);if(EG){x.beginPath();g.outline.forEach((q,i)=>{const j=(i||g.outline.length)-1,a=g.outline[j];if(EG[i]&&EG[j]){x.moveTo(a[0],a[1]);x.lineTo(q[0],q[1]);}});}else out();x.lineWidth=2*P.edgeW;x.strokeStyle="#aeb4bc";x.stroke();}spFace3D(x,g,side);                               // the steel edge shows as a rim round the base
   return c;
 }
 function b3build(g,imgs){
@@ -2604,7 +2875,8 @@ function histGo(d){if(histT)histCommit();let i=HI+d;const L=P.lock,J=JSON.string
 if(CUSTOMER)document.getElementById("wideCss").remove();   // the roomier top menu and drop-down rows are for the factory and open editions; the website keeps its layout
 /* ───────── Palette ───────── */
 const ACTIONS={};ACTIONS.savefile=()=>{save(fileStem()+"-design.json",JSON.stringify({app:"HØBcad",created:new Date().toISOString(),board:P.name||"unnamed",design:(({qty,baseFin,...d})=>d)(P)},null,2));};
-const SELHOOK={insType(v){insPick(v);},baseMat(v){baseEdge(v);},sidewall(v){if(v==="ABS"&&P.sidewall!=="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}if(v==="ABS"&&isHP(P)){P.build=BUILDS[OPEN?2:1];P.moP=OPEN?.9:3;setTimeout(()=>{normBuild();buildPalette();draw();$("note").textContent=OPEN?"ABS sidewalls go with the Vacuum bag build, so the build in Export is now Vacuum bag.":"ABS is for home builds, so the build in Export is now Home build press.";},0);}},build(v){if(v!==P.build){P.exView="Board 3D";P.facView="Board";}if(v!==P.build&&!isHP({build:v}))P.moP=v===BUILDS[2]?.9:3;}};
+/* 2.59 (Pav): on the Core tab the Core section sits first, above Inserts */(C=>{const i=C.findIndex(s=>s.t==="Core");if(i>0)C.unshift(C.splice(i,1)[0]);const j=C.findIndex(s=>s.t==="Clips"),D=SECTIONS.design,b=D.findIndex(s=>s.t==="Board");if(j>=0)D.splice(b<0?D.length:b+1,0,C.splice(j,1)[0]);})(SECTIONS.core);
+const SELHOOK={tailCut(v){tcPick(v);},insType(v){insPick(v);},baseMat(v){baseEdge(v);},sidewall(v){if(v==="ABS"&&P.sidewall!=="ABS"){P.nsp=P.nsp||40;P.tsp=P.tsp||40;}if(v==="ABS"&&isHP(P)){P.build=BUILDS[OPEN?2:1];P.moP=OPEN?.9:3;setTimeout(()=>{normBuild();buildPalette();draw();$("note").textContent=OPEN?"ABS sidewalls go with the Vacuum bag build, so the build in Export is now Vacuum bag.":"ABS is for home builds, so the build in Export is now Home build press.";},0);}},build(v){if(v!==P.build){P.exView="Board 3D";P.facView="Board";}if(v!==P.build&&!isHP({build:v}))P.moP=v===BUILDS[2]?.9:3;}};
 function buildPalette(){
   mcTab();const pal=$("palette");pal.innerHTML="";if(!CUSTOMER){if(WS==="design")lockTop(pal);else queueMicrotask(lockApply);}
   const slider=([k,label,min,max,step,grp])=>{
@@ -2691,7 +2963,7 @@ function specSheet(g){
   const rad=P.type==="progressive"?`${P.rn} / ${P.rc} / ${P.rt} mm (nose / centre / tail)`:P.type==="spline"?"blended five point":P.type==="quadratic"?`${P.qt} tip and tail / ${P.qc} between feet mm`:`${P.r} mm`;
   L.push(`HØBcad spec sheet`,`Board: ${P.name||"unnamed"}`,`Build method: ${BNAME(P.build)}`,``,
    `SHAPE`,`Length ${Math.round(g.pressed)} mm pressed, tip to tail in a straight line`,`Material length ${Math.round(g.length)} mm, measured along the board (nose ${P.nl}, running ${P.rl}, tail ${P.tl}). Parts are cut to this.`,`Widths nose ${P.nw}, waist ${f1(g.waist)}, tail ${P.tw} mm`,`Sidecut ${P.type}, ${rad}`,
-   ...tcSpec(P,g),`Stance ${P.stance} mm, setback ${P.setback} mm`,`Inserts ${g.holes.length/2} per foot, 40 mm across, front rows at ${P.space<30?20:40} mm`,insSpec(P),
+   ...tcSpec(P,g),`Stance ${P.stance} mm, setback ${P.setback} mm`,`${spInsTxt(P,g)}`,insSpec(P),...spSpec(P,g),
    `Camber ${P.camber} mm, peak ${f1(g.cs)} mm behind the centre of the running length (${P.camW?"on the waist":"free"}, shift ${P.cset} mm), early rise nose ${P.crn} / tail ${P.crt} mm`,`Kick: true arcs, radius nose ${P.tipr} / tail ${P.tailr} mm, over the nose and tail lengths. Tip height nose ${f1(g.noseH)} / tail ${f1(g.tailH)} mm`,``,
    `CORE`,`${P.coreMat} core blank ${blankTxt(P).replace(/×/g,"x")} mm${P.hard?" with hardwood stringers under the inserts":""}, sidewall ${P.sidewall}${P.sidewall==="Urethane"?" ("+P.swCol+") "+P.swW+" mm, channel adds "+P.bit+" mm bit, routed "+f1(blankOf(P).T-1)+" mm deep, leaving 1 mm of blank under it":" strip "+P.swW+" mm, glued to the core"}`,
    `Thickness nose ${f1(P.ctn)}, front stance ${f1(P.ctf)}, centre ${f1(P.ctc)}, rear stance ${f1(P.ctr)}, tail ${f1(P.ctt)} mm`,
@@ -2720,13 +2992,15 @@ function packageFiles(){
   const g=geometry(P),pt=parts(P,g),cp=coreProfile(P,g),hp=isHP(P),fm=hp||P.fmt!=="SVG"?"dxf":"svg",st=fileStem(),F=[],zero=hp?facZero(g):homeZero(g,fm==="svg"),all=[];
   const doc=e=>{e=moveEnts(e,zero);all.push(...e);return fm==="svg"?svgDoc(e):dxfDoc(e);},on=k=>P[k],x0=pt.tipN;
   const holes=g.holes.map(q=>({layer:"INSERTS",c:[q[0],q[1],3]})),ref={layer:"FINISHED_OUTLINE_REF",pts:g.outline},cl={layer:"CENTRELINE",line:[pt.tipN,0,pt.tipT,0]};
-  if(on("ex_out"))F.push([`${st}-finished-outline.${fm}`,doc([{layer:"OUTLINE",pts:g.outline},cl,...holes])]);
-  if(on("ex_base"))F.push([`${st}-base.${fm}`,doc([{layer:"BASE_CUT",pts:pt.base},...(x=>x?[1,-1].map(sy=>({layer:"EDGE_END",line:[x,sy*(halfAt(g,x)-12),x,sy*(halfAt(g,x)+6)]})):[])(tcEdgeEnd(P,g)),ref,cl])]);
+  if(on("ex_out"))F.push([`${st}-finished-outline.${fm}`,doc([{layer:"OUTLINE",pts:g.outline},cl,...spOutE(pt),...holes])]);
+  if(on("ex_base"))F.push([`${st}-base.${fm}`,doc([...spBaseE(pt),...(x=>x?[1,-1].map(sy=>({layer:"EDGE_END",line:[x,sy*(halfAt(g,x)-12),x,sy*(halfAt(g,x)+6)]})):[])(tcEdgeEnd(P,g)),ref,cl])]);
   const CA=!hp&&P.ex_cas&&!SHARED(P)?cassette(P,g):null,earEnts=CA?CA.pins.flatMap(q=>[...(CA.corner?[]:[{layer:"CORE_EAR",pts:q.ear}]),pinEnt(CA,q,"PIN_HOLES")]):[];
   const PN=FAC&&(hp||SHARED(P)&&!!P.ex_cas)?plateNow(P,g):null,postEnts=PN?PN.holes.filter(q=>q[2]==="p").map(q=>({layer:"POST_HOLES",c:[q[0]+PN.xm,q[1],(PL.post+.3)/2]})):[];   // factory: the four post pins of the shared cassette plate go up into the urethane, so the core is drilled for them
-  if(on("ex_core"))F.push([`${st}-core.${fm}`,doc([{layer:"CORE_WOOD",pts:pt.wood},...(P.hard?(b=>[[10,30],[-30,-10]].map(([a,c])=>({layer:"HARDWOOD_STRINGERS",pts:[[b.x,a],[b.x+b.w,a],[b.x+b.w,c],[b.x,c]]})))(bbox(pt.wood)):[]),...pt.sp.map(s=>({layer:"TIP_SPACER",pts:s.rect})),...earEnts,...postEnts,ref,cl,...insEnts(g)])]);
-  if(on("ex_sw"))F.push(P.sidewall==="ABS"?[`${st}-sidewall.${fm}`,doc([{layer:"SIDEWALL_INNER",pts:pt.woodFull},{layer:"SIDEWALL_OUTER",pts:g.outline},cl])]
-    :[`${st}-sidewall-channel.${fm}`,doc([{layer:"CHANNEL_INNER",pts:pt.woodFull},{layer:"CHANNEL_OUTER",pts:pt.chanOut},...(CA?CA.pins.map(q=>({layer:"POUR_POCKET",pts:q.pocket})):[]),ref,cl])]);
+  if(on("ex_core"))F.push([`${st}-core.${fm}`,doc([...spWoodE(pt),...(P.hard?(b=>spHard(P).map(([a,c])=>({layer:"HARDWOOD_STRINGERS",pts:[[b.x,a],[b.x+b.w,a],[b.x+b.w,c],[b.x,c]]})))(bbox(pt.wood)):[]),...pt.sp.map(s=>({layer:"TIP_SPACER",pts:s.rect})),...earEnts,...postEnts,ref,cl,...insEnts(g)])]);
+  if(pt.tp&&!FITREC&&on("ex_core"))F.push([`${st}-tail-protector.${fm}`,doc([...pt.tp.polys.map(q=>({layer:"TAIL_PROTECTOR_CUT",pts:q})),cl])]);
+  if(pt.split&&pt.split.plates.length&&!FITREC&&on("ex_base"))F.push([`${st}-tip-plates.${fm}`,doc([...pt.split.plates.map(q=>({layer:"TIP_PLATE_CUT",pts:q})),cl])]);
+  if(on("ex_sw"))F.push(P.sidewall==="ABS"?[`${st}-sidewall.${fm}`,doc([...spSwE(pt,"SIDEWALL_INNER"),{layer:"SIDEWALL_OUTER",pts:g.outline},cl])]
+    :[`${st}-sidewall-channel.${fm}`,doc([...spSwE(pt,"CHANNEL_INNER"),{layer:"CHANNEL_OUTER",pts:pt.chanOut},...(CA?CA.pins.map(q=>({layer:"POUR_POCKET",pts:q.pocket})):[]),ref,cl])]);
   if(hp){const seen=new Set(),one=all.filter(e=>{const k=e.layer+"|"+JSON.stringify(e.pts?[e.pts.length,e.pts[0],e.pts[e.pts.length>>1]]:e.c||e.line);if(seen.has(k))return false;seen.add(k);return true;});
     if(one.length)F.unshift([`${st}-all-parts.dxf`,dxfDoc(one)]);}                    // every part on its own layer in one drawing, already in factory coordinates
   const stations=()=>{const o=[];for(let d=0;d<=pt.tipT-pt.tipN+.01;d+=10)o.push(pt.tipN+d);return o;};
@@ -2737,6 +3011,7 @@ function packageFiles(){
   if(PN&&(!hp||P.ex_cas))F.push([`${st}-cassette-plate.dxf`,plateDxf(PN,g,hp?null:homeZero(g,false))],...(hp?[]:[topPlateFile()]));
   F.unshift([`${st}-${hp||!P.exBagM?"parts-list":"kit-parts-and-assembly"}.txt`,kitText(g)]);
   if(!hp&&P.sidewall==="ABS"&&on("ex_core"))F.push([`${st}-abs-glue-up-template.pdf`,absTemplatePdf()]);
+  if(P.split&&!hp)F.push([`${st}-clip-drill-template.pdf`,spDrillPdf()]);
   if(P.exBagM&&!hp)F.push(...mouldFiles(st,fm));
   if(P.ex_cas&&!hp&&!SHARED(P))F.push(...cassetteFiles(st,fm));
   return F;
@@ -2802,7 +3077,7 @@ function absTemplatePdf(){
   const n=3+2*N,xref=len;put(`xref\n0 ${n+1}\n0000000000 65535 f \n`+[...Array(n)].map((_,i)=>String(offs[i+1]).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   const out=new Uint8Array(len);let o=0;for(const u of chunks){out.set(u,o);o+=u.length;}return out;
 }
-ACTIONS.abstpl=()=>{save(fileStem()+"-abs-glue-up-template.pdf",absTemplatePdf());$("note").textContent="Saved the glue-up template. Print at 100 %.";};
+ACTIONS.spdrill=()=>spDrillSave();ACTIONS.abstpl=()=>{save(fileStem()+"-abs-glue-up-template.pdf",absTemplatePdf());$("note").textContent="Saved the glue-up template. Print at 100 %.";};
 async function printPdf(side=P.gSide){                                              // one page the size of the whole sheet, artwork running to its edges
   const g=geometry(P),b=artBox(g,side),bb=sheetOf(g,side),k=72/25.4,W=bb.w*k,Hh=bb.h*k;
   const X=x=>(x-bb.x)*k,Y=y=>(bb.y+bb.h-y)*k,img=await artJpeg(b.a);
@@ -3178,6 +3453,7 @@ $("gfile").addEventListener("change",e=>{const f=e.target.files&&e.target.files[
   im.onerror=fail;im.src=src;});
 
 /* ───────── Stock shapes and saved boards (saved in this browser) ───────── */
+PRESETS.pows={...PRESETS.pow,split:1,clipType:"Inserts"};PRESETS.f163s={...PRESETS.f163,split:1,clipType:"Inserts"};
 const STOCK=[["t155","155 Twin"],["t160","160 Twin"],["pow","158 Freeride"],["f163","163 Freeride"],["b160","160 Bandit"],["bandit","170 Bandit"]];
 function savedBoards(){try{const o=JSON.parse(localStorage.getItem("hobcad.saved")||"{}");return o&&typeof o==="object"?o:{};}catch(e){return{};}}
 function fillShapes(){
@@ -3211,6 +3487,10 @@ function apply(id,x,y){
   switch(id){
     case"nt":P.nl=snap(-h-x,60,400);break;
     case"tt":P.tl=snap(x-h,60,400);break;
+    case"td":P.tcd=tcDepthDrag(x);break;
+    case"tq":tcWidthDrag(y);break;
+    case"cf":P.clipF=snap(x+h,0,500,5);break;
+    case"cr":P.clipR=snap(h-x,0,500,5);break;
     case"nc":case"tc":
       if(drag.axis==="x")P.rl=snap(2*Math.abs(x),800,2100,5);
       else P[id==="nc"?"nw":"tw"]=snap(2*Math.abs(y),240,LIMITS.maxWidth);
@@ -3229,7 +3509,7 @@ function apply(id,x,y){
     /* fullness and bluntness handles ride on the edge (a third and two thirds of the way round the tip curve): work back from where the pointer is to the value that puts the edge there */
     case"nf":case"tf":{const n=id==="nf",sg=n?-1:1,L=n?P.nl:P.tl,k=n?"nfull":"tfull",e=geometry(P)[n?"ne":"te"],a=sg*h,p1=(27*x-8*a-7*(a+sg*L))/12;
       P[k]=snap(sg*(p1-a)*P[k]/Math.abs(e.p1[0]-a),10,100);break;}
-    case"nb":case"tb":{const n=id==="nb",e=geometry(P)[n?"ne":"te"];P[n?"nblunt":"tblunt"]=snap((27*Math.abs(y)-e.y0-6*e.p1[1])/12/e.y0*100,0,100);break;}
+    case"nb":case"tb":{const n=id==="nb",e=geometry(P)[n?"ne":"te"];if(!n&&e.cut){if(drag.b0===undefined){drag.b0=P.tblunt;drag.yb=Math.abs(y);}P.tblunt=snap(drag.b0+(Math.abs(y)-drag.yb)*225/e.y0,0,100);break;}P[n?"nblunt":"tblunt"]=snap((27*Math.abs(y)-e.y0-6*e.p1[1])/12/e.y0*100,0,100);break;}
     case"cb":if(drag.axis==="x")P.cset=snap(x-(P.camW?geometry(P).waistX:P.follow?P.setback:0),-300,300,5);else{if(drag.c0===undefined){drag.c0=P.camber;drag.y0=y;}P.camber=snap(drag.c0+(drag.y0-y)/4,-5,10);}break;   // camber is only a few millimetres, so the handle moves a quarter as far as the pointer
     case"nk":P.tipr=snap(kickFor(P.nl,P.crn,Math.max(2,zOf(y)),kickLo(P.nl,P.crn)),250,5000,10);break;
     case"tk":P.tailr=snap(kickFor(P.tl,P.crt,Math.max(2,zOf(y)),kickLo(P.tl,P.crt)),250,5000,10);break;
