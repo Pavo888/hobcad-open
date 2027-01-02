@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.77</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.78</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1476,7 +1476,7 @@ const SECTIONS={
   {t:"Clips",grp:"splitOn",items:[{sel:["clipType","Mid-board clips",["Inserts","Through board"]]},["clipF","Front clip",0,500,5],["clipR","Rear clip",0,500,5],{chk:["clipPad","Core pad under clips","clipIns"]},{btn:["spdrill","Download drill template (PDF)",0]}]},
   {t:"Core",items:[{sel:["sidewall","Sidewalls",[["Urethane","Urethane"],["ABS",OPEN?"ABS":"ABS (home build)"]],"homeb"]},{sel:["swCol","Urethane colour",Object.keys(URE),"ure"]},["swW","Sidewall width",0,30,1,"full"],
     {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],["lamT","Thickness",4,20,.5,"custom"],{chk:["hard","Hardwood stringers","full"]},
-    {chk:["blank","Whole core"]},["bit","Channel overcut",0,60,1,"ureblank"],
+    {chk:["blank","Whole core"]},["bit","Overcut",0,60,1,"ureblank"],
     ["nsp","Nose spacer",30,300,5,"abs"],["tsp","Tail spacer",30,300,5,"abs"],{btn:["abstpl","Download glue-up template (PDF)",0,"abs"]},{txt:"Full-size template for gluing the ABS strips and the nose and tail spacer pieces to the core, with the four pin holes marked. One PDF with a full-length page and A4 tiles. Print at 100 %.",grp:"abs"}]},
   {t:"Core profile",items:[["ctn","Nose",2,10,.1],["cfe","Front entry",20,400,5],["ctf","Front stance",2,10,.1],["cfx","Front exit",20,400,5],["ctc","Centre",2,10,.1],
     ["cre","Rear entry",20,400,5],["ctr","Rear stance",2,10,.1],["crx","Rear exit",20,400,5],["ctt","Tail",2,10,.1],{chk:["flatLock","Flats centred on stance"]}]}],
@@ -1894,7 +1894,7 @@ function plateLines(N){const L=[
   `The steel edge is glued to the base before lay-up. The top sheet has no holes`];
   if(!N.ok)L.push(`Some holes could not be kept ${PL.gap} mm from the holes already in the plate. This plate is full for this shape`);
   if(!N.fits)L.push(`This board is too big for the ${PL.L} × ${PL.W} plate`);
-  if(N.flash<PL.out+PL.post/2+2)L.push(`The posts need urethane ${PL.out+PL.post/2+2} mm past the outline. The channel only runs ${N.flash} mm past it: use a bigger Channel overcut`);
+  if(N.flash<PL.out+PL.post/2+2)L.push(`The posts need urethane ${PL.out+PL.post/2+2} mm past the outline. The channel only runs ${N.flash} mm past it: use a bigger Overcut`);
   if(N.thin-N.into<1.5)L.push(`The core is only ${f1(N.thin)} mm thick at the posts, and a post goes ${f1(N.into)} mm into it`);
   if(Math.min(P.tipr,P.tailr)<plateR(PL.T))L.push(`The tightest kick, ${Math.round(Math.min(P.tipr,P.tailr))} mm, is tighter than a ${PL.T} mm plate springs back flat from (${Math.ceil(plateR(PL.T))} mm), so the plate may keep a slight curve`);L.push(`Pin sizes and the tip gap are working assumptions, not tested`);return L;}
 function drawPlate(C){
@@ -3027,7 +3027,7 @@ function specSheet(g){
    `SHAPE`,`Length ${Math.round(g.pressed)} mm pressed, tip to tail in a straight line`,`Material length ${Math.round(g.length)} mm, measured along the board (nose ${P.nl}, running ${P.rl}, tail ${P.tl}). Parts are cut to this.`,`Widths nose ${P.nw}, waist ${f1(g.waist)}, tail ${P.tw} mm`,`Sidecut ${P.type}, ${rad}`,
    ...tcSpec(P,g),`Stance ${P.stance} mm, setback ${P.setback} mm`,`${spInsTxt(P,g)}`,insSpec(P),...spSpec(P,g),
    `Camber ${P.camber} mm, peak ${f1(g.cs)} mm behind the centre of the running length (${P.camW?"on the waist":"free"}, shift ${P.cset} mm), early rise nose ${P.crn} / tail ${P.crt} mm`,`Kick: true arcs, radius nose ${P.tipr} / tail ${P.tailr} mm, over the nose and tail lengths. Tip height nose ${f1(g.noseH)} / tail ${f1(g.tailH)} mm`,``,
-   `CORE`,`${P.coreMat} core blank ${blankTxt(P).replace(/×/g,"x")} mm${P.hard?" with hardwood stringers under the inserts":""}, sidewall ${P.sidewall}${P.sidewall==="Urethane"?" ("+P.swCol+") "+P.swW+" mm, channel adds "+P.bit+" mm bit, routed "+f1(blankOf(P).T-1)+" mm deep, leaving 1 mm of blank under it":" strip "+P.swW+" mm, glued to the core"}`,
+   `CORE`,`${P.coreMat} core blank ${blankTxt(P).replace(/×/g,"x")} mm${P.hard?" with hardwood stringers under the inserts":""}, sidewall ${P.sidewall}${P.sidewall==="Urethane"?" ("+P.swCol+") "+P.swW+" mm, channel overcut "+P.bit+" mm, routed "+f1(blankOf(P).T-1)+" mm deep, leaving 1 mm of blank under it":" strip "+P.swW+" mm, glued to the core"}`,
    `Thickness nose ${f1(P.ctn)}, front stance ${f1(P.ctf)}, centre ${f1(P.ctc)}, rear stance ${f1(P.ctr)}, tail ${f1(P.ctt)} mm`,
    `Stations from centre: front entry ${Math.round(cp.FE)}, front exit ${Math.round(cp.FX)}, rear entry ${Math.round(cp.RE)}, rear exit ${Math.round(cp.RX)} mm`,
    ...(P.sidewall==="ABS"?[`Nose and tail spacers: ${parts(P,g).sp.map(q=>`${q.nose?"nose":"tail"} ${Math.round(q.len)} x ${q.W} mm`).join(", ")}, cut square and trimmed with the board after pressing`]:[`No tip spacers: the core runs full length`]),``,
