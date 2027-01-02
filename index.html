@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.74</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.75</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -430,7 +430,7 @@ if(!MC.jobs||typeof MC.jobs!=="object"||Array.isArray(MC.jobs)||MC.jobs===MCDEF.
 const JLIM={D:[1,50],F:[100,6000],Z:[.1,20],S:[3000,30000]},CJOBS={chan:"Sidewall channel",face:"Face bottom",holes:"Insert holes and pockets",sink:"Countersinks",top:"Core top"},CJFILE={chan:"Sidewall channel",face:"Core bottom face",holes:"Core bottom holes",sink:"Core bottom countersinks",top:"Core top"};
 const mcQ=()=>MCLAST.find(q=>q.name===MC.mcShow);
 for(const k of Object.keys(MC.jobs)){const m=/^core \d+ (.+)$/.exec(k),kind=m&&Object.keys(CJOBS).find(c=>CJOBS[c].toLowerCase()===m[1]);if(kind){if(!MC.jobs["core "+kind])MC.jobs["core "+kind]=MC.jobs[k];delete MC.jobs[k];}}   // settings saved by 2.26 and 2.27 under numbered names
-function jobSync(){for(const k of["jD","jF","jZ","jS","mcSL","mcSW"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}const st=document.getElementById("s_jT");if(st)st.value=MC.jT;}   // the sliders show the settings of the job in hand
+function jobSync(){for(const k of["jD","jF","jZ","jS","mcSL","mcSW","mcMx","mcMy"])for(const pre of["n_","r_"]){const el=document.getElementById(pre+k);if(el)el.value=MC[k];}const st=document.getElementById("s_jT");if(st)st.value=MC.jT;}   // the sliders show the settings of the job in hand
 /* 2.31 (Pav): each job has a default tool that suits it, named by type. D mm, F mm/min, Z mm per pass, S rpm, t = the type, which is a recommendation only: every tool but the knife and the
    countersink bit is cut as a flat-ended cutter of its width. The core top is a flat end mill, not a ball nose: the core's thickness changes only along the board and the lines run along the board,
    so a flat end leaves a true surface where a ball nose would leave ridges between the lines. */
