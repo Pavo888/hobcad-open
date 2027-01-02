@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.67</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.68</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1436,6 +1436,7 @@ const camMgs=q=>{const f=q&&!q.job&&!cutKn(q)?10:0,g=v=>Math.max(f,+v>=0&&+v<=10
 function camBlankAuto(q){const b=camPartBox(q);if(!b)return null;const mg=camMgs(q);   // 2.67 (Pav): every sheet lies in the same corner, at zero, and the part starts one shared margin in from it (drawing y runs down, G-code Y = -y)
   if(q.job){const k=blankOf(P);if(!k||!k.L||!k.W)return null;return{core:1,b,mg,L:Math.max(k.L,Math.ceil(b.w-.01)),W:Math.max(k.W,Math.ceil(b.h-.01))};}   // with ABS sidewalls the glued-up blank is as long as the drawing, spacers and all
   const S=q.ents.find(e=>e.layer==="SHEET_REF"&&e.pts);if(S){const sb=bbox(S.pts);return{b,mg,nest:1,sx:sb.x,sy:sb.y+sb.h,L:Math.ceil(sb.w-.01),W:Math.ceil(sb.h-.01)};}   // a mould sheet is drawn as a whole sheet with its parts laid out on it: they stay where they are drawn
+  if(q.name==="base"){const w=baseSheetW(P,b.h);if(w)return{b,mg,stock:w,L:Math.ceil(b.w+2*mg[0]-.01),W:Math.max(w,Math.ceil(b.h+2*mg[1]-.01))};}   // 2.68 (Pav): the base comes off a roll of a set width, so that width is the sheet
   return{b,mg,L:Math.ceil(b.w+2*mg[0]-.01),W:Math.ceil(b.h+2*mg[1]-.01)};}
 function camBlank(q){const A=camBlankAuto(q);if(!A)return null;const c=MC.jobs[camBlankKey(q)],b=A.b,mg=A.mg;   // 2.66 (Pav): his own sheet or offcut size, typed in on the CAM page
   if(c&&c.L>0&&c.W>0&&(c.L!==A.L||c.W!==A.W)){A.own=1;A.L=c.L;A.W=c.W;}
@@ -1467,6 +1468,11 @@ function camPack(F){if(FITREC||!camDxfOn())return F;
     const name=(n.startsWith(st+"-")?n.slice(st.length+1):n).replace(/\.dxf$/,"").replace(/-/g," "),q=name==="core"||name==="sidewall channel"?core:Q.find(q=>q.name===name);if(!q)return[n,t];
     const SF=camShift(q);return SF[0]||SF[1]?[n,dxfDoc(moveEnts(r.ents,[-SF[0],-SF[1]]))]:[n,t];});}
 for(const k of["mcMx","mcMy"]){let v=+MC[k]>=0&&+MC[k]<=100?+MC[k]:0;Object.defineProperty(MC,k,{get:()=>v,set(x){v=+x;queueMicrotask(jobSync);},enumerable:true,configurable:true});}   // the sheet boxes follow the margin
+
+/* 2.68 (Pav): the Cut parts view on Export draws each part on the same sheet as CAM: same size, margins and typed size, the part in the same place on it */
+function camRow(name,b){try{const Q=mcParts(),q=name==="Base"?Q.find(q=>q.name==="base"):Q.find(q=>q.job),B=q&&camBlank(q);if(!B)return null;
+    const ox=B.b.x+B.b.w/2-(B.x0+B.L/2),oy=B.b.y+B.b.h/2-(B.y0+B.W/2);return{L:B.L,W:B.W,x:b.x+b.w/2-ox-B.L/2,y:b.y+b.h/2-oy-B.W/2,fit:B.fit};}catch(e){return null;}}
+function camTyped(p){try{const t=p===P&&p.sidewall!=="ABS"&&!window.CAMRAW&&MC.jobs&&MC.jobs["blank core"];return t&&t.L&&t.W?t:null;}catch(e){return null;}}
 <~HOB~/script>
 <~HOB~script>
 "use strict";
@@ -1480,7 +1486,7 @@ function blankOf(p){const b=WOOD[p.coreMat]||WOOD[DEF.coreMat];if(!b.custom&&!b.
   const abs=p.sidewall==="ABS",wl=p.nl+p.rl+p.tl-(abs?p.nsp+p.tsp:0),m=(abs?0:p.bit)+10;
   const lw=b.fit?20:p.lamW,ln=b.fit?(k=>k%2?k:k+1)(Math.ceil((Math.max(p.nw,p.tw)+10)/20)):p.lamN;
   return{...b,w:lw,L:Math.ceil((wl+2*m)/10)*10,W:ln*lw,T:b.custom&&p.lamT>=4&&p.lamT<=20?p.lamT:Math.ceil(Math.max(p.ctn,p.ctf,p.ctc,p.ctr,p.ctt)+2)};}
-const blankTxt=p=>{const b=blankOf(p);return`${b.L} × ${b.W} × ${b.T}`;};
+const blankTxt=p=>{const b=blankOf(p),t=camTyped(p);return`${t?t.L:b.L} × ${t?t.W:b.W} × ${b.T}`;};
 function woodDefs(){const w=blankOf(P),K=10,cols=w.sym?Array.from({length:2*K+1},(_,i)=>{const d=Math.abs(i-K);return d<w.sym.length?w.sym[d]:w.c[(d-w.sym.length)%w.c.length];}):w.c,n=cols.length;let s=`<defs><pattern id="wood" patternUnits="userSpaceOnUse" width="600" height="${w.w*n}" y="${w.sym?-w.w*n/2:-w.w/2}">`,r=7;
   const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
   cols.forEach((c,i)=>{s+=`<rect x="0" y="${i*w.w}" width="600" height="${w.w}" fill="${c}"/>`;
@@ -1684,7 +1690,7 @@ const SECTIONS={
   {t:"Clips",grp:"splitOn",items:[{sel:["clipType","Mid-board clips",["Inserts","Through board"]]},["clipF","Front clip",0,500,5],["clipR","Rear clip",0,500,5],{chk:["clipPad","Core pad under clips","clipIns"]},{btn:["spdrill","Download drill template (PDF)",0]}]},
   {t:"Core",items:[{sel:["sidewall","Sidewalls",[["Urethane","Urethane"],["ABS",OPEN?"ABS":"ABS (home build)"]],"homeb"]},{sel:["swCol","Urethane colour",Object.keys(URE),"ure"]},["swW","Sidewall width",0,30,1,"full"],
     {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],["lamT","Thickness",4,20,.5,"custom"],{chk:["hard","Hardwood stringers","full"]},
-    {chk:["blank","Whole core"]},["bit","+ CNC bit Ø",0,60,1,"ureblank"],["coreShift","Core shift",-200,200,5,"blank"],
+    {chk:["blank","Whole core"]},["bit","+ CNC bit Ø",0,60,1,"ureblank"],
     ["nsp","Nose spacer",30,300,5,"abs"],["tsp","Tail spacer",30,300,5,"abs"],{btn:["abstpl","Download glue-up template (PDF)",0,"abs"]},{txt:"Full-size template for gluing the ABS strips and the nose and tail spacer pieces to the core, with the four pin holes marked. One PDF with a full-length page and A4 tiles. Print at 100 %.",grp:"abs"}]},
   {t:"Core profile",items:[["ctn","Nose",2,10,.1],["cfe","Front entry",20,400,5],["ctf","Front stance",2,10,.1],["cfx","Front exit",20,400,5],["ctc","Centre",2,10,.1],
     ["cre","Rear entry",20,400,5],["ctr","Rear stance",2,10,.1],["crx","Rear exit",20,400,5],["ctt","Tail",2,10,.1],{chk:["flatLock","Flats centred on stance"]}]}],
@@ -2346,7 +2352,7 @@ function drawCore(C){
   const swc=P.sidewall==="Urethane"?(URE[P.swCol]||URE.Orange):"#17181b";
   for(const c of[g.fc,g.rc])s+=`<line x1="${c}" y1="0" x2="${c}" y2="${profY}" stroke="#4a4e55" stroke-dasharray="3 6" ${NS}/>`;   // each stance centre, down to its point on the profile, as on the Design page
   if(P.blank){                                                         // rectangular blank with the routed sidewall channel
-    const bl=blankOf(P),bw=bl.W/2,bx=(x0+x1)/2-bl.L/2+P.coreShift;      // the blank as bought, centred on the board
+    const bl=blankOf(P),bw=bl.W/2,bx=(x0+x1)/2-bl.L/2;      // the blank as bought, centred on the board
     s+=`<rect x="${bx}" y="${-bw}" width="${bl.L}" height="${bl.W}" fill="url(#wood)" stroke="var(--wood-edge)" ${NS}/>`;
     if(P.hard)for(const y of spHard(P).map(q=>q[0]+1))s+=`<rect x="${bx}" y="${y}" width="${bl.L}" height="18" fill="url(#hard)"/>`;
     s+=`<path d="${path(pt.chanOut)}Z ${path(pt.woodFull)}Z" fill-rule="evenodd" fill="${swc}"/>`+spCoreSvg(pt,swc);
@@ -2428,9 +2434,9 @@ function drawExport(C){                                                // each p
   const FAC=FACON&&(isHP(P)||SHARED(P)&&!!P.ex_cas),{g,x0,maxHW}=C,pt=parts(P,g),step=2*maxHW+110,M=15,abs=P.sidewall==="ABS",swc=abs?"#17181b":URE[P.swCol]||URE.Orange;let s=woodDefs();
   const art=(side,clipPts,id)=>{const b=artBox(g,side);return b?`<clipPath id="${id}"><path d="${path(clipPts)}Z"/></clipPath><g clip-path="url(#${id})"><image data-art="${side}" x="${b.X-b.w/2}" y="${b.Y-b.hh/2}" width="${b.w}" height="${b.hh}" preserveAspectRatio="none" transform="rotate(${b.rot} ${b.X} ${b.Y})"/></g>`:"";};
   const cut=`fill="none" stroke="var(--board-edge)" stroke-width="1.5" ${NS}`;
-  const row=(i,name,pts,fill,body)=>{const b=bbox(pts),sw=Math.ceil((b.w+2*M)/10)*10,sh=Math.ceil((b.h+2*M)/10)*10;
-    return `<g transform="translate(0 ${i*step})"><text x="${x0}" y="${-sh/2-16}" font-size="24" style="fill:var(--fg)">${name}</text><text x="${x0+230}" y="${-sh/2-16}" font-size="20">part ${Math.round(b.w)} × ${Math.round(b.h)}, sheet ${sw} × ${sh} mm</text>`+
-      `<rect x="${b.x+b.w/2-sw/2}" y="${-sh/2}" width="${sw}" height="${sh}" fill="${fill}" stroke="var(--muted)" stroke-dasharray="6 5" ${NS}/>${body}</g>`;};
+  const row=(i,name,pts,fill,body)=>{const b=bbox(pts),R=camRow(name,b),sw=R?R.L:Math.ceil((b.w+2*M)/10)*10,sh=R?R.W:Math.ceil((b.h+2*M)/10)*10,rx=R?R.x:b.x+b.w/2-sw/2,ry=R?R.y:-sh/2;
+    return `<g transform="translate(0 ${i*step})"><text x="${x0}" y="${ry-16}" font-size="24" style="fill:var(--fg)">${name}</text><text x="${x0+230}" y="${ry-16}" font-size="20">part ${Math.round(b.w)} × ${Math.round(b.h)}, sheet ${sw} × ${sh} mm${R&&!R.fit?", the part does not fit it":""}</text>`+
+      `<rect x="${rx}" y="${ry}" width="${sw}" height="${sh}" fill="${fill}" stroke="${R&&!R.fit?"#c0392b":"var(--muted)"}" stroke-dasharray="6 5" ${NS}/>${body}</g>`;};
   s+=row(0,"Base",pt.base,/black/.test(P.baseMat)?"#141516":"#2a2c31",art("Base",pt.base,"clE0")+spBaseSvg(pt,cut));
   const ears=C.C&&P.ex_cas?C.C.pins:[];
   const cb=bbox(g.outline.concat(...ears.map(q=>q.pocket),...pt.sp.map(q=>q.rect))),csw=Math.ceil((cb.w+2*M)/10)*10,hk=P.hard?spHard(P).map(q=>q[0]).map(y=>`<rect x="${cb.x+cb.w/2-csw/2}" y="${y}" width="${csw}" height="20" fill="url(#hard)"/>`).join(""):"";   // hickory stringers run the length of the blank under both insert rows
