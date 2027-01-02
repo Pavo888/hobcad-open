@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.76</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.77</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1697,7 +1697,7 @@ const SECTIONS={
   {t:"Clips",grp:"splitOn",items:[{sel:["clipType","Mid-board clips",["Inserts","Through board"]]},["clipF","Front clip",0,500,5],["clipR","Rear clip",0,500,5],{chk:["clipPad","Core pad under clips","clipIns"]},{btn:["spdrill","Download drill template (PDF)",0]}]},
   {t:"Core",items:[{sel:["sidewall","Sidewalls",[["Urethane","Urethane"],["ABS",OPEN?"ABS":"ABS (home build)"]],"homeb"]},{sel:["swCol","Urethane colour",Object.keys(URE),"ure"]},["swW","Sidewall width",0,30,1,"full"],
     {sel:["coreMat","Core",()=>coreOpts(P)]},["lamN","Laminates",5,41,2,"custom"],["lamW","Laminate width",5,60,1,"custom"],["lamT","Thickness",4,20,.5,"custom"],{chk:["hard","Hardwood stringers","full"]},
-    {chk:["blank","Whole core"]},["bit","+ CNC bit Ø",0,60,1,"ureblank"],
+    {chk:["blank","Whole core"]},["bit","Channel overcut",0,60,1,"ureblank"],
     ["nsp","Nose spacer",30,300,5,"abs"],["tsp","Tail spacer",30,300,5,"abs"],{btn:["abstpl","Download glue-up template (PDF)",0,"abs"]},{txt:"Full-size template for gluing the ABS strips and the nose and tail spacer pieces to the core, with the four pin holes marked. One PDF with a full-length page and A4 tiles. Print at 100 %.",grp:"abs"}]},
   {t:"Core profile",items:[["ctn","Nose",2,10,.1],["cfe","Front entry",20,400,5],["ctf","Front stance",2,10,.1],["cfx","Front exit",20,400,5],["ctc","Centre",2,10,.1],
     ["cre","Rear entry",20,400,5],["ctr","Rear stance",2,10,.1],["crx","Rear exit",20,400,5],["ctt","Tail",2,10,.1],{chk:["flatLock","Flats centred on stance"]}]}],
@@ -2116,7 +2116,7 @@ function plateLines(N){const L=[
   `The steel edge is glued to the base before lay-up. The top sheet has no holes`];
   if(!N.ok)L.push(`Some holes could not be kept ${PL.gap} mm from the holes already in the plate. This plate is full for this shape`);
   if(!N.fits)L.push(`This board is too big for the ${PL.L} × ${PL.W} plate`);
-  if(N.flash<PL.out+PL.post/2+2)L.push(`The posts need urethane ${PL.out+PL.post/2+2} mm past the outline. The channel only runs ${N.flash} mm past it: use a bigger CNC bit`);
+  if(N.flash<PL.out+PL.post/2+2)L.push(`The posts need urethane ${PL.out+PL.post/2+2} mm past the outline. The channel only runs ${N.flash} mm past it: use a bigger Channel overcut`);
   if(N.thin-N.into<1.5)L.push(`The core is only ${f1(N.thin)} mm thick at the posts, and a post goes ${f1(N.into)} mm into it`);
   if(Math.min(P.tipr,P.tailr)<plateR(PL.T))L.push(`The tightest kick, ${Math.round(Math.min(P.tipr,P.tailr))} mm, is tighter than a ${PL.T} mm plate springs back flat from (${Math.ceil(plateR(PL.T))} mm), so the plate may keep a slight curve`);L.push(`Pin sizes and the tip gap are working assumptions, not tested`);return L;}
 function drawPlate(C){
