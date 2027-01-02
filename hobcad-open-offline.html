@@ -136,7 +136,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.68</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
+    <div class="brand"><div id="rbName">H<span>Ø</span>Bcad<small class="build">2.69</small></div><div id="rbCredit" hidden>Built on HØBcad</div></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -708,7 +708,7 @@ function mcDrawView(C){
       else if(e.c)s+=`<circle ${at} cx="${e.c[0].toFixed(2)}" cy="${spCamY(q,e).toFixed(2)}" r="${e.c[2]}"/>`;
       else if(e.line)s+=`<line ${at} x1="${e.line[0]}" y1="${e.line[1]}" x2="${e.line[2]}" y2="${e.line[3]}"/>`;}
     {const B=camBlank(q);if(B)s+=`<rect x="${B.x0}" y="${B.y0.toFixed(2)}" width="${B.L}" height="${B.W}" fill="none" stroke="${B.fit?"var(--muted)":"#c0392b"}" stroke-width="1" stroke-dasharray="6 5" ${NS}/>`;}
-    s+=`</g><text x="${bx+6*k}" y="${by+Y+18*k}" font-size="${fs}" style="fill:${col}">${esc(q.name)} ${mcLen(q.w)} × ${mcLen(q.h)}${mcIn()?" in":" mm"}${q.ok?"":", does not fit"}</text>`;}
+    s+=`</g><text x="${bx+6*k}" y="${by+Y+18*k}" font-size="${fs}" style="fill:${col}">${esc(q.name)} ${mcLen((!q.job&&camPartBox(q)||q).w)} × ${mcLen((!q.job&&camPartBox(q)||q).h)}${mcIn()?" in":" mm"}${q.ok?"":", does not fit"}</text>`;}
   s+=`<path d="M${-14*k} 0H${14*k}M0 ${-14*k}V${14*k}" stroke="var(--accent)" stroke-width="2" ${NS}/><circle cx="0" cy="0" r="${5*k}" fill="none" stroke="var(--accent)" stroke-width="2" ${NS}/><text x="${9*k}" y="${-9*k}" font-size="${fs}" style="fill:var(--accent)">zero</text>`;
   s+=`<g transform="translate(${SF[0].toFixed(2)} ${SF[1].toFixed(2)})">`+cutSvg(q,k)+`</g>`;mcFit();cutUI();return s;
 }
@@ -1434,16 +1434,16 @@ function camPartBox(q){if(!q||!q.ents)return null;const pts=q.ents.filter(e=>e.p
 const camBlankKey=q=>"blank "+(q.job?"core":q.name);
 const camMgs=q=>{const f=q&&!q.job&&!cutKn(q)?10:0,g=v=>Math.max(f,+v>=0&&+v<=100?+v:0);return[g(MC.mcMx),g(MC.mcMy)];};   // 2.67 (Pav): margin along and across, 0 to start with; a part cut out with a router keeps 10 mm so the cutter stays on the sheet
 function camBlankAuto(q){const b=camPartBox(q);if(!b)return null;const mg=camMgs(q);   // 2.67 (Pav): every sheet lies in the same corner, at zero, and the part starts one shared margin in from it (drawing y runs down, G-code Y = -y)
-  if(q.job){const k=blankOf(P);if(!k||!k.L||!k.W)return null;return{core:1,b,mg,L:Math.max(k.L,Math.ceil(b.w-.01)),W:Math.max(k.W,Math.ceil(b.h-.01))};}   // with ABS sidewalls the glued-up blank is as long as the drawing, spacers and all
+  if(q.job){const k=blankOf(P);if(!k||!k.L||!k.W)return null;const a=q.ents.filter(e=>e.pts&&!/CENTRELINE/.test(e.layer)).flatMap(e=>e.pts),c=a.length?bbox(a):b;return{core:1,b:c,mg,L:Math.max(k.L,Math.ceil(c.w+2*mg[0]-.01)),W:Math.max(k.W,Math.ceil(c.h+2*mg[1]-.01))};}   // 2.69 (Pav): the margins are material to leave round the core: along, its nose end starts that far from the stop; across, that much each side, core in the middle, so turning it over lands it the same   // with ABS sidewalls the glued-up blank is as long as the drawing, spacers and all
   const S=q.ents.find(e=>e.layer==="SHEET_REF"&&e.pts);if(S){const sb=bbox(S.pts);return{b,mg,nest:1,sx:sb.x,sy:sb.y+sb.h,L:Math.ceil(sb.w-.01),W:Math.ceil(sb.h-.01)};}   // a mould sheet is drawn as a whole sheet with its parts laid out on it: they stay where they are drawn
   if(q.name==="base"){const w=baseSheetW(P,b.h);if(w)return{b,mg,stock:w,L:Math.ceil(b.w+2*mg[0]-.01),W:Math.max(w,Math.ceil(b.h+2*mg[1]-.01))};}   // 2.68 (Pav): the base comes off a roll of a set width, so that width is the sheet
   return{b,mg,L:Math.ceil(b.w+2*mg[0]-.01),W:Math.ceil(b.h+2*mg[1]-.01)};}
 function camBlank(q){const A=camBlankAuto(q);if(!A)return null;const c=MC.jobs[camBlankKey(q)],b=A.b,mg=A.mg;   // 2.66 (Pav): his own sheet or offcut size, typed in on the CAM page
   if(c&&c.L>0&&c.W>0&&(c.L!==A.L||c.W!==A.W)){A.own=1;A.L=c.L;A.W=c.W;}
   if(A.nest){A.x0=A.sx;A.y0=A.sy-A.W;A.fit=b.x>=A.x0-.01&&b.x+b.w<=A.x0+A.L+.01&&b.y>=A.y0-.01&&b.y+b.h<=A.sy+.01;A.pos=!mcCen();return A;}
-  A.x0=A.core?Math.floor(b.x+b.w/2-A.L/2):b.x-mg[0];   // a core blank is only just bigger than the core, so the core sits in the middle of it both ways: that also lands it the same after the blank is turned over
+  A.x0=A.core&&!(mg[0]>0)?Math.floor(b.x+b.w/2-A.L/2):b.x-mg[0];   // 2.69 (Pav): Margin along also moves the core: its nose end starts that far from the stop (0 = in the middle, as before); across it stays in the middle, which is what lands it the same after turning over   // a core blank is only just bigger than the core, so the core sits in the middle of it both ways: that also lands it the same after the blank is turned over
   A.y0=A.core?b.y+b.h/2-A.W/2:b.y+b.h+mg[1]-A.W;        // any other part sits the margin in from the corner
-  A.fit=A.core?b.w<=A.L+.01&&b.h<=A.W+.01:b.w+mg[0]<=A.L+.01&&b.h+mg[1]<=A.W+.01;
+  A.fit=A.core?b.w+mg[0]<=A.L+.01&&b.h+2*mg[1]<=A.W+.01:b.w+mg[0]<=A.L+.01&&b.h+mg[1]<=A.W+.01;
   A.pos=!mcCen();
   return A;}
 const camShift=q=>{const B=!mcCen()&&!(typeof window!=="undefined"&&window.CAMRAW)&&q&&camBlank(q);return B?[-B.x0,-(B.y0+B.W)]:[0,0];};   // what is added to drawing x and y so the sheet's corner is the zero
@@ -1452,11 +1452,11 @@ for(const[k,f]of[["mcSL","L"],["mcSW","W"]])Object.defineProperty(MC,k,{get(){co
     if(c.L===A.L&&c.W===A.W)delete MC.jobs[key];else MC.jobs[key]=c;},enumerable:false,configurable:true});
 function camBlankTxt(q){const B=camBlank(q);if(!B)return"";const n=v=>mcIn()?(v/25.4).toFixed(2):String(+v.toFixed(1)),u=mcIn()?" in":" mm";
   const bad=B.fit?"":" The part does not fit it.";
-  return B.core?`\nBlank ${n(B.L)} × ${n(B.W)}${u}${B.pos?", corner at zero":""}.${bad}`
+  return B.core?`\nBlank ${n(B.L)} × ${n(B.W)}${u}${B.pos?", corner at zero":""}. Turn it over along its length.${bad}`
     :`\n${q.name==="base"?P.baseMat+". ":""}Sheet ${n(B.L)} × ${n(B.W)}${u}${B.pos?", corner at zero":""}.${bad}`;}
 function camBlankHead(q,sh,fm,len){const B=camBlank(q);if(!B)return[];const cen=mcCen(),w=B.core?"BLANK":"SHEET";
   const bad=B.fit?[]:[`WARNING: THE PART DOES NOT FIT THIS ${w}.`];
-  const at=cen?"":` PUSH IT INTO THE CORNER STOP${sh?"":" AT X0 Y0"}. IT LIES TO X${fm(B.L+sh)} Y${fm(B.W+sh)}.`+(B.core?` THE CORE SITS IN THE MIDDLE OF THE BLANK BOTH WAYS, SO THE BLANK MUST BE THIS SIZE WITH STRAIGHT, SQUARE EDGES. PUSH IT INTO THE SAME CORNER FOR EVERY JOB, ALSO AFTER TURNING IT OVER.`:B.nest?` THE PARTS LIE ON IT AS DRAWN.`:(B.mg[0]||B.mg[1]?` THE PART STARTS ${len(B.mg[0])} IN FROM THE STOP ALONG X AND ${len(B.mg[1])} ALONG Y.`:` THE PART STARTS AT THE STOP.`));
+  const at=cen?"":` PUSH IT INTO THE CORNER STOP${sh?"":" AT X0 Y0"}. IT LIES TO X${fm(B.L+sh)} Y${fm(B.W+sh)}.`+(B.core?` ${B.mg[0]>0?`THE CORE STARTS ${len(B.mg[0])} IN FROM THE STOP ALONG X AND SITS IN THE MIDDLE OF THE BLANK ALONG Y, SO THE BLANK MUST BE THIS WIDE`:"THE CORE SITS IN THE MIDDLE OF THE BLANK BOTH WAYS, SO THE BLANK MUST BE THIS SIZE"} WITH STRAIGHT, SQUARE EDGES. PUSH IT INTO THE SAME CORNER FOR EVERY JOB, ALSO AFTER TURNING IT OVER.`:B.nest?` THE PARTS LIE ON IT AS DRAWN.`:(B.mg[0]||B.mg[1]?` THE PART STARTS ${len(B.mg[0])} IN FROM THE STOP ALONG X AND ${len(B.mg[1])} ALONG Y.`:` THE PART STARTS AT THE STOP.`));
   return[(B.core?`CORE BLANK ${len(B.L)} LONG X ${len(B.W)} WIDE.`:(q.name==="base"?`BASE: ${String(P.baseMat).toUpperCase()}. `:"")+`SHEET ${len(B.L)} X ${len(B.W)}.`)+at,...bad];}
 
 /* 2.67 (Pav): the home-build cutting DXFs use the same zero as the G-code: the corner of each drawing's own sheet, the part one shared margin in. Not with Centre zero, not SVG, not the HØB Custom pack. */
@@ -1730,7 +1730,7 @@ const SECTIONS={
 };
 {const E=SECTIONS.export,mv=g=>{const m=E.splice(E.findIndex(s=>s.grp===g),1)[0];E.splice(E.findIndex(s=>s.t==="Download"),0,m);};mv("oldcas");mv("plsec");}
 if(RIBF){const E=SECTIONS.export,i=E.findIndex(s=>s.grp==="ribm"),m=E.splice(i,1)[0];E.splice(E.findIndex(s=>s.grp==="fac")+1,0,m);}   // factory app: the Mould panel sits under the Factory panel
-const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcSinkJ:()=>CUTMAT!=="k"&&!!(mcQ()&&mcQ().job==="sink"),mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcSheet:()=>!!(mcQ()&&camBlank(mcQ())),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcSq:()=>P.tailCut==="Square",tpOn:()=>tpOn(P),tbOn:()=>P.tailCut!=="Swallowtail",tfOn:()=>P.tailCut!=="Swallowtail",tcSw:()=>P.tailCut==="Swallowtail",splitOn:()=>!!P.split,splitStop:()=>!!P.split&&P.spEdge==="Stop short",clipIns:()=>!!P.split&&P.clipType!=="Through board",splitOff:()=>!P.split,splitFree:()=>!!P.split&&!spPre(P),never:()=>false,tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror&&!P.split,
+const VIS={mcCoreD:()=>cutCoreOn(),mcTrim:()=>cutTrimOn(),mcBaseD:()=>!!CUTBASE,mcKnife:()=>CUTMAT==="k",mcRout:()=>CUTMAT!=="k",mcSinkJ:()=>CUTMAT!=="k"&&!!(mcQ()&&mcQ().job==="sink"),mcCut:()=>CUTMAT!=="k"&&!(mcQ()&&mcQ().job==="sink"),mcSheet:()=>!!(mcQ()&&camBlank(mcQ())),mcSheetY:()=>!!(mcQ()&&!mcQ().job&&camBlank(mcQ())),mcCus:()=>MC.mcBed==="Custom",tcOn:()=>tcOn(P),tcSq:()=>P.tailCut==="Square",tpOn:()=>tpOn(P),tbOn:()=>P.tailCut!=="Swallowtail",tfOn:()=>P.tailCut!=="Swallowtail",tcSw:()=>P.tailCut==="Swallowtail",splitOn:()=>!!P.split,splitStop:()=>!!P.split&&P.spEdge==="Stop short",clipIns:()=>!!P.split&&P.clipType!=="Through board",splitOff:()=>!P.split,splitFree:()=>!!P.split&&!spPre(P),never:()=>false,tcOne:()=>tcOn(P)&&P.tailCut!=="Notch",tcNotch:()=>P.tailCut==="Notch",tcDeep:()=>tcOn(P)&&P.tailCut!=="Square",tcStop:()=>tcOn(P)&&!P.tcWrap,press:()=>PRESSF&&isHP(P),prog:()=>P.type==="progressive",radial:()=>P.type==="radial",quad:()=>P.type==="quadratic",spline:()=>P.type==="spline",rear:()=>!P.mirror&&!P.split,
   full:()=>!CUSTOMER,homeb:()=>!CUSTOMER&&HOME,fac:()=>FAC&&isHP(P),oldcas:()=>!isHP(P)&&!SHARED(P),plsec:()=>FAC&&(isHP(P)||SHARED(P)),open:()=>OPEN,vt:()=>OPEN&&isHP(P),shop:()=>isHP(P)&&!OPEN,plOn:()=>FAC&&(isHP(P)||SHARED(P))&&plateBook().boards.some(b=>b.key===plateKey(P)),plOff:()=>FAC&&(isHP(P)||SHARED(P))&&!plateBook().boards.some(b=>b.key===plateKey(P)),ure:()=>P.sidewall==="Urethane",abs:()=>P.sidewall==="ABS",custom:()=>P.coreMat==="Custom",blank:()=>!CUSTOMER&&!!P.blank,ureblank:()=>!CUSTOMER&&P.sidewall==="Urethane"&&!!P.blank,basecustom:()=>P.baseMat==="Custom",edgecustom:()=>P.edgeType==="Custom",gtop:()=>P.gSide==="Top",gbase:()=>P.gSide==="Base",home:()=>!isHP(P),ribm:()=>!isHP(P)&&!!P.exBagM,hp:()=>isHP(P),reTop:()=>isHP(P)&&hasM(P)&&custArt("Top"),reBase:()=>isHP(P)&&hasM(P)&&custArt("Base"),noStock:()=>!stockMould(P),gstd:()=>!isStd(ART[P.gSide])&&!BRAND.boards.length,rbmail:()=>!!brandMail(),inscustom:()=>!CUSTOMER&&P.insH===0,insStd:()=>!CUSTOMER&&P.insType!=="Custom",insCus:()=>!CUSTOMER&&P.insType==="Custom",moCus:()=>P.moSheet==="Custom",insHexP:()=>!CUSTOMER&&insOf(P).shape==="Hex"};
 /* Build limits: the board can't be made wider or longer than this. */
 const LIMITS={maxWidth:340,maxLength:1715};
