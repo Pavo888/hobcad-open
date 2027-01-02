@@ -134,7 +134,7 @@ svg text{font-family:var(--mono);fill:var(--muted);pointer-events:none;user-sele
 
 <div class="app">
   <header class="top">
-    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.64</small></div>
+    <div class="brand">H<span>Ø</span>Bcad<small class="build">2.65</small></div>
     <nav class="tabs" aria-label="Workspaces">
       <button type="button" class="tab" data-ws="design">Design</button>
       <button type="button" class="tab" data-ws="core">Core</button>
@@ -1084,7 +1084,7 @@ function spWarn(p,g,w){if(!g.split)return;const I=insOf(p),d=(I.pocket||I.base||
 /* 2.50: the tick box sits in the top row of the Design page, beside Lock design (Pav). A bought split core blank (strip in WOOD) already has its ABS strip down the middle:
    it is only offered for a splitboard, and it sets the centre strip to its own width, which is then not routed or poured. */
 const spPre=p=>{const w=WOOD[p.coreMat];return w&&w.strip?w.strip:0;};
-function spFix(p){if(spPre(p)&&!p.split)p.coreMat=DEF.coreMat;}
+let SPABS=null;function spFix(p){const a=!!(p.split&&p.sidewall==="ABS");if(spPre(p)&&!a)p.coreMat=DEF.coreMat;if(p===P){if(SPABS!==null&&SPABS!==a&&typeof WS==="string"&&WS==="core")queueMicrotask(buildPalette);SPABS=a;}}   /* 2.65 (Pav): the bought split cores have an ABS strip, so they are only offered with ABS sidewalls */
 function spTop(row){/* 2.52 (Pav): one line. "Open design file" reads "Open design" and "Lock design" reads "Lock" so the three fit the narrow panel. */
   row.style.flexWrap="nowrap";row.style.gap="8px";const k=row.querySelector("#c_lock");if(k&&k.nextSibling){k.nextSibling.textContent=" Lock";k.parentNode.title="Lock the design";}
   const ob=row.querySelector("#b_openfile");if(ob){ob.textContent="Open design";ob.style.flex="1 1 0";ob.style.minWidth="0";ob.style.whiteSpace="nowrap";ob.style.padding="3px 4px";}
@@ -1209,7 +1209,7 @@ const URE={Blue:"#0B3CDE",Brown:"#8A4B20",Green:"#009245",Orange:"#F7931D",Purpl
 /* The two core blanks that can be bought: blank size in mm, how each looks (stringer width in mm and strip colours, running the length of the board) and a rough stiffness figure for the flex meter. */
 /* Poplar and the birch core are made to fit the board (fit). sym = laminate colours from the centreline out, mirrored both sides: paulownia, birch under the insert rows, paulownia, then poplar. */
 const WOOD={Poplar:{fit:1,E:10.5,c:["#efe3c9","#e8d8b8","#f1e7d0","#e5d3b0"]},"Birch / Paulownia / Poplar":{fit:1,E:10.5,sym:["#e6e08f","#f3f0ea","#e6e08f"],c:["#e0c492","#d9ba84"]},"Poplar / Paulownia (junksupply.com)":{L:1600,W:310,T:10,w:20,E:7.5,c:["#d3b47c","#e6d6ae","#dabd88","#decb9e"]},"Poplar / Beech (junksupply.com)":{L:1630,W:320,T:9,w:20,E:10.5,c:["#d3b47c","#b48a5c","#dabd88","#a97f52"]},"Poplar (skibaumarkt.de)":{L:1700,W:330,T:9,w:20.625,E:10.5,sym:["#efe3c9"],c:["#e8d8b8","#f1e7d0","#e5d3b0","#efe3c9"]},"Poplar / Beech (skibaumarkt.de)":{L:1700,W:330,T:9,w:20.625,E:10.5,sym:["#e6d6ae","#b48a5c"],c:["#dabd88","#e6d6ae","#d3b47c","#decb9e"]},"Paulownia / Poplar split, 10.5 mm (junksupply.com)":{L:1700,W:318,T:10.5,w:25,E:7.5,strip:10,c:["#e6d6ae","#d3b47c","#decb9e","#dabd88"]},"Paulownia / Poplar split, 8.5 mm (junksupply.com)":{L:1650,W:336,T:8.5,w:25,E:7.5,strip:10,c:["#e6d6ae","#d3b47c","#decb9e","#dabd88"]},Custom:{custom:1,E:9,c:["#d3b47c","#c8a66c","#dabd88","#c4a064"]}};
-const coreOpts=p=>Object.keys(WOOD).filter(k=>!WOOD[k].fit&&(!WOOD[k].strip||p.split));   // HØB Custom offers the two factory cores, home builds the two bought blanks
+const coreOpts=p=>Object.keys(WOOD).filter(k=>!WOOD[k].fit&&(!WOOD[k].strip||(p.split&&p.sidewall==="ABS")));   // HØB Custom offers the two factory cores, home builds the two bought blanks
 function blankOf(p){const b=WOOD[p.coreMat]||WOOD[DEF.coreMat];if(!b.custom&&!b.fit)return b;      // a custom blank is glued up from the laminates chosen and is as long as the board needs
   const abs=p.sidewall==="ABS",wl=p.nl+p.rl+p.tl-(abs?p.nsp+p.tsp:0),m=(abs?0:p.bit)+10;
   const lw=b.fit?20:p.lamW,ln=b.fit?(k=>k%2?k:k+1)(Math.ceil((Math.max(p.nw,p.tw)+10)/20)):p.lamN;
